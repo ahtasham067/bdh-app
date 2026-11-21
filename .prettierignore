@@ -1,0 +1,11 @@
+# The read-only specification snapshot and the pinned contract stay byte-identical to their source.
+docs/spec/
+openapi/
+# Generated
+src/api/schema.d.ts
+package-lock.json
+.expo/
+dist/
+android/
+ios/
+coverage/

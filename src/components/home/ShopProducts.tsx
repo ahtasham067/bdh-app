@@ -1,0 +1,88 @@
+// "Shop our products" (app/page-client.tsx; design homeBody()): newest first, 20 at a time, with the
+// count, cards or list, a name search, the category chips and "Show more products".
+import { useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import type { Category } from '@/api/catalog';
+import { userMessage } from '@/api/errors';
+import { SEARCH_DELAY_MS, useDebounced, useProductList } from '@/api/queries';
+import { ProductGrid } from '@/components/product/ProductGrid';
+import { ViewToggle } from '@/components/product/ViewToggle';
+import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
+import { SectionHead } from '@/components/ui/SectionHead';
+import { SearchField } from '@/components/ui/SearchField';
+import { SkeletonCard } from '@/components/ui/Skeleton';
+import { LoadError } from '@/components/ui/States';
+import { parseSearchTerm } from '@/lib/listing-query';
+import { useOnline } from '@/offline/network';
+import { useProductView } from '@/storage/prefs';
+import { type } from '@/theme/type';
+import { colors } from '@/theme/tokens';
+
+const LOAD_PRODUCTS = { action: 'load the products' };
+
+export function ShopProducts({ categories }: { categories: Category[] }) {
+  const [view, setView] = useProductView();
+  const [category, setCategory] = useState('All');
+  const [input, setInput] = useState('');
+  const search = useDebounced(parseSearchTerm(input), SEARCH_DELAY_MS);
+  const online = useOnline();
+  const list = useProductList({ category: category === 'All' ? undefined : category, search: search || undefined });
+  const products = list.data?.pages.flatMap((page) => page.products) ?? [];
+  const total = list.data?.pages[0]?.pagination.totalCount ?? products.length;
+
+  return (
+    <View style={styles.section} testID="shop-products">
+      <SectionHead title="Shop our products" />
+      <View style={styles.tools}>
+        <Text style={[type.small, styles.muted]}>{list.data ? `${total} ${total === 1 ? 'product' : 'products'}` : ''}</Text>
+        <ViewToggle view={view} onChange={setView} />
+      </View>
+      <SearchField value={input} onChangeText={setInput} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips}>
+        {['All', ...categories.map((entry) => entry.name)].map((name) => (
+          <Chip key={name} label={name} selected={category === name} onPress={() => setCategory(name)} />
+        ))}
+      </ScrollView>
+      {list.isPending ? (
+        <View style={styles.skeletons}>
+          <SkeletonCard style={styles.cell} />
+          <SkeletonCard style={styles.cell} />
+        </View>
+      ) : list.isError && products.length === 0 ? (
+        <LoadError message={userMessage(list.error, LOAD_PRODUCTS)} onRetry={() => list.refetch()} />
+      ) : products.length === 0 ? (
+        <Text style={[type.body, styles.empty]}>No products found</Text>
+      ) : (
+        <ProductGrid products={products} view={view} />
+      )}
+      {list.hasNextPage ? (
+        online ? (
+          <Button
+            label={list.isFetchingNextPage ? 'Loading...' : 'Show more products'}
+            tone="outline"
+            block
+            disabled={list.isFetchingNextPage}
+            onPress={() => list.fetchNextPage()}
+            icon={list.isFetchingNextPage ? <ActivityIndicator color={colors.navy} /> : undefined}
+          />
+        ) : (
+          <Text style={[type.small, styles.muted, styles.center]}>More products need a connection</Text>
+        )
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { gap: 12 },
+  tools: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  muted: { color: colors.inkMuted },
+  chipsScroll: { marginHorizontal: -16 },
+  chips: { gap: 8, paddingHorizontal: 16 },
+  skeletons: { flexDirection: 'row', gap: 10 },
+  cell: { flex: 1 },
+  empty: { textAlign: 'center', paddingVertical: 24, color: colors.inkMuted },
+  center: { textAlign: 'center' },
+});

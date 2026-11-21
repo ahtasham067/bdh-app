@@ -13,6 +13,7 @@ import {
   fetchProducts,
   fetchProductsByIds,
   fetchRelated,
+  fetchSettings,
   fetchStoreHours,
   fetchSuggestions,
   type ProductQuery,
@@ -40,6 +41,7 @@ export const queryKeys = {
   product: (slug: string) => ['product', slug] as const,
   related: (id: number) => ['related', id] as const,
   storeHours: () => ['store-hours'] as const,
+  settings: () => ['settings'] as const,
   ordering: () => ['ordering'] as const,
   suggestions: (q: string, scope: { category?: string; brand?: string }) => ['suggestions', q, scope] as const,
   brandSearch: (term: string) => ['brand-search', term] as const,
@@ -96,6 +98,11 @@ export function useRelated(id: number | undefined) {
 
 export function useStoreHours() {
   return useQuery({ queryKey: queryKeys.storeHours(), queryFn: ({ signal }) => fetchStoreHours({ signal }) });
+}
+
+/** The store settings shown (free delivery threshold, urgent delivery, opening hours): display only. */
+export function useSettings() {
+  return useQuery({ queryKey: queryKeys.settings(), queryFn: ({ signal }) => fetchSettings({ signal }) });
 }
 
 /** Today's ordering status (the day-off notice): always asked, never saved. */

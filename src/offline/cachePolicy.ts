@@ -8,7 +8,8 @@
 // | list          | 5 min     | 3 days   | first page of 20 newest lists|
 // | product       | 10 min    | 7 days   | 200 newest products          |
 // | related       | 10 min    | 3 days   | with the products (200)      |
-// | store-hours   | 1 min     | 3 days   | one                          |
+// | settings,     | 1 min     | 3 days   | one (display only)           |
+// | store-hours   |           |          |                              |
 // Ordering status, quotes, places and payments are never saved. The saved cache stays under 5 MB:
 // lists go first (oldest first), then products. Pages 2+ of a list are memory only.
 import type { PersistedClient } from '@tanstack/react-query-persist-client';
@@ -33,13 +34,14 @@ export const FAMILIES = {
   list: { staleTime: 5 * MINUTE, keep: 3 * DAY, cap: 20 },
   product: { staleTime: 10 * MINUTE, keep: 7 * DAY, cap: 200 },
   related: { staleTime: 10 * MINUTE, keep: 3 * DAY, cap: 200 },
+  settings: { staleTime: MINUTE, keep: 3 * DAY },
   'store-hours': { staleTime: MINUTE, keep: 3 * DAY },
 } as const satisfies Record<string, FamilyPolicy>;
 
 export type Family = keyof typeof FAMILIES;
 
 /** Saved families, in the order they give way when the 5 MB cap is reached. */
-const EVICTION_ORDER: Family[] = ['list', 'product', 'related', 'featured', 'brand', 'brands', 'store-hours', 'categories'];
+const EVICTION_ORDER: Family[] = ['list', 'product', 'related', 'featured', 'brand', 'brands', 'store-hours', 'settings', 'categories'];
 
 export function familyOf(queryKey: readonly unknown[]): Family | null {
   const [first] = queryKey;

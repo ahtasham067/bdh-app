@@ -1,6 +1,9 @@
-import { onlineManager } from '@tanstack/react-query';
+import { QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
+import type { ReactNode } from 'react';
+
+import { serveApi, testQueryClient } from '@/test/render';
 
 import AccountScreen from '../../../app/(tabs)/(account)/account/index';
 import AccountStack from '../../../app/(tabs)/(account)/_layout';
@@ -27,12 +30,19 @@ const routes = {
   '(tabs)/(account)/account/index': AccountScreen,
 };
 
+// Home loads the catalog: an empty one here.
+beforeEach(() => {
+  serveApi({ '/api/products': { products: [], pagination: { currentPage: 1, totalPages: 1 } }, '/api/categories': [], '/api/brands': [] });
+});
+
+const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={testQueryClient()}>{children}</QueryClientProvider>;
+
 afterEach(async () => {
   await act(async () => onlineManager.setOnline(true));
 });
 
 test('Home opens first, with the logo header and five tabs in the design order', async () => {
-  await renderRouter(routes, { initialUrl: '/' });
+  await renderRouter(routes, { initialUrl: '/', wrapper });
   expect(screen).toHavePathname('/');
   expect(screen.getByLabelText('Bharawan Di Hatti, Kids, Toys & Stationery')).toBeOnTheScreen();
   expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'Categories', 'Search', 'Cart', 'Account']);
@@ -46,7 +56,7 @@ test.each([
   ['Cart', '/cart', 'Your cart'],
   ['Account', '/account', 'Account'],
 ])('the %s tab opens %s with its title', async (tab, path, title) => {
-  await renderRouter(routes, { initialUrl: '/' });
+  await renderRouter(routes, { initialUrl: '/', wrapper });
   await fireEvent.press(screen.getByRole('tab', { name: tab }));
   expect(screen).toHavePathname(path);
   expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
@@ -54,7 +64,7 @@ test.each([
 });
 
 test('offline, every screen shows the banner under its header', async () => {
-  await renderRouter(routes, { initialUrl: '/' });
+  await renderRouter(routes, { initialUrl: '/', wrapper });
   expect(screen.queryByText(OFFLINE_MESSAGE)).toBeNull();
   await act(async () => onlineManager.setOnline(false));
   expect(screen.getByRole('alert')).toHaveTextContent(OFFLINE_MESSAGE);

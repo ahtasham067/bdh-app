@@ -167,6 +167,18 @@ export async function fetchRelated(id: number, { signal }: Options = {}): Promis
   return Array.isArray(data?.data) ? (data.data as CatalogProduct[]) : [];
 }
 
+/** What the catalog screens read of the store settings (GET /api/settings). */
+export interface StoreSettings {
+  freeDeliveryThreshold?: number;
+  urgentEnabled?: boolean;
+  minimumOrderAmount?: number;
+  storeHours?: StoreHours;
+}
+
+export async function fetchSettings({ signal }: Options = {}): Promise<StoreSettings> {
+  return (await call(api.GET('/api/settings', { signal }))) as unknown as StoreSettings;
+}
+
 export async function fetchStoreHours({ signal }: Options = {}): Promise<StoreHours | null> {
   const data = (await call(api.GET('/api/store-hours', { signal }))) as { storeHours?: StoreHours };
   return Array.isArray(data?.storeHours) ? data.storeHours : null;

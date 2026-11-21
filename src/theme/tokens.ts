@@ -111,6 +111,16 @@ export const cssToken: Record<ColorName, string> = {
   tintStoneInk: '--color-tint-stone-ink',
 };
 
+/**
+ * A token colour at an opacity (the kit's `color-mix(… N%, transparent)`): the scrim at 50%, the gallery
+ * counter's navy at 75%, the zoom hint's white at 90%. Only token colours go in.
+ */
+export function alpha(color: string, opacity: number): string {
+  const hex = color.replace('#', '');
+  const [r, g, b] = [0, 2, 4].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  return `rgba(${r}, ${g}, ${b}, ${opacity})`;
+}
+
 /** Shapes (DESIGN_HANDOFF "Shapes"): pills, inputs, image wells, product cards, cards, panels and sheets. */
 export const radius = {
   control: 999,

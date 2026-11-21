@@ -1,6 +1,7 @@
 // The root: providers (Sentry, gestures, safe areas, the persisted query cache, the session, the
 // online state), the splash while the fonts and the saved session load, then the tabs. The app is
 // light only, phones only: on a tablet the content is centred and at most 600 dp wide.
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -49,16 +50,18 @@ function RootLayout() {
       <SafeAreaProvider>
         <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
           <StatusBar style="dark" />
-          <View style={styles.frame} onLayout={hideNativeSplash}>
-            {session === 'loading' ? (
-              <BrandSplash />
-            ) : (
-              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.sky } }}>
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="+not-found" />
-              </Stack>
-            )}
-          </View>
+          <BottomSheetModalProvider>
+            <View style={styles.frame} onLayout={hideNativeSplash}>
+              {session === 'loading' ? (
+                <BrandSplash />
+              ) : (
+                <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.sky } }}>
+                  <Stack.Screen name="(tabs)" />
+                  <Stack.Screen name="+not-found" />
+                </Stack>
+              )}
+            </View>
+          </BottomSheetModalProvider>
         </PersistQueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

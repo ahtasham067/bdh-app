@@ -1,0 +1,39 @@
+# Maestro smoke flow on EAS (Android emulator and iOS simulator; iOS needs macOS, which the
+# developer's Linux PC doesn't have). Runs on every push to main, or by hand:
+#   eas workflow:run .eas/workflows/e2e-smoke.yml
+# Needs the project linked to Expo (eas init) and the "e2e" build profile (eas.json).
+name: e2e smoke
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android:
+    name: Build Android (e2e)
+    type: build
+    params:
+      platform: android
+      profile: e2e
+  maestro_android:
+    name: Maestro smoke, Android
+    needs: [build_android]
+    type: maestro
+    params:
+      build_id: ${{ needs.build_android.outputs.build_id }}
+      flow_path: ['maestro/smoke.yaml']
+      include_tags: smoke
+  build_ios:
+    name: Build iOS simulator (e2e)
+    type: build
+    params:
+      platform: ios
+      profile: e2e
+  maestro_ios:
+    name: Maestro smoke, iOS
+    needs: [build_ios]
+    type: maestro
+    params:
+      build_id: ${{ needs.build_ios.outputs.build_id }}
+      flow_path: ['maestro/smoke.yaml']
+      include_tags: smoke

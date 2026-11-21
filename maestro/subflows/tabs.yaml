@@ -1,0 +1,39 @@
+# The app shell: Home shows its header, and every tab opens its screen and is marked selected.
+appId: pk.bdh.app
+---
+- extendedWaitUntil:
+    visible:
+      id: header-home
+    timeout: 120000
+- assertVisible:
+    id: tab-home
+    selected: true
+
+- tapOn:
+    id: tab-categories
+- assertVisible:
+    id: screen-categories
+- assertVisible:
+    id: tab-categories
+    selected: true
+
+- tapOn:
+    id: tab-search
+- assertVisible:
+    id: screen-search
+
+- tapOn:
+    id: tab-cart
+- assertVisible:
+    id: screen-cart
+- assertVisible: Your cart
+
+- tapOn:
+    id: tab-account
+- assertVisible:
+    id: screen-account
+
+- tapOn:
+    id: tab-home
+- assertVisible:
+    id: header-home

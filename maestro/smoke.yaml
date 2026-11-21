@@ -1,0 +1,12 @@
+# Smoke flow, M1 version, for a release-like build (eas.json "e2e" profile; EAS Workflows):
+#   maestro test maestro/smoke.yaml
+# It grows into TEST_PLAN.md's smoke flow (home, category, brand, product, add to cart, COD checkout)
+# with M2 and M3.
+appId: pk.bdh.app
+name: Smoke (app shell)
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/tabs.yaml

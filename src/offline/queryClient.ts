@@ -96,7 +96,9 @@ export function openCacheStorage(
       },
     };
   } catch (error) {
-    console.error('Saved data is off: MMKV could not start.', error);
+    // The underlying error (e.g. React Native's TurboModule lookup) is the useful part for a developer.
+    const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : undefined;
+    console.error('Saved data is off: MMKV could not start.', error, cause ? `\nCause: ${cause}` : '');
     reportError(error, 'cache-storage');
     const memory = new Map<string, string>();
     return {

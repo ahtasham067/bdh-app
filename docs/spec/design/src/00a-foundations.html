@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>BDH app · Design system · Foundations</title>
+    <link rel="stylesheet" href="generated/tokens.css" />
+    <link rel="stylesheet" href="kit.css" />
+    <link rel="stylesheet" href="sheet.css" />
+    <script src="generated/tokens.js"></script>
+    <script src="generated/icons.js"></script>
+    <script src="kit.js"></script>
+  </head>
+  <body class="sheet">
+    <div class="board-head">
+      <span data-mark="72" data-rounded></span>
+      <div class="col grow">
+        <h1>BDH app · Design system · 1 of 3: Foundations</h1>
+        <p>
+          Colours are read at render time from the website's <code>app/globals.css</code> + <code>app/theme-pastel.css</code> (the storefront's
+          pastel skin). No new colours. Light only. Font: Nunito, as on the website.
+        </p>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Colour tokens</h2>
+      <p class="lead">
+        Every value below is the website's own token, resolved from its CSS when this sheet was rendered (tools/render.mjs). The status tones are
+        the website's existing notice colours (components/ink/notice.tsx), so no system colours are added.
+      </p>
+      <div class="cols">
+        <div>
+          <div class="sub">Core palette</div>
+          <div data-token-table="Core"></div>
+          <div class="sub" style="margin-top: 24px">Status (existing website notice tones)</div>
+          <div data-token-table="Status (existing website notice tones)"></div>
+        </div>
+        <div>
+          <div class="sub">Roles</div>
+          <div data-token-table="Roles"></div>
+          <div class="sub" style="margin-top: 24px">Category tints (image wells)</div>
+          <div data-token-table="Category tints (image wells)"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Contrast (WCAG 2.2)</h2>
+      <p class="lead">
+        Ratios computed from the token values. Text needs 4.5:1 (3:1 at 18pt bold or 24pt and up); icons and component boundaries need 3:1.
+        "Below" rows are shown, not hidden; each carries why the website accepts it.
+      </p>
+      <div data-contrast-table></div>
+    </div>
+
+    <div class="sec">
+      <h2>Typography: Nunito</h2>
+      <p class="lead">
+        The website's storefront uses Nunito for everything (<code>--font-ink</code>, <code>--font-display</code>, a variable font 200–1000). The app
+        uses the same family through <code>@expo-google-fonts/nunito</code> (weights 500, 600, 700, 800, 900). Sizes are pt; they scale with the
+        phone's text size (Dynamic Type / font scale) up to 200%.
+      </p>
+      <div class="cols">
+        <div class="col" style="gap: 14px">
+          <div class="row" style="gap: 16px"><span class="t-hero">Kids, toys and stationery</span><span class="note">Hero 28/32 · 900</span></div>
+          <div class="row" style="gap: 16px"><span class="t-title">My orders</span><span class="note">Screen title 26/30 · 900</span></div>
+          <div class="row" style="gap: 16px"><span class="t-section">Shop by category</span><span class="note">Section 22/28 · 900</span></div>
+          <div class="row" style="gap: 16px"><span class="t-card-title">Order summary</span><span class="note">Card title 18/24 · 800</span></div>
+          <div class="row" style="gap: 16px"><span class="t-name">Geometry Box</span><span class="note">Product name 15/20 · 800, two lines max</span></div>
+          <div class="row" style="gap: 16px"><span class="t-body">Pens, notebooks and more, delivered in Sahiwal.</span><span class="note">Body 15/22 · 500</span></div>
+          <div class="row" style="gap: 16px"><span class="t-label">Phone number</span><span class="note">Label 15/20 · 700</span></div>
+          <div class="row" style="gap: 16px"><span class="t-small muted">3 items · 12 Jan 2026</span><span class="note">Small 13/18 · 600</span></div>
+          <div class="row" style="gap: 16px"><span class="t-caps muted">Stationery</span><span class="note">Caps 12/16 · 800, +0.06em</span></div>
+          <div class="row" style="gap: 16px"><span class="t-micro">Save ₨30</span><span class="note">Micro 12/16 · 800</span></div>
+          <div class="row" style="gap: 16px"><span class="t-price">₨1,250</span><span class="note">Card price 18/22 · 900</span></div>
+          <div class="row" style="gap: 16px"><span class="t-price-lg">₨7.60</span><span class="note">Product price 32/36 · 900 (paisa only when present)</span></div>
+          <div class="row" style="gap: 16px"><span class="t-total">Total ₨1,401</span><span class="note">Total 22/28 · 900</span></div>
+        </div>
+        <div class="col" style="gap: 14px">
+          <div class="sub">Large text: 100% and 200%</div>
+          <div class="row" style="gap: 24px; align-items: flex-start">
+            <div class="card fill-butter" style="width: 220px">
+              <span class="t-caps muted">100%</span>
+              <div class="t-name" style="margin-top: 6px">Geometry Box</div>
+              <div class="t-price" style="margin-top: 4px">₨100</div>
+              <div class="btn solid sm block" style="margin-top: 10px"><span data-icon="cart" data-size="17" data-sw="2"></span>Add to cart</div>
+            </div>
+            <div class="card fill-butter" style="width: 300px">
+              <span class="t-caps muted" style="font-size: 24px; line-height: 30px">200%</span>
+              <div class="t-name" style="margin-top: 6px; font-size: 30px; line-height: 38px">Geometry Box</div>
+              <div class="t-price" style="margin-top: 4px; font-size: 36px; line-height: 42px">₨100</div>
+              <div class="btn solid block" style="margin-top: 10px; height: auto; min-height: 60px; font-size: 28px; white-space: normal; padding: 10px 16px">
+                <span data-icon="cart" data-size="28" data-sw="2"></span>Add to cart
+              </div>
+            </div>
+          </div>
+          <p class="note">
+            At 200% rows stack, chips wrap, buttons grow in height (never clip), and prices stay on one line. Product names keep the two-line limit
+            only at 100–130%; above that they wrap fully.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Spacing, radius and shadow</h2>
+      <p class="lead">
+        A 4pt grid. Screen gutter 16; space between sections 12 (as on the website's phones); card padding 10–16. Radii and the card shadow are the
+        pastel skin's tokens.
+      </p>
+      <div class="cols">
+        <div class="col" style="gap: 10px">
+          <div class="sub">Spacing</div>
+          <div class="row" style="gap: 12px"><span style="width: 40px" class="note">4</span><span class="sk" style="width: 4px; height: 20px; background: var(--color-pastel-navy)"></span></div>
+          <div class="row" style="gap: 12px"><span style="width: 40px" class="note">8</span><span style="width: 8px; height: 20px; background: var(--color-pastel-navy); border-radius: 2px"></span></div>
+          <div class="row" style="gap: 12px"><span style="width: 40px" class="note">12</span><span style="width: 12px; height: 20px; background: var(--color-pastel-navy); border-radius: 2px"></span><span class="note">between sections</span></div>
+          <div class="row" style="gap: 12px"><span style="width: 40px" class="note">16</span><span style="width: 16px; height: 20px; background: var(--color-pastel-navy); border-radius: 2px"></span><span class="note">screen gutter, card padding</span></div>
+          <div class="row" style="gap: 12px"><span style="width: 40px" class="note">20</span><span style="width: 20px; height: 20px; background: var(--color-pastel-navy); border-radius: 2px"></span></div>
+          <div class="row" style="gap: 12px"><span style="width: 40px" class="note">24</span><span style="width: 24px; height: 20px; background: var(--color-pastel-navy); border-radius: 2px"></span><span class="note">section top</span></div>
+          <div class="row" style="gap: 12px"><span style="width: 40px" class="note">32</span><span style="width: 32px; height: 20px; background: var(--color-pastel-navy); border-radius: 2px"></span></div>
+          <div class="row" style="gap: 12px"><span style="width: 40px" class="note">44</span><span style="width: 44px; height: 20px; background: var(--color-pastel-butter); border-radius: 2px"></span><span class="note">minimum touch target (48 on Android)</span></div>
+        </div>
+        <div class="col" style="gap: 12px">
+          <div class="sub">Radius</div>
+          <div class="row wrap" style="gap: 16px">
+            <div class="cell"><div style="width: 120px; height: 44px; border-radius: 999px; background: var(--color-pastel-butter)"></div><span class="note">999 · buttons, chips, pills</span></div>
+            <div class="cell"><div style="width: 80px; height: 80px; border-radius: 14px; border: 1.5px solid var(--color-line-strong); background: var(--color-surface)"></div><span class="note">14 · inputs, notices</span></div>
+            <div class="cell"><div style="width: 80px; height: 80px; border-radius: 16px; background: var(--color-tint-blue)"></div><span class="note">16 · image well</span></div>
+            <div class="cell"><div style="width: 80px; height: 80px; border-radius: 22px; background: var(--color-pastel-pink-soft)"></div><span class="note">22 · product card</span></div>
+            <div class="cell"><div style="width: 80px; height: 80px; border-radius: 24px; background: var(--color-pastel-mint-soft)"></div><span class="note">24 · cards, header bottom</span></div>
+            <div class="cell"><div style="width: 80px; height: 80px; border-radius: 28px; background: var(--color-pastel-lilac-soft)"></div><span class="note">28 · panels, sheets</span></div>
+          </div>
+        </div>
+        <div class="col" style="gap: 12px">
+          <div class="sub">Shadow</div>
+          <div class="card" style="width: 220px; height: 100px"><span class="t-small">Card shadow</span></div>
+          <p class="note">
+            Web: <code>0 12px 28px -14px</code> navy at 28%. iOS: shadowColor navy, opacity 0.28, radius 14, offset (0, 12). Android: elevation 4. The
+            only shadow in the system.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Icons</h2>
+      <p class="lead">
+        The website's own set (components/ink/icons.tsx, 24×24, round caps, stroke 1.8–2) first, then the lucide glyphs the website already uses for
+        what its set doesn't draw (DESIGN.md §6). In the app: <code>react-native-svg</code> with the same paths, or <code>lucide-react-native</code>.
+        Sizes 20–24; stroke in a token colour.
+      </p>
+      <div id="icon-grid" class="row wrap" style="gap: 10px"></div>
+    </div>
+
+    <div class="sec">
+      <h2>Logo</h2>
+      <p class="lead">
+        Header lockup: the butter tile with the navy BDH (Nunito 900), the wordmark and the line under it (components/ink/logo.tsx, lib/brand.ts). App
+        icon and splash: the navy tile with the white BDH strokes (lib/logo-mark.ts), the website's installed-app icon.
+      </p>
+      <div class="row" style="gap: 40px; align-items: flex-start">
+        <div class="cell">
+          <div class="header" style="width: 390px; border-radius: 24px">
+            <div class="row" style="gap: 10px">
+              <span class="logo-tile">BDH</span>
+              <div class="col grow"><span class="wordmark">Bharawan Di Hatti</span><span class="tagline">Kids, Toys &amp; Stationery</span></div>
+            </div>
+          </div>
+          <span class="note">Header lockup on pink</span>
+        </div>
+        <div class="cell"><span data-mark="120" data-rounded></span><span class="note">App icon (iOS: square, the OS rounds it)</span></div>
+        <div class="cell">
+          <div style="width: 120px; height: 120px; border-radius: 999px; background: var(--color-pastel-navy); display: flex; align-items: center; justify-content: center">
+            <span data-mark="84"></span>
+          </div>
+          <span class="note">Android adaptive icon (mask)</span>
+        </div>
+        <div class="cell">
+          <div style="width: 120px; height: 240px; border-radius: 18px; background: var(--color-pastel-sky); display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1px var(--color-line)">
+            <span data-mark="64" data-rounded></span>
+          </div>
+          <span class="note">Splash: mark on sky</span>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        var grid = document.getElementById('icon-grid');
+        grid.innerHTML = Object.keys(window.BDH_ICONS)
+          .map(function (name) {
+            return (
+              '<div class="cell" style="width:112px;align-items:center;padding:10px 0;border-radius:14px;background:var(--color-pastel-sky-soft)">' +
+              bdhIcon(name, 24) +
+              '<span class="note" style="text-align:center">' +
+              name +
+              '</span></div>'
+            );
+          })
+          .join('');
+      });
+    </script>
+  </body>
+</html>

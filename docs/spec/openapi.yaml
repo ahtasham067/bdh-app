@@ -1,0 +1,1494 @@
+openapi: 3.1.0
+info:
+  title: BDH customer API (for the mobile app)
+  version: 1.0.0
+  description: |
+    The website's `/api/*` route handlers that the customer app calls. They run the same server logic
+    (lib/server/backend) on the same Supabase database. Admin, cron, webhook and PayFast-notify routes are
+    left out on purpose (docs/APP/API_CONTRACT.md lists them).
+
+    - Send `Accept: application/json` (exactly; a list with `*/*` makes some errors come back with an
+      empty HTML body) and `Content-Type: application/json` on bodies.
+    - Decimals in product JSON are strings ("150.0"); quote and order totals are numbers. Never compute
+      totals in the app: show the server's.
+    - Operations marked `x-status: proposed` do not exist yet: they are NEW server work.
+    - Send `X-App-Platform` (ios | android) and `X-App-Version` on every call (proposed: logged and used for
+      API versioning; v1 changes are additive only, breaking changes get `/api/v2/...` routes, and every app
+      version keeps working for at least 90 days after a newer one is released).
+servers:
+  - url: https://{host}
+    description: Production (the site's NEXT_PUBLIC_SITE_URL)
+    variables:
+      host:
+        default: www.example.com
+  - url: http://127.0.0.1:3100
+    description: Local test stack (PARITY_NEXT_PORT=3100 npm run parity:serve)
+tags:
+  - name: Catalog
+  - name: Store
+  - name: Cart
+  - name: Orders
+  - name: Auth
+  - name: Account
+  - name: Checkout helpers
+  - name: Payments (later)
+  - name: Push (proposed)
+  - name: App (proposed)
+security: []
+paths:
+  /api/products:
+    get:
+      tags: [Catalog]
+      summary: List products (newest first unless sorted); category, brand and search combine (AND)
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - name: perPage
+          in: query
+          description: Default 10. No server maximum today; decided cap (proposed) 100 for requests without an admin token. The app sends 20.
+          schema: { type: integer, minimum: 1, default: 10, maximum: 100 }
+        - { name: category, in: query, description: Category name (exact). Unknown names are ignored., schema: { type: string } }
+        - { name: categoryId, in: query, schema: { type: integer } }
+        - { name: brand, in: query, description: Brand slug. An unknown or switched-off brand lists nothing., schema: { type: string } }
+        - name: search
+          in: query
+          description: Matches the product name or an active brand's name (LIKE; % and _ are wildcards). The app sends 100 characters at most.
+          schema: { type: string, maxLength: 100 }
+        - { name: sort, in: query, schema: { type: string, enum: [price_asc, price_desc, name] } }
+        - { name: minPrice, in: query, schema: { type: number, minimum: 0 } }
+        - { name: maxPrice, in: query, schema: { type: number, minimum: 0 } }
+        - { name: featured, in: query, schema: { type: string, enum: ['true'] } }
+        - { name: ids, in: query, description: Comma-separated product ids (wishlist), at most 100., schema: { type: string, example: '3,1,9' } }
+        - { name: include_sizes, in: query, schema: { type: string, enum: ['true'] } }
+      responses:
+        '200':
+          description: A page of products
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [products, pagination]
+                properties:
+                  products: { type: array, items: { $ref: '#/components/schemas/Product' } }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+  /api/products/search:
+    get:
+      tags: [Catalog]
+      summary: Search suggestions (header), optionally inside one category or brand
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 20, default: 8 } }
+        - { name: category, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: brand, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Suggestions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchSuggestions' }
+        '400':
+          description: No query
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageError' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /api/products/{id}:
+    get:
+      tags: [Catalog]
+      summary: One product by id
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: include_sizes, in: query, schema: { type: string, enum: ['true'] } }
+      responses:
+        '200':
+          description: The product, with its pictures when it has several
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductDetail' }
+        '404':
+          description: 'Not found (also drafts and archived products). This route handler answers its own body, { "error": "Product not found" }, whatever the backend said.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RailsError' }
+  /api/products/by-slug/{slug}:
+    get:
+      tags: [Catalog]
+      summary: One product by slug (the product screen)
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+        - { name: include_sizes, in: query, schema: { type: string, enum: ['true'] } }
+      responses:
+        '200':
+          description: The product, with its pictures when it has several
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/products/{id}/related:
+    get:
+      tags: [Catalog]
+      summary: Up to 12 products of the same category
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Related products
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, const: true }
+                  data: { type: array, items: { $ref: '#/components/schemas/Product' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/categories:
+    get:
+      tags: [Catalog]
+      summary: Live categories
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Categories
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Category' } }
+  /api/categories/{id}:
+    get:
+      tags: [Catalog]
+      summary: One category
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: The category
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/brands:
+    get:
+      tags: [Catalog]
+      summary: Active brands with their product counts; or the brands in one category; or a name search
+      description: |
+        Without parameters every active brand is listed (some may have productCount 0: the app shows only
+        those with products). `category` lists only the brands with products on sale there, counted there.
+        `search` (2+ characters) lists up to 20 active brands with products whose name holds it, each with
+        its categories; fewer than 2 characters answers [].
+      parameters:
+        - { name: category, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Brands
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  oneOf:
+                    - { $ref: '#/components/schemas/BrandSummary' }
+                    - { $ref: '#/components/schemas/BrandDetail' }
+  /api/brands/{slug}:
+    get:
+      tags: [Catalog]
+      summary: One active brand with the categories that hold its products
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The brand
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BrandDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/settings:
+    get:
+      tags: [Store]
+      summary: Delivery settings, opening hours and feature flags
+      responses:
+        '200':
+          description: Settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Settings' }
+  /api/ordering:
+    get:
+      tags: [Store]
+      summary: Whether the shop takes orders today, and the delivery times on offer (shop clock, Asia/Karachi)
+      responses:
+        '200':
+          description: Ordering status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderingStatus' }
+  /api/store-hours:
+    get:
+      tags: [Store]
+      summary: Opening hours (all outlets)
+      responses:
+        '200':
+          description: Hours
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  storeHours: { $ref: '#/components/schemas/StoreHours' }
+  /api/health:
+    get:
+      tags: [Store]
+      summary: Server and database up (for a "service unavailable" screen)
+      responses:
+        '200':
+          description: Up
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, const: ok }
+                  message: { type: string }
+        '503':
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, const: error }
+                  message: { type: string }
+  /api/cart/quote:
+    post:
+      tags: [Cart]
+      summary: The cart priced now by the server (lines, stock, delivery, rounded bill)
+      description: Anyone may ask. With `deliveryLocation` it may ask Google Routes, so it is rate-limited per IP (120 an hour).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteRequest' }
+      responses:
+        '200':
+          description: The quote
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Quote' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/orders:
+    get:
+      tags: [Orders]
+      summary: The logged-in customer's orders, newest first
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - {
+            name: perPage,
+            in: query,
+            description: No server maximum today; decided cap (proposed) 100 for customers. The app sends 10.,
+            schema: { type: integer, minimum: 1, default: 10, maximum: 100 },
+          }
+      responses:
+        '200':
+          description: A page of orders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orders: { type: array, items: { $ref: '#/components/schemas/Order' } }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '401':
+          description: Not logged in (the route handler answers its own message)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageError' }
+    post:
+      tags: [Orders]
+      summary: Place an order (customer with a token, or a guest with guest true and no token)
+      description: |
+        The server prices everything again; `subtotal`, `deliveryCharges` and `total` from the app only
+        detect a change (a changed delivery charge is refused with a message). Rate limits: 30 an hour per
+        IP, 20 an hour per session; guests 10 an hour per IP and 5 placed a day per phone number.
+      security: [{}, { bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderRequest' }
+      responses:
+        '201':
+          description: Placed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [orderId]
+                properties:
+                  orderId: { type: string, example: '123' }
+                  guestToken:
+                    type: string
+                    description: Guests only. The secret of the order's link; keep it in secure storage, never log it.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: (proposed) The same Idempotency-Key is still being processed
+          x-status: proposed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodedError' }
+        '422':
+          description: Refused. `errors` lists every message; `code` is store_closed or slot_unavailable when the schedule refused it.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: '#/components/schemas/OrderRefused' }
+                  - { $ref: '#/components/schemas/ErrorsOnly' }
+                  - { $ref: '#/components/schemas/RailsError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /api/orders/{id}:
+    get:
+      tags: [Orders]
+      summary: One of the logged-in customer's orders
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: The order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '401':
+          description: Not logged in (the route handler says "Order not found")
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageError' }
+        '404':
+          description: Not this customer's order, or none
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageError' }
+  /api/orders/{id}/guest:
+    post:
+      tags: [Orders]
+      summary: A guest's own order, with its token in the body (never in a URL)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        '200':
+          description: The order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/auth/user-login:
+    post:
+      tags: [Auth]
+      summary: Log in by email (contains @) or phone number, exact match
+      description: Rate limits, 30 attempts per 15 minutes per IP and 10 failed attempts per 15 minutes per account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [emailOrPhone, password]
+              properties:
+                emailOrPhone: { type: string }
+                password: { type: string }
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+        '401':
+          description: '"Invalid email/phone number or password" or "Email or phone number is required"'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/auth/user-register:
+    post:
+      tags: [Auth]
+      summary: Create a customer account and log in (10 an hour per IP)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                phone: { type: string, description: Optional on the server; the website form asks for it. Must be unique. }
+                address: { type: string }
+                password: { type: string, minLength: 8, description: At most 72 bytes. }
+      responses:
+        '201':
+          description: Created and logged in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+        '422':
+          description: Rails messages, e.g. "Email has already been taken", "Password is too short (minimum is 8 characters)"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorsOnly' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Exchange the refresh token for a new session (refresh tokens rotate; keep the new one)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        '200':
+          description: New tokens
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionTokens' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: End this session on the server (its refresh token stops working)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Always the same answer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, const: true }
+  /api/auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Email a reset link (same answer whether or not the account exists)
+      description: Rate limits, 5 an hour per IP and 3 an hour per email. The link is `<site>/reset-password?token=<token>`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '200':
+          description: '"If an account exists with that email, a reset link has been sent."'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400':
+          description: Invalid email address
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageError' }
+        '422':
+          description: Email is required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /api/auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Set a new password with the emailed token (single use)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, new_password]
+              properties:
+                token: { type: string }
+                new_password: { type: string, minLength: 8 }
+      responses:
+        '200':
+          description: '"Password has been reset successfully"'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '422':
+          description: '"Reset token is invalid or has expired", "New password must be at least 8 characters long", "Token and new password are required"'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/auth/change-password:
+    post:
+      tags: [Auth]
+      summary: Change the password (keeps this session)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string }
+                new_password: { type: string, minLength: 8 }
+      responses:
+        '200':
+          description: '"Password updated successfully"'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '401':
+          description: Not logged in, or "Current password is incorrect"
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: '#/components/schemas/MessageError' }
+                  - { $ref: '#/components/schemas/RailsError' }
+        '422':
+          description: Too short or too long
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: '#/components/schemas/MessageError' }
+                  - { $ref: '#/components/schemas/ErrorsOnly' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/addresses:
+    get:
+      tags: [Account]
+      summary: The customer's saved addresses (at most 5)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Addresses
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SavedAddress' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Account]
+      summary: Save an address (60 changes an hour per IP)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label, address]
+              properties:
+                label: { type: string, maxLength: 40, example: Home }
+                address: { type: string, maxLength: 300 }
+                place: { type: string }
+                location: { $ref: '#/components/schemas/LatLng' }
+      responses:
+        '201':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedAddress' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/addresses/{id}:
+    delete:
+      tags: [Account]
+      summary: Remove a saved address
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/places/autocomplete:
+    get:
+      tags: [Checkout helpers]
+      summary: Places in Pakistan for the checkout's search (Google Places, server key; 300 an hour per IP)
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, maxLength: 100 } }
+        - { name: session, in: query, description: A session token (one per search session, UUID), schema: { type: string } }
+      responses:
+        '200':
+          description: Suggestions, or enabled false when place search isn't set up
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled: { type: boolean }
+                  suggestions: { type: array, items: { $ref: '#/components/schemas/PlaceSuggestion' } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502':
+          description: '"Place search isn''t working right now. Please set your location on the map."'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageError' }
+  /api/places/{id}:
+    get:
+      tags: [Checkout helpers]
+      summary: A suggested place's location, address and city
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: session, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: The place
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaceDetails' }
+        '404':
+          description: Not found, or place search not set up (enabled false)
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502':
+          description: Place search failed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageError' }
+  /api/contact:
+    post:
+      tags: [Account]
+      summary: Email the shop (5 an hour per IP)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, subject, message]
+              properties:
+                name: { type: string, maxLength: 100 }
+                email: { type: string, format: email, maxLength: 254 }
+                subject: { type: string, maxLength: 150 }
+                message: { type: string, maxLength: 5000 }
+      responses:
+        '200':
+          description: '"Your message has been sent successfully!"'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400':
+          description: Missing or invalid field
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /api/payments/start:
+    post:
+      tags: [Payments (later)]
+      summary: Start a PayFast attempt for an unpaid online order (only while onlinePayments.enabled)
+      description: The app posts `fields` to `action` as a form inside a WebView. 120 calls an hour per IP for all payment calls.
+      security: [{}, { bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayerRef' }
+      responses:
+        '200':
+          description: The hosted form
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  action: { type: string, format: uri }
+                  fields: { type: object, additionalProperties: { type: string } }
+                  reference: { type: string }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: payments_off, already_paid, not_payable, method_off, too_many_attempts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodedError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502':
+          description: provider_unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodedError' }
+  /api/payments/return:
+    post:
+      tags: [Payments (later)]
+      summary: Verify PayFast's return fields (from the WebView's return URL) and get the order's payment status
+      security: [{}, { bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [params]
+              properties:
+                params: { type: object, additionalProperties: { type: string } }
+                guestToken: { type: string }
+      responses:
+        '200':
+          description: Status plus the outcome of this return
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/PaymentStatus' }
+                  - type: object
+                    properties:
+                      outcome: { type: string }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: payments_off
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodedError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/payments/status:
+    post:
+      tags: [Payments (later)]
+      summary: An order's payment status (expires it when overdue)
+      security: [{}, { bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayerRef' }
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentStatus' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/me:
+    get:
+      x-status: proposed
+      tags: [Account]
+      summary: (proposed) The logged-in customer's profile, to restore a session at launch
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: '#/components/schemas/Customer' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/account:
+    delete:
+      x-status: proposed
+      tags: [Account]
+      summary: (proposed) "Delete my account" - disables the customer's account
+      description: |
+        Password confirmed. Disables the account (owner's decision): sets users.disabled_at, frees the email
+        and phone (the email becomes a unique placeholder, the phone null, in users and in Supabase Auth) so
+        they can register a new account, bans the Auth login, ends every session (the token stops working at
+        once) and removes the push devices. No re-enable. The name, saved addresses and orders (with their own
+        saved details) stay; no retention period. The app and the web page say so honestly. Both stores say
+        disabling is not deletion (see API_CONTRACT.md).
+        Rate-limited like change-password.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string }
+      responses:
+        '200':
+          description: '"Your account has been closed."'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '401':
+          description: Not logged in, or the password is wrong
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/push/devices:
+    post:
+      x-status: proposed
+      tags: [Push (proposed)]
+      summary: (proposed) Register or refresh this device's push token; link it to the customer and/or guest orders
+      description: |
+        Anonymous allowed (guest orders). With a bearer token the device is linked to the customer (one
+        device row per token; a new login moves it). `guestOrders` subscribes the device to guest orders,
+        each proven by its guest token. Idempotent: the same token updates its row. 60 an hour per IP.
+      security: [{}, { bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, platform]
+              properties:
+                token: { type: string, example: 'ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]' }
+                platform: { type: string, enum: [ios, android] }
+                appVersion: { type: string, example: 1.0.0 }
+                guestOrders:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [orderId, guestToken]
+                    properties:
+                      orderId: { type: string }
+                      guestToken: { type: string }
+      responses:
+        '200':
+          description: Registered
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  registered: { type: boolean, const: true }
+                  orders: { type: integer, description: Guest orders now linked }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/push/devices/{token}:
+    delete:
+      x-status: proposed
+      tags: [Push (proposed)]
+      summary: (proposed) Unsubscribe this device (logout, or notifications turned off in the app). The token is URL-encoded in the path (ExponentPushToken[…] holds brackets).
+      description: Always 200, so nobody can tell which tokens exist. On logout the app calls it before ending the session; the server also drops tokens Expo reports as DeviceNotRegistered.
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Gone (or never there)
+  /api/app/config:
+    get:
+      x-status: proposed
+      tags: [App (proposed)]
+      summary: (proposed) What this app version may do, and whether it must update
+      parameters:
+        - { name: platform, in: query, required: true, schema: { type: string, enum: [ios, android] } }
+        - { name: version, in: query, required: true, schema: { type: string, example: 1.0.0 } }
+      responses:
+        '200':
+          description: Config
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppConfig' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Supabase Auth access token (JWT, 1 hour)
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      x-status: proposed
+      description: |
+        (proposed) A UUID v4 the app makes once per "Place order" (or "Pay") tap and reuses on every retry of
+        that attempt. The server keeps the first answer for 24 hours: the same key with the same body
+        replays it (same orderId, no second order, no second rate-limit hit); the same key with another body
+        is 422 idempotency_mismatch; a key still being processed is 409 idempotency_in_progress.
+      schema: { type: string, format: uuid }
+  responses:
+    NotFound:
+      description: Not found. JSON only when Accept is exactly application/json.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - { $ref: '#/components/schemas/RailsError' }
+              - type: object
+                properties:
+                  status: { type: integer, const: 404 }
+                  error: { type: string, const: Not Found }
+    Unauthorized:
+      description: Missing, expired or ended token. Refresh once, then log in again.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/RailsError' }
+    Invalid:
+      description: Validation messages
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MessageAndErrors' }
+    TooManyRequests:
+      description: Rate limited. Show `message`; `Retry-After` gives the window in seconds.
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: { type: string, example: Too many attempts. Please wait a few minutes and try again. }
+              error: { type: string, const: Too Many Requests }
+    ServerError:
+      description: Something failed on the server
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MessageError' }
+  schemas:
+    Decimal:
+      type: string
+      description: A decimal as Rails renders it ("150.0", "7.6")
+      example: '150.0'
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    MessageError:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+        success: { type: boolean }
+    RailsError:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, example: Unauthorized }
+    ErrorsOnly:
+      type: object
+      required: [errors]
+      properties:
+        errors: { type: array, items: { type: string } }
+    MessageAndErrors:
+      type: object
+      required: [message, errors]
+      properties:
+        message: { type: string }
+        errors: { type: array, items: { type: string } }
+    CodedError:
+      type: object
+      required: [message, code]
+      properties:
+        message: { type: string }
+        code: { type: string }
+    OrderRefused:
+      type: object
+      required: [message, errors]
+      properties:
+        message: { type: string }
+        errors: { type: array, items: { type: string } }
+        code: { type: string, enum: [store_closed, slot_unavailable, idempotency_mismatch] }
+    Pagination:
+      type: object
+      properties:
+        currentPage: { type: integer }
+        totalPages: { type: integer }
+        totalCount: { type: integer }
+        perPage: { type: integer }
+    LatLng:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lng: { type: number, minimum: -180, maximum: 180 }
+    Category:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        image: { type: string, description: Cloudinary URL, or a /categories/<name>.jpg fallback path }
+    BrandSummary:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: [string, 'null'] }
+        productCount: { type: integer }
+        active: { type: boolean }
+        image: { type: string, description: Logo URL, only when set }
+    BrandDetail:
+      allOf:
+        - { $ref: '#/components/schemas/BrandSummary' }
+        - type: object
+          properties:
+            categories:
+              type: array
+              items:
+                type: object
+                properties:
+                  name: { type: string }
+                  productCount: { type: integer }
+    Selling:
+      type: object
+      description: Present only when a product or size is not "single pieces only".
+      properties:
+        sellSingle: { type: boolean }
+        sellPack: { type: boolean }
+        packSize: { type: [integer, 'null'], description: Pieces per pack; for bulk the minimum pieces }
+        packPrice: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }], description: With the pack's discount; for bulk the price per piece }
+        packSellingPrice: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+        packHasDiscount: { type: boolean }
+        packMode: { type: string, const: bulk }
+    ProductSize:
+      allOf:
+        - type: object
+          properties:
+            id: { type: integer }
+            sizeName: { type: string }
+            sizeCode: { type: [string, 'null'] }
+            price: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }], description: The effective price }
+            sellingPrice: { $ref: '#/components/schemas/Decimal' }
+            discountedPrice: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+            hasDiscount: { type: boolean }
+            discountPercentage: { oneOf: [{ type: string }, { type: number }] }
+            savingsAmount: { oneOf: [{ type: string }, { type: number }] }
+            stock: { type: integer }
+            sku: { type: [string, 'null'] }
+            status: { type: string }
+            position: { type: [integer, 'null'] }
+            inStock: { type: boolean }
+            isDefault: { type: boolean }
+        - { $ref: '#/components/schemas/Selling' }
+    Product:
+      allOf:
+        - type: object
+          required: [id, name, price, inStock]
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            slug: { type: [string, 'null'] }
+            price: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }], description: What it sells for now }
+            sellingPrice: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }], description: Before the discount }
+            discountedPrice: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+            hasDiscount: { type: boolean }
+            discountPercentage: { oneOf: [{ type: string }, { type: number }] }
+            savingsAmount: { oneOf: [{ type: string }, { type: number }] }
+            categoryId: { type: [integer, 'null'] }
+            category: { type: [string, 'null'] }
+            description: { type: [string, 'null'], description: Plain text; bullets and numbered lines become lists (lib/description.ts) }
+            image:
+              type: string
+              description: >-
+                The cover picture's URL (the only picture cards, lists, the cart and orders show). Without
+                pictures, a made-up path /products/<name>.jpg that is no picture (isPlaceholderImage): draw
+                the placeholder. Sized copies: insert f_auto,q_auto,c_limit,w_<320|480|640|960|1280>/ after
+                /image/upload/ on res.cloudinary.com URLs (cloudinaryUrl); other URLs as they are.
+            stock: { type: integer }
+            featured: { type: boolean }
+            trackStockQuantity: { type: boolean }
+            hasSizes: { type: boolean }
+            priceRange: { type: [string, 'null'], example: Rs.80.00 - Rs.120.00 }
+            inStock: { type: boolean }
+            sizes: { type: array, items: { $ref: '#/components/schemas/ProductSize' }, description: With include_sizes=true }
+            colors:
+              type: array
+              items:
+                type: object
+                properties:
+                  name: { type: string }
+                  hex: { type: string }
+            colorDisclaimer: { type: boolean }
+            brand:
+              type: object
+              properties:
+                id: { type: integer }
+                name: { type: string }
+                slug: { type: string }
+        - { $ref: '#/components/schemas/Selling' }
+    ProductImage:
+      type: object
+      description: One of a product's pictures (lib/product-images.ts).
+      required: [id, url, isCover]
+      properties:
+        id: { type: integer }
+        url: { type: string, description: "A Cloudinary URL (sized copies as for Product.image), or the old website's URL kept as picture 1 (used as it is)" }
+        isCover: { type: boolean, description: Exactly one picture is the cover; it is also Product.image }
+    ProductDetail:
+      description: A product as GET /api/products/{id} and by-slug answer it.
+      allOf:
+        - { $ref: '#/components/schemas/Product' }
+        - type: object
+          properties:
+            images:
+              type: array
+              minItems: 2
+              maxItems: 5
+              description: >-
+                Every picture, the cover first, then in upload order. Only when the product has 2 or more
+                pictures; absent with one (it is image) or none.
+              items: { $ref: '#/components/schemas/ProductImage' }
+    SearchSuggestions:
+      type: object
+      properties:
+        success: { type: boolean }
+        query: { type: string }
+        total: { type: integer }
+        products:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              name: { type: string }
+              slug: { type: [string, 'null'] }
+              category: { type: [string, 'null'] }
+              price: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+              originalPrice: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+              discountedPrice: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+              hasDiscount: { type: boolean }
+              image: { type: string, description: The cover (as Product.image); the made-up /products/<name>.jpg path without a picture }
+              inStock: { type: boolean }
+              hasSizes: { type: boolean }
+              priceRange: { type: [string, 'null'] }
+        brands:
+          type: array
+          description: Only when some brand names hold the query
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              slug: { type: string }
+              productCount: { type: integer }
+              categories: { type: array, items: { type: string }, maxItems: 4 }
+    TimeRange:
+      type: object
+      properties:
+        open: { type: string, example: '08:00' }
+        close: { type: string, example: '21:00' }
+    StoreHours:
+      type: array
+      minItems: 7
+      maxItems: 7
+      description: Sunday first; a day with no ranges is closed
+      items:
+        type: object
+        properties:
+          day: { type: integer, minimum: 0, maximum: 6 }
+          ranges: { type: array, maxItems: 2, items: { $ref: '#/components/schemas/TimeRange' } }
+    Settings:
+      type: object
+      properties:
+        deliveryCharge: { type: number, description: The fixed charge in effect }
+        freeDeliveryThreshold: { type: number, description: 0 means no free delivery }
+        deliveryPricing: { type: string, enum: [flat, distance] }
+        storeLocation: { oneOf: [{ $ref: '#/components/schemas/LatLng' }, { type: 'null' }] }
+        deliveryBaseCharge: { type: [number, 'null'] }
+        deliveryRatePerKm: { type: [number, 'null'] }
+        deliveryMinCharge: { type: [number, 'null'] }
+        deliveryMaxKm: { type: [number, 'null'], description: Radius in km (straight line from the shop) }
+        minimumOrderAmount: { type: number, description: 0 means none }
+        urgentEnabled: { type: boolean }
+        urgentCharge: { type: [number, 'null'] }
+        storeHours: { $ref: '#/components/schemas/StoreHours' }
+        placesEnabled: { type: boolean }
+        roadDistance: { type: boolean }
+        whatsappConfirmation: { type: boolean }
+        onlinePayments:
+          type: object
+          properties:
+            enabled: { type: boolean }
+            provider: { type: string }
+            mode: { type: string }
+            methods: { type: array, items: { type: string, enum: [card, easypaisa, jazzcash] } }
+            timeoutMinutes: { type: integer }
+    DeliverySlot:
+      type: object
+      properties:
+        id: { type: string, description: The value to send as deliverySlot, 'YYYY-MM-DD HH:MM-HH:MM' }
+        date: { type: string, format: date }
+        label: { type: string }
+        sub: { type: string }
+        dateLabel: { type: string, example: Tomorrow }
+        disabled: { type: boolean }
+    OrderingStatus:
+      type: object
+      properties:
+        open: { type: boolean }
+        message: { type: [string, 'null'], description: Why there are no orders today }
+        today: { type: string, format: date }
+        todayLabel: { type: string }
+        nextOpenDate: { type: [string, 'null'], format: date }
+        nextOpenLabel: { type: [string, 'null'] }
+        leadMinutes: { type: integer }
+        options: { type: array, items: { $ref: '#/components/schemas/DeliverySlot' } }
+    QuoteItem:
+      type: object
+      required: [product_id, quantity]
+      properties:
+        product_id: { type: integer }
+        id: { type: integer, description: Same as product_id (older pages) }
+        sizeId: { type: integer }
+        color: { type: string }
+        purchase: { type: string, enum: [pack, bulk], description: Absent for single pieces }
+        packSize: { type: integer }
+        quantity: { type: integer, minimum: 1, description: Units (pieces, or packs for purchase pack) }
+        price: { type: number, description: The unit price the app showed; only detects a change }
+        name: { type: string }
+        image: { type: string, description: The picture saved with the cart line on the device (the cover when it was added); not used for pricing or stored }
+    QuoteRequest:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/QuoteItem' } }
+        deliveryLocation: { $ref: '#/components/schemas/LatLng' }
+        deliveryOption: { type: string, enum: [normal, urgent] }
+        noDeliveryPin: { type: boolean, description: The map could not load; the charge becomes to be confirmed }
+    QuotedLine:
+      type: object
+      properties:
+        productId: { type: [integer, 'null'] }
+        sizeId: { type: [integer, 'null'] }
+        sizeName: { type: [string, 'null'] }
+        title: { type: string, example: Pencil (Small, Pack of 10, Blue) }
+        name: { type: string }
+        image: { type: [string, 'null'], description: "The product's cover now; null without a picture (draw the placeholder)" }
+        purchase: { type: string, enum: [single, pack, bulk] }
+        packSize: { type: [integer, 'null'] }
+        minQuantity: { type: integer }
+        color: { type: [string, 'null'] }
+        quantity: { type: integer }
+        unitPrice: { type: number }
+        originalPrice: { type: number }
+        sku: { type: [string, 'null'] }
+        pieces: { type: integer }
+        available: { type: [integer, 'null'], description: Units this line can have; null when stock isn't tracked }
+        problems: { type: array, items: { type: string }, description: A line with any can't be ordered }
+        priceChanged: { type: boolean }
+    Quote:
+      allOf:
+        - type: object
+          properties:
+            ok: { type: boolean, description: Every line can be ordered }
+            lines: { type: array, items: { $ref: '#/components/schemas/QuotedLine' } }
+            subtotal: { type: number }
+            deliveryCharges: { type: [number, 'null'], description: 0 while to be confirmed }
+            roundingAdjustment: { type: [number, 'null'] }
+            total: { type: [number, 'null'], description: Whole rupees; null while the delivery charge isn't known }
+            delivery:
+              type: object
+              properties:
+                status: { type: string, enum: [priced, needs_location, to_confirm, unavailable] }
+                distanceKm: { type: [number, 'null'] }
+                distanceSource: { type: [string, 'null'], enum: [road, straight, null] }
+                maxKm: { type: [number, 'null'] }
+                problem: { type: [string, 'null'], enum: [not_configured, urgent_off, urgent_outside, null] }
+                option: { type: [string, 'null'], enum: [normal, urgent, null] }
+                message: { type: [string, 'null'] }
+        - $ref: '#/components/schemas/Settings'
+    OrderRequest:
+      type: object
+      required: [items, paymentMethod]
+      properties:
+        guest: { type: boolean, const: true, description: Guests only, sent without a token }
+        items: { type: array, minItems: 1, items: { $ref: '#/components/schemas/QuoteItem' } }
+        shippingAddress:
+          type: object
+          required: [name, phone, address]
+          properties:
+            name: { type: string, description: 'Guests: 2 to 100 characters' }
+            email:
+              {
+                type: string,
+                description: 'Optional for everyone (decided). Today a customer order without it stores no address; proposed fix in API_CONTRACT.md.',
+              }
+            phone: { type: string, description: 'Required for everyone: a Pakistani mobile, normalised to 03XXXXXXXXX (guests today; customers proposed)' }
+            address: { type: string, description: 'Guests: 10 to 500 characters' }
+            city: { type: string }
+            zipCode: { type: string }
+        paymentMethod: { type: string, enum: [cod, payfast_card, payfast_easypaisa, payfast_jazzcash] }
+        deliveryOption: { type: string, enum: [normal, urgent] }
+        deliverySlot: { type: string, description: 'Urgent only: a DeliverySlot id' }
+        deliveryLocation: { $ref: '#/components/schemas/LatLng' }
+        deliveryPlace: { type: string, description: The place picked in search }
+        noDeliveryPin: { type: boolean }
+        instructions: { type: string, maxLength: 500 }
+        subtotal: { type: number }
+        deliveryCharges: { type: number, description: The charge the app showed; a different server charge is refused with its message }
+        total: { type: number }
+    Order:
+      type: object
+      properties:
+        id: { type: string }
+        userId: { type: [integer, 'null'] }
+        userPhoneNumber: { type: [string, 'null'] }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: [integer, 'null'], description: The product id }
+              name: { type: string }
+              price: { type: [number, 'null'] }
+              image: { type: [string, 'null'], description: The cover when the order was placed (it doesn't follow later changes); null without a picture }
+              quantity: { type: integer }
+        shippingAddress:
+          oneOf:
+            - type: 'null'
+            - type: object
+              properties:
+                name: { type: string }
+                email: { type: [string, 'null'] }
+                phone: { type: string }
+                address: { type: string }
+                city: { type: [string, 'null'] }
+                zipCode: { type: [string, 'null'] }
+        paymentMethod: { type: string }
+        deliverySlot: { type: string }
+        subtotal: { $ref: '#/components/schemas/Decimal' }
+        deliveryCharges: { $ref: '#/components/schemas/Decimal' }
+        total: { type: [number, 'null'] }
+        createdAt: { type: string, format: date-time }
+        status:
+          type: string
+          description: 'pending, approved, on-the-way (older: on_the_way), delivered (final: never changes again, proposed enforcement). The API value cancelled appears only for an unpaid online order released after its payment time ran out (PayFast, later); the app shows it as Payment expired. Show an unknown value neutrally.'
+        guest: { type: boolean, const: true }
+        instructions: { type: string }
+        roundingAdjustment: { type: number, description: Only when not 0 }
+        paymentStatus: { type: string, enum: [pending_payment, paid, failed, cancelled, expired] }
+        deliveryChargePending: { type: boolean, const: true }
+        shipment:
+          type: object
+          description: Only once a courier parcel is booked (later)
+          properties:
+            courier: { type: string }
+            trackingNumber: { type: string }
+            status: { type: [string, 'null'] }
+            events:
+              type: array
+              items:
+                type: object
+                properties:
+                  status: { type: string }
+                  at: { type: [string, 'null'] }
+    Customer:
+      type: object
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        name: { type: string }
+        phone_number: { type: [string, 'null'] }
+        address: { type: [string, 'null'] }
+    SessionTokens:
+      type: object
+      required: [token, refreshToken]
+      properties:
+        token: { type: string, description: Access token, 1 hour }
+        refreshToken: { type: string, description: Single use (rotates) }
+        expiresAt: { type: [integer, 'null'], description: Epoch seconds (server clock) }
+    LoginResponse:
+      allOf:
+        - type: object
+          properties:
+            user: { $ref: '#/components/schemas/Customer' }
+        - $ref: '#/components/schemas/SessionTokens'
+    SavedAddress:
+      type: object
+      properties:
+        id: { type: integer }
+        label: { type: string }
+        address: { type: string }
+        place: { type: [string, 'null'] }
+        location: { oneOf: [{ $ref: '#/components/schemas/LatLng' }, { type: 'null' }] }
+    PlaceSuggestion:
+      type: object
+      properties:
+        placeId: { type: string }
+        label: { type: string }
+        main: { type: string }
+        secondary: { type: string }
+    PlaceDetails:
+      type: object
+      properties:
+        placeId: { type: string }
+        address: { type: string }
+        city: { type: [string, 'null'] }
+        lat: { type: number }
+        lng: { type: number }
+    PayerRef:
+      type: object
+      required: [orderId]
+      properties:
+        orderId: { type: string }
+        guestToken: { type: string, description: Guests only }
+    PaymentStatus:
+      type: object
+      properties:
+        orderId: { type: string }
+        paymentMethod: { type: string }
+        paymentStatus: { type: string, enum: [pending_payment, paid, failed, cancelled, expired] }
+        total: { type: number }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        canRetry: { type: boolean }
+        lastAttempt:
+          oneOf:
+            - type: 'null'
+            - type: object
+              properties:
+                status: { type: string }
+    AppConfig:
+      type: object
+      x-status: proposed
+      description: |
+        (proposed) Read from the server's environment per platform: APP_IOS_LATEST_VERSION,
+        APP_IOS_MINIMUM_VERSION, APP_ANDROID_LATEST_VERSION, APP_ANDROID_MINIMUM_VERSION (semver; unset means
+        no prompt), APP_UPDATE_MESSAGE (optional), APP_IOS_STORE_URL and APP_ANDROID_STORE_URL. flags.push is
+        true while push sending is configured (EXPO_ACCESS_TOKEN, or PUSH_API_BASE on the test stack).
+      properties:
+        minimumVersion:
+          type: string
+          description: Forced update. Below it the app blocks checkout ("Please update the app to place an order."); raised only for a critical security fix or a breaking API change, never to a version released less than 90 days ago except for security.
+        latestVersion: { type: string, description: Soft prompt. Below it the app shows a dismissible "Update available" once per version. }
+        message: { type: [string, 'null'], description: Optional text for the forced update }
+        storeUrl: { type: string, format: uri }
+        flags:
+          type: object
+          properties:
+            push: { type: boolean }
+            onlinePayments: { type: boolean }
+            courierTracking: { type: boolean }
+        contact:
+          type: object
+          properties:
+            phone: { type: string }
+            whatsapp: { type: string }
+        pages:
+          type: object
+          description: Website pages opened in the in-app browser
+          properties:
+            faq: { type: string }
+            howToOrder: { type: string }
+            returnPolicy: { type: string }
+            privacyPolicy: { type: string }
+            accountDeletion: { type: string }

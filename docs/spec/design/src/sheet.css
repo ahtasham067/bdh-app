@@ -1,0 +1,204 @@
+/* Layout of the design system boards and contact sheets (not part of the app). Token colours only. */
+body.sheet {
+  width: 1440px;
+  padding: 48px 56px 64px;
+  background: var(--color-pastel-sky);
+}
+.board-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 28px;
+  border-radius: 28px;
+  background: var(--color-pastel-pink);
+  box-shadow: var(--shadow-card);
+  margin-bottom: 32px;
+}
+.board-head h1 {
+  font-size: 32px;
+  line-height: 38px;
+  font-weight: 900;
+}
+.board-head p {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-on-header-muted);
+}
+.sec {
+  background: var(--color-surface);
+  border-radius: 28px;
+  padding: 28px 32px 32px;
+  margin-bottom: 24px;
+}
+.sec > h2 {
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 900;
+  margin-bottom: 4px;
+}
+.sec > .lead {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  margin-bottom: 20px;
+  max-width: 1100px;
+}
+.cols {
+  display: flex;
+  flex-direction: row;
+  gap: 32px;
+  align-items: flex-start;
+}
+.cols > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.sub {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+  margin: 4px 0 12px;
+}
+.note {
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+.specimen {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+code {
+  font-family: 'Nunito', monospace;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--color-ink-soft);
+}
+/* Token tables */
+.trow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.trow .sw {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  flex-shrink: 0;
+}
+.trow .tname {
+  width: 210px;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 18px;
+}
+.trow .thex {
+  width: 72px;
+  font-size: 13px;
+}
+.trow .tuse {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink-soft);
+}
+.crow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.crow .cdemo {
+  width: 120px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 15px;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  flex-shrink: 0;
+}
+.crow .cuse {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 17px;
+}
+.crow .cuse em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+.crow .cratio {
+  width: 70px;
+  font-size: 15px;
+  font-weight: 900;
+  text-align: right;
+}
+.crow .cneed {
+  width: 80px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-ink-muted);
+}
+.crow .cres {
+  width: 64px;
+  text-align: center;
+  border-radius: 999px;
+  padding: 4px 0;
+  font-size: 12px;
+  font-weight: 900;
+}
+.crow .cres.ok {
+  background: var(--color-tint-green);
+}
+.crow .cres.no {
+  background: var(--color-tint-amber);
+}
+/* Annotations */
+.anno {
+  display: inline-flex;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--color-brand-strong);
+  border: 1.5px dashed var(--color-brand-strong);
+  border-radius: 8px;
+  padding: 2px 6px;
+}
+.frame {
+  width: 390px;
+  border-radius: 44px;
+  overflow: hidden;
+  background: var(--color-pastel-sky);
+  box-shadow:
+    0 0 0 10px var(--color-pastel-navy),
+    var(--shadow-card);
+  position: relative;
+}
+.wire {
+  border: 1.5px dashed var(--color-line-strong);
+  border-radius: 18px;
+  background: var(--color-surface);
+}

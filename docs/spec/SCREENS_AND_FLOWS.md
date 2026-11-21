@@ -1,0 +1,390 @@
+# BDH customer app: screens and flows
+
+The website's customer pages, as app screens. Colours, logo and shapes are the website's pastel storefront skin (`app/theme-pastel.css`, `lib/logo-mark.ts`). Light mode only, as on the website.
+
+## Sitemap
+
+```
+Tabs
+├── Home                      /
+│   ├── Brands (all)          /brands
+│   └── Brand                 /brands/<slug>[?category=&search=]
+├── Categories                /categories
+│   └── Category              /categories/<slug>[?brand=&search=]
+├── Search                    /products[?search=&brand=]   (also opened by "+N more", chips, suggestions)
+├── Cart                      /cart
+│   └── Checkout              /checkout
+│       ├── Location picker   (sheet: map + place search)
+│       ├── Payment           (later: PayFast, behind onlinePayments)
+│       └── Order confirmation /order-confirmation/<id>
+└── Account                   /orders, /login, …
+    ├── Log in / Register / Forgot password / Reset password (deep link)
+    ├── My orders → Order details
+    ├── Change password
+    ├── Notifications (NEW)
+    ├── Delete account (NEW)
+    ├── Wishlist              /wishlist
+    ├── Shop (the website footer's Shop and Contact columns, and the home page's Visit us)
+    │   ├── Stores and hours  outlets, opening hours, call or WhatsApp
+    │   ├── Contact us        /contact
+    │   ├── Rate us on Google (the footer's link, opens Google)
+    │   └── About BDH         (the website's own words only)
+    └── Help: FAQ, How to order, Return policy, Privacy policy (in-app browser)
+Shared
+├── Product                   /products/<slug>   (from any card, suggestion or deep link)
+└── Options sheet             (size, color, single / pack / bulk, quantity)
+```
+
+There are 5 tabs: Home, Categories, Search, Cart (with a count badge) and Account. A Wishlist heart with a count sits in the Home header, as the website header shows it from 640 px.
+
+**Phones only (decided).** On a tablet the app opens in the phone layout, with no tablet-specific design:
+
+- **iOS:** `supportsTablet: false`. iPadOS runs the iPhone app in its compatibility window.
+- **Android tablets:** the phone layout, centred, with its content at most 600 dp wide. It must also work in landscape and in resizable windows: Android 16 and later ignore an app's portrait lock on large screens for apps targeting API 36.
+
+**App-wide states:**
+
+- **Every screen that loads data** follows one rule unless its section says more:
+  - **Loading:** skeleton blocks of the final size in sky soft (`44-loading.png`); nothing moves when the data arrives.
+  - **Error:** the website's message for that status (`lib/client/errors.ts`, for example "We couldn't find what you're looking for. It may have been removed." for 404, "Too many attempts. Please wait a few minutes and try again." for 429) with **Try again** (`45-load-error.png`). Never a raw API body.
+  - **Offline:** the cached copy with the offline banner; with nothing cached, "You're offline. Connect to the internet and try again." with **Try again**.
+- **Every form that sends** (log in, register, forgot and reset password, change password, contact, delete account, checkout): the button shows a spinner and is disabled while it waits; offline, the button is disabled with "You're offline. Connect to the internet and try again."; the server's messages show above the button or under the fields, as on the website.
+- **"Update available"** (soft, dismissible, once per version) when `GET /api/app/config` reports a newer `latestVersion`.
+- **"Please update the app to place an order."** with a store link, only below `minimumVersion`. Browsing still works.
+
+## Deep links
+
+The paths match the website, so a shared link or an email opens the same screen. These need NEW universal links (iOS) and App Links (Android); see [YOU_MUST_DO.md](YOU_MUST_DO.md).
+
+| Website path                                | Screen                                                                    |
+| ------------------------------------------- | ------------------------------------------------------------------------- |
+| `/`                                         | Home                                                                      |
+| `/products?search=&brand=`                  | Search results, filters applied                                           |
+| `/categories/<slug>?brand=&search=`         | Category                                                                  |
+| `/brands/<slug>?category=&search=`          | Brand                                                                     |
+| `/products/<slug>`                          | Product                                                                   |
+| `/order-confirmation/<id>#t=<token>`        | Order confirmation. The guest token is saved on the device, never logged. |
+| `/reset-password?token=<token>`             | Reset password                                                            |
+| `/cart`, `/wishlist`, `/orders`, `/contact` | Those screens                                                             |
+| Any other path                              | Opens in the in-app browser                                               |
+
+## Screens
+
+### Product pictures (every screen)
+
+A product has 0 to 5 pictures, one of them the cover ([BUSINESS_RULES.md](BUSINESS_RULES.md#product-pictures)). Each screen below has a **Pictures** line saying which picture it shows.
+
+- **One image per product, the cover,** wherever a product appears in a card, row or line: Home, Category, Brand and Search results, search suggestions, related products, the options sheet, Cart, Checkout's summary, Order confirmation, Order details and Wishlist. Never a carousel or a second picture. Cart, checkout and order lines show the cover **saved with the line** (when it was added or ordered), not the current one.
+- **All pictures** only on the Product screen, in its gallery ([Product](#product)).
+- **No product pictures** on My orders (the list) and the Brands and Categories directories, as on the website. Category tiles show their kind's drawing (`kindFor`) and brand chips and tiles the brand's logo (or initial), never a product's picture.
+- **Where the picture comes from:**
+  - Product answers: `image`, which is always the cover. Without a picture it is a made-up path (`/products/<name>.jpg`) that is drawn as the placeholder, never fetched.
+  - Cart lines and Checkout's summary: the picture saved on the device with each cart line when it was added (`CartItem.image`), exactly as the website's cart. Never swapped for the current cover; when that file is gone, the placeholder.
+  - Order confirmation and Order details: each item's `image` from the order answer, the picture saved with the order line (the cover when the order was placed), which can be null.
+  - No extra API calls for pictures: every picture comes with the data the screen already loads.
+  - Sizes: only the website's own Cloudinary sizes ([NON_FUNCTIONAL.md](NON_FUNCTIONAL.md#images)).
+- **States, the same everywhere** (the website's `ProductImage`):
+  - **Loading:** the well shows the placeholder (the kind's tint and drawing) at its final size; the photo covers it once it arrives. Nothing moves, and there is no spinner.
+  - **No picture (empty):** the placeholder stays.
+  - **Error or missing file:** a picture that fails to load (the file was deleted, Cloudinary answers 404, or the network dropped) leaves the placeholder showing. There is no error text, no broken-image icon, no retry button and no crash report; the next visit tries again.
+  - **Offline:** a picture saved on the device shows; any other shows the placeholder.
+
+Each screen lists its data, its actions and its states. "Offline" means no internet: cached data with the banner "You are offline, showing saved items" ([NON_FUNCTIONAL.md](NON_FUNCTIONAL.md#offline-and-cache)).
+
+### Home
+
+- **Data:**
+  - featured products
+  - brands
+  - categories
+  - newest products, page 1
+  - ordering status (for the day-off notice)
+- **Order, top to bottom:**
+  - search box
+  - hero banner, with its collage of 3 product covers at the bottom (as the website's phone layout). The website's deal and WhatsApp promo cards show only from 1280 px wide (`max-xl:hidden` in `components/home/hero.tsx`), so phones have none (decided).
+  - **Shop by brand** strip
+  - **Shop by category** tiles
+  - trust row
+  - featured row
+  - **Shop our products** grid (more on scroll)
+  - WhatsApp band and **Visit us** (outlets and opening hours)
+- **Brand strip:**
+  - brands with products only, most products first
+  - each chip shows the logo (28 pt) or the name, and opens the brand
+  - chips shown: **4**. The website shows 4 / 6 / 8 / 10 by width (`lib/brand-strip.ts`, `BRAND_STRIP_TIERS`); the app always uses the phone tier, tablets included.
+  - after them one **"+N more"** chip, where N = brands − 4, with the accessible name "View all N more brands" ("View 1 more brand" for one); it opens Brands
+  - no brands with products: no heading, no box and no gap
+- **Pictures:** the hero's collage shows 3 covers (featured products with photos first, then the first page's), decorative and not tappable. Each card in the featured row and the **Shop our products** grid shows its product's cover, one image per card. The brand strip shows logos; the category tiles show their kind's drawing.
+- **States:**
+  - **Loading:** skeleton tiles of fixed size, so nothing moves when the data arrives. Then each card's well shows the placeholder until its cover arrives.
+  - **Error:** "Couldn't load. Pull to refresh."
+  - **Offline:** cached sections, plus the banner. Covers saved with those sections show; others show the placeholder.
+  - **Day off:** the closure notice once per day, with the admin's message.
+
+### Brands
+
+- **Data:** `GET /api/brands`. It lists brands with `productCount > 0`.
+- **Content:** tiles with the logo or initial and the name. A "Find a brand" field appears when there are more than 12.
+- **Pictures:** no product pictures; brand logos only. A brand's own screen is a product list (below): covers only.
+- **Empty:** "No brands yet." and **Browse all products**.
+- **States:** loading skeleton tiles; error with **Try again**; offline, the cached list with the banner (the app-wide rule).
+
+### Categories
+
+- **Data:** `GET /api/categories` (live categories).
+- **Content:** a tile per category with its kind's drawing (the website's `kindFor` icon) and its name; each opens its Category list.
+- **Pictures:** no product pictures, as on the website. A category's own screen is a product list (below): covers only.
+- **States:** loading skeleton tiles; error with **Try again**; offline, the cached list with the banner.
+
+### Category, Brand and Search results (one list screen)
+
+- **Data:** `GET /api/products` with `category`, `brand`, `search`, `sort`, `minPrice`, `maxPrice`, `page` and `perPage=20`.
+  - The chips come from the categories, or from `GET /api/brands?category=<name>` (the brands in that category).
+  - On a brand screen, the chips are the brand's categories (`GET /api/brands/<slug>`).
+- **Search field:** "Search products...". The search runs once typing rests for 300 ms, and its value stays in the screen's route params.
+- **Filters:**
+  - category chips, brand chips, Sort, Price
+  - behind a **Filters** button that shows a count badge and has `accessibilityState.expanded`, on every device (phone layout)
+- **Active filters:**
+  - removable chips "Category: Pens ✕", "Brand: Dollar ✕", "Search: pen ✕", each with the accessible name "Remove filter Category: Pens"
+  - **Clear filters** resets category, brand and search (and sort and price) to the all-products list
+- **Filters combine (AND):** category + brand + search.
+  - A brand with nothing in the category shows "No {brand} products in {category}".
+  - Otherwise the empty list shows "No products found matching your search", "No products found in this price range" or "No products found", each with **Clear filters**.
+- **Card / list view toggle:** remembered on the device.
+- **Pictures:** every card (grid) and every row (list view) shows **one image, the product's cover** (`image`), the same for the Category, Brand and Search results screens. A product without a picture shows the placeholder. Covers load lazily as cells come near the screen ([NON_FUNCTIONAL.md](NON_FUNCTIONAL.md#images)).
+- **States:**
+  - **Loading:** skeleton cards. Then each well shows the placeholder until its cover arrives.
+  - **Next page:** a footer spinner.
+  - **Error:** the message plus **Try again**. A single cover that fails leaves its placeholder, without a message.
+  - **Empty:** the empty messages above; no pictures.
+  - **Offline:** cached first pages only, with the covers saved with them (others: the placeholder); a filter combination that isn't cached shows "This list isn't saved for offline use." plus Clear filters.
+
+### Search (tab)
+
+- Typing shows suggestions (`GET /api/products/search`, at most 8).
+  - "Brands" rows: the brand and its first categories.
+  - Product rows.
+  - "View all results".
+- **Search in** (decided: kept; it is the website's category and brand scoped search, which the website shows from 1024 px): All products, one category or one brand, chosen in a **filter bottom sheet** on phones (`03b-search-in.png`). The suggestions and "View all results" keep to that choice (`scopedSearchHref`).
+- No recent searches: the website has none (decided).
+- **Pictures:** each product suggestion row shows the product's cover (`image`) as a small square, or the placeholder; brand rows show no product picture. "View all results" opens the list screen above (covers only).
+- **Offline:** suggestions are off. Results come only from cached lists, with the banner.
+
+### Product
+
+- **Data:** `GET /api/products/by-slug/<slug>?include_sizes=true` and `GET /api/products/<id>/related`.
+- **Content:**
+  - pictures (the gallery, below)
+  - name and brand link
+  - price, with the discount and savings when there is one
+  - stock status
+  - description
+  - options: size, color swatches with the "Colors may vary" note when `colorDisclaimer`, and single / pack / bulk
+  - quantity stepper
+  - **Add to cart**
+  - wishlist heart
+  - share (the web link)
+  - related products: a row of cards, each with its cover only
+- **Picker rules** (`startingChoice`):
+  - A size or color is preselected only when there is just one.
+  - Add to cart stays disabled until each choice is made; the button reads "Choose size", "Choose color" or "Choose options".
+  - A bulk quantity starts at its minimum.
+- **Gallery** (the website's `ProductGallery` below 1024px, `lib/product-images.ts`):
+  - **Order:** the cover first, then the other pictures in upload order: `images` when there are 2 or more, else `image` alone.
+  - **Layout:** one square well, full width, that never changes size. One picture shows at a time; there are no thumbnails and no dots (the website's phone layout).
+  - **Swipe** sideways to move one picture at a time. The gallery stops at the first and the last picture (no wrap).
+  - **Counter** "2 / 5" bottom-right, from 2 pictures, announced as it changes ("Image 2 / 5").
+  - **Zoom hint:** a magnifier bottom-left on each picture, also while it loads. It is absent for a product without pictures and on a picture that failed or isn't saved offline.
+  - **Gestures:** the swipe belongs to the well only. A vertical drag scrolls the screen, and the iOS back swipe from the screen's left edge still goes back.
+  - **Large view:** tap a picture to open it on the whole screen.
+    - It shows the title "{name}, image 2 of 5", **Close**, the picture, and **Previous** / "2 / 5" / **Next** (44 pt buttons).
+    - Previous and Next wrap around, as on the website: Next on 5 / 5 goes to 1 / 5.
+    - Swiping sideways does the same as Previous and Next.
+    - A tap zooms in around that spot (drag to look around) and another tap zooms out; pinch zooms too. A new picture opens unzoomed.
+    - Close and the Android back button close it. The gallery is still on the picture that was tapped, as on the website, whichever one the large view ended on.
+  - **Accessibility:** each picture's label is "{name}, image 2 of 5" (just the name for one picture); the well's hint is "Opens the picture large"; the counter is announced; with Reduce Motion, pictures change without the sliding animation.
+  - **One picture:** no counter and no Previous / Next; the zoom hint shows and it still opens large.
+  - **Five pictures** (the most): "1 / 5" to "5 / 5" (`10g-product-five-last.png`); the large view's Previous and Next go round all five.
+  - **No picture:** the placeholder (the kind's tint and drawing), no hint, not tappable.
+  - **Loading:** the counter, the zoom hint and the well show at once from the product's data; each picture shows the placeholder until it arrives (`10h-product-loading.png`). The cover loads first; the next picture loads once the cover has, and the others as they are swiped near.
+  - **A picture that fails** (deleted, network error): the placeholder in its place, no hint on it; the counter still counts it, and the large view shows the placeholder for it.
+- **States:**
+  - **Out of stock:** button disabled, labelled "Out of stock".
+  - **Loading:** a skeleton in sky soft (the well, the name, the price and the options), as `44-loading.png`, until the product's data arrives; then the gallery as above.
+  - **Not found** (deleted, archived or draft products, and links to a slug that doesn't exist): the title **"Product not found"**, the message **"This product is no longer available."**, and the website's 404 buttons **Shop products** and **Go to the home page** (`46-product-not-found.png`). No gallery.
+  - **Error:** the website's message (`lib/client/errors.ts`) and **Try again**, as on the list screens (`45-load-error.png`). No gallery.
+  - **Offline:** the cached details with the banner. Add to cart still works, because the cart is on the device and is re-priced at checkout. The gallery shows the pictures already saved on the device (those seen before); a picture that never loaded shows the placeholder in its place, without the zoom hint, and the counter still counts it.
+
+### Options sheet
+
+- Opened by a card's quick-add when a choice is needed (the website's `options-dialog.tsx`): the product's cover, name and price at the top, then the same picker as the Product screen.
+- **Pictures:** the cover only (`image`), or the placeholder. The sheet has no gallery; all the pictures are on the Product screen.
+
+### Cart
+
+- **Data:** cart lines on the device. Online, `POST /api/cart/quote` returns live prices, stock and per-line problems.
+- **Content:**
+  - lines: change the quantity (pack steps, bulk minimum) or remove
+  - bill: Subtotal, Delivery (or "To be confirmed"), Rounding adjustment (only when not ₨0), Total
+  - free-delivery hint and minimum-order hint ("Add ₨200 more to reach the minimum order of ₨1,000.")
+  - **Checkout**
+- **States:**
+  - **Empty:** "Your cart is empty" and **Start shopping** (no pictures).
+  - **Line problem:** the server's message under the line (for example "Only 3 pieces of "Pen" are available."), and checkout held.
+  - **Below the minimum:** checkout held.
+  - **Day off:** checkout held with the closure message.
+  - **Offline:** the lines show with their last known prices, marked "Prices will be checked when you're online". **Checkout** is disabled with "You're offline. Connect to the internet to check prices and place your order."
+- **Pictures:** each line shows one image: the picture saved with the line when it was added (the product's cover then, `CartItem.image`), exactly as the website's cart. It is **never replaced by the current cover**, even when the quote returns a different `image`. When that file is no longer available (or isn't saved offline), the placeholder shows, without an error.
+
+### Checkout
+
+Checkout is online only. If the connection drops on this screen, **Place order** is disabled with the same message as the cart.
+
+1. **Who:**
+   - **Logged in:** name, phone, email and address filled from the account, plus the saved addresses, exactly as the website's checkout handles them: pick one, remove one (**Remove**), or tick "Save this address to my account" (at most 5). There is no separate address screen: the website has none (decided).
+   - **Guest:** name (2–100) and address (10–500). Also offers "Log in for faster checkout".
+   - **Both (decided):** the **phone is required** and must be a valid Pakistani mobile ("0300 1234567"); the **email is optional**. For logged-in customers this needs NEW server work.
+2. **Where:**
+   - Opens the map sheet with place search (when `placesEnabled`).
+   - "Use my location" asks for the location permission at this moment only. If it is denied, the customer drags the pin or searches.
+   - If the map can't load, the order continues without a pin (`noDeliveryPin: true`) and the charge is "to be confirmed".
+3. **When:**
+   - **Normal delivery (within 7 days):** no time.
+   - **Urgent delivery** (when offered): its own charge and a time slot from `GET /api/ordering`, inside the delivery area only.
+4. **Bill:**
+   - `POST /api/cart/quote` with the items, `deliveryLocation` and `deliveryOption`.
+   - The app shows the server's numbers only.
+   - Outside the radius: "Delivery charges will be discussed. The shopkeeper will tell you." The total reads "₨X + delivery", and cash on delivery is the only payment.
+   - **Pictures (app-only presentation addition):** the order summary shows each line with one small image, the picture saved with its cart line (as in the Cart), or the placeholder. No extra API call; the quote's `image` isn't used for it. The website's checkout lists the lines without pictures; the thumbnail adds no step and changes nothing else.
+5. **Instructions:** optional, at most 500 characters, with a counter.
+6. **Payment:**
+   - Cash on delivery.
+   - Card, Easypaisa or JazzCash appear only when `onlinePayments.enabled` (**later**).
+7. **Place order:**
+   - Sends `POST /api/orders` with an `Idempotency-Key` (NEW) and disables the button while it waits.
+   - On a timeout or network error the app retries with the **same** key.
+   - **201:** the confirmation screen.
+   - **422:** the server's messages appear at the top. With `code: store_closed` the closure is shown; with `code: slot_unavailable` the slots reload.
+   - **429:** the server's message, with "Call or WhatsApp us".
+
+### Order confirmation
+
+- Shows "Thank you! Order #123", the items, the bill, the delivery choice, "Delivery charge to be confirmed" when pending, and the status.
+- **Pictures (app-only presentation addition):** each item shows one small image, the order item's `image` from the order answer (the picture saved with the order line, the cover when it was placed; it doesn't follow later cover changes), or the placeholder when it is null or the file is gone. No extra API call. The website lists the items without pictures.
+- When WhatsApp confirmation is on (`whatsappConfirmation`), the order is still Pending and it isn't an online payment: the website's note "We'll send you a WhatsApp message to confirm your order. Tap **Confirm** and we'll get it ready."
+- **Guest** (as the website, `21b-order-confirmation-guest-full.png`): no **View my orders**; instead the website's line "Keep this page's link to check your order later." and **Continue shopping**; "What happens next?" starts "Keep this page's link: it is how you can see your order again". **Copy link** is an app-only presentation need: the website shows its link `/order-confirmation/<id>#t=<token>` in the browser's address bar, which the app doesn't have, so the button copies that link (`expo-clipboard`) and says "Link copied". The order id and token are kept in secure store only so that a push about this order opens its confirmation. There is no list of guest orders (decided: the website has none).
+- **States:** loading skeleton; a 404 (or a guest token that doesn't match) shows the website's **"Order not found"** with **Back to shopping**; a customer's link while logged out shows "Please log in to see this order." with **Log in**, then the order; other errors the message with **Try again**; offline, an order opened before shows from the cache with the banner.
+- **Notification permission:** the first time an order is placed, a short explainer appears ("Get updates when your order is confirmed, shipped and delivered"), with **Turn on** / **Not now**. The system prompt follows only after **Turn on**. It is never asked on first launch.
+
+### My orders and Order details
+
+- **Data:**
+  - Logged in: `GET /api/orders?page=&perPage=10`, newest first. Guest orders are not listed (the website has no such list).
+- **Pictures:** the list shows **no product pictures**, as on the website (decided). Order details show one small image per item, an **app-only presentation addition**: the item's `image` from the order answer (the cover when the order was placed), or the placeholder when it is null or the file is gone. No extra API call.
+- **Each order:** number, date, item count, total (or "₨X + delivery"), and a status pill: Pending, Approved, On the way or Delivered. An unpaid online order whose payment time ran out (PayFast, later) shows "Payment expired".
+- **Details:**
+  - items, bill, address, delivery time, instructions
+  - payment status (later)
+  - "Your parcel": courier, tracking number (copy) and events, once booked (**later**)
+- **States:**
+  - **Empty:** "No orders yet" and **Start shopping**.
+  - **Logged out:** opens Log in, then My orders (the website's `/login?redirect=/orders`).
+  - **Offline:** the last loaded list with the banner; order details opened before show with the item pictures saved on the device (others: the placeholder).
+  - **Loading / error:** skeleton cards, then the error message with **Try again**.
+
+### Account
+
+The tab gathers the website header's Account menu and its footer's links (`28-account.png`, `28-account-full.png`, `28b-account-logged-out.png`, `28b-account-logged-out-full.png`), in this order:
+
+- **Logged out:**
+  - a card "Log in to see your orders" with **Log in** and **Create account** (no My orders row, as the website's menu)
+  - Wishlist (with its count), Notifications (NEW: the switch for this phone's guest-order pushes)
+  - **Shop:** Stores and hours, Contact us, Rate us on Google, About BDH
+  - **Help:** How to order, FAQ, Return policy, Privacy policy (in-app browser)
+- **Logged in:**
+  - name and contact details
+  - **Account:** My orders, Wishlist, Change password, Notifications (on / off, and **Open settings** when the OS permission is off), **Log out**
+  - **Shop** and **Help** as above
+  - **Delete account** (NEW), last
+- **Log in:**
+  - email or phone, and password
+  - errors appear inline ("Invalid email/phone number or password")
+  - 429: "Too many attempts. Please wait a few minutes and try again."
+- **Register:**
+  - name, email, phone, address, password (≥ 8)
+  - the server's `errors[]` appear under the fields
+  - as on the website, the account works at once (no confirmation email today), and register is limited to 10 an hour per IP
+- **Forgot password:** email. It always answers "If an account exists with that email, a reset link has been sent."
+- **Reset password:** opened from the email link (deep link). New password ≥ 8 and its confirmation ("Passwords do not match."). The website's messages: an expired or used link gives "This password reset link is invalid or has expired. Please request a new one.", a link without its token "This password reset link is incomplete. Please request a new one."; **Back to log in** (and Forgot password from there), as on the website.
+- **Delete account** (NEW):
+  - asks for the password
+  - says honestly what happens (decided: the account is disabled, and its email and phone are freed): "Your account will be closed: you won't be able to log in, and notifications will stop. Your email and phone number are removed from it, so you can use them again for a new account. Your orders keep the details you gave with them."
+  - there is no way to re-enable it (the website has none); the same email or phone can register a **new** account
+  - logs out and removes this phone's push token
+  - shows "Your account has been closed."
+
+### Wishlist
+
+- Up to 100 items on the device; prices are refreshed with `GET /api/products?ids=…`.
+- Products no longer sold are listed as "No longer available", with **Remove**.
+- **Pictures:** each saved product shows its cover from the refreshed answer (`image`); a product no longer sold shows the picture saved with it, dimmed, or the placeholder. Offline, the saved picture.
+- **Empty:** "Your wishlist is empty".
+- **States:** "Loading your wishlist..." skeleton; an error shows the message with **Try again** above the saved items (they stay listed from the device); offline, the saved items with their saved pictures and no prices refreshed.
+
+### Contact and Help
+
+- **Contact form:** name, email, subject, message, all required (`POST /api/contact`; at most 100, 254, 150 and 5,000 characters; a valid email). **Call** and **WhatsApp** buttons, and the three outlets with "Open in Google Maps".
+  - **Sent:** the server's message, else "Your message has been sent successfully!", and the form clears.
+  - **Not sent** (500, 502, 503): "Your message couldn't be sent right now. Please try again later, or call or WhatsApp us on 0326 7888 628." Other errors: the server's message (`lib/client/errors.ts`). 429: "Too many attempts. Please wait a few minutes and try again."
+  - **Offline:** **Send message** disabled with the offline message; Call and WhatsApp still work.
+- **Help:** FAQ, How to order, Return policy and Privacy policy open in the in-app browser (the website pages).
+
+### Stores and hours
+
+- `35-stores-hours.png`: the website's **Visit us** block and footer **Our locations** on one screen: the three outlets exactly as stored (`lib/store-contact.ts`: "Outlet 1, Urdu Bazar" and so on), each with **Open in Google Maps**; the opening hours from `GET /api/settings` (`storeHours`, the website's `lib/store-hours.ts` wording); **Call** and **Chat on WhatsApp** (0326 7888 628).
+- Street addresses and exact pins: not stored on the website yet (owner's to-do); the screen shows only what is stored.
+- **Offline:** the hours last fetched (cached 3 days), the outlets and the phone (fixed in the app).
+
+### About BDH
+
+- `36-about.png`: only text the website already shows: the logo, "Bharawan Di Hatti", "Kids, Toys & Stationery", the home hero's paragraph, the trust row, the outlets, the hours and the Help links. Nothing new is written for the app.
+
+### Rate us on Google
+
+- A row that opens the website footer's link (`STORE_CONTACT.reviewUrl` in `lib/store-contact.ts`) in the browser. No in-app review prompt.
+
+## Main flows
+
+1. **Browse:**
+   - Home → category tile → Category list
+   - → brand chip (category + brand) → Product → options → Add to cart
+   - Home → brand chip → Brand screen → category chip → list
+   - The steps are the website's. On the Product step, swiping the pictures and opening one large are optional and change nothing else.
+2. **Search with filters:**
+   - Search tab → type "pen" → "View all results" → Search results
+   - → Filters → category "Stationery" and brand "Dollar" → results narrow → chips show
+   - → ✕ on Brand → brand removed → **Clear filters** → all products, field empty
+3. **Brand strip "+N":** Home → "+8 more" (12 brands on a phone) → Brands, all 12 listed.
+4. **Cart to order (customer):**
+   - Cart → Checkout → saved address → pin → normal delivery → bill from the server
+   - → COD → Place order → Confirmation → notification explainer
+5. **Cart to order (guest):** as flow 4 with the guest details, ending on the confirmation ("Keep this page's link…", **Copy link**). The token is kept on the device only for push.
+6. **Order tracking:**
+   - a push "Your order #123 is on the way" → tap → Order details
+   - or Account → My orders → order
+7. **Account:** Register → logged in → Change password → Log out → Forgot password → email link → app Reset password → Log in.
+8. **Offline:**
+   - plane mode → Home shows saved items with the banner
+   - a product viewed earlier opens
+   - Add to cart works
+   - Checkout is disabled with its message
+   - back online → banner gone, the cart re-priced
+
+## Permission moments
+
+| Permission                         | Asked when                                                                           | If denied                                                                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Notifications                      | After the explainer on the first order confirmation, or from Account → Notifications | No push. Account → Notifications says "Notifications are off in your phone's settings" and offers **Open settings**. Never asked again automatically. |
+| Location (when in use)             | The customer taps "Use my location" on the map                                       | Pin dragging and place search still work. No repeated prompt.                                                                                         |
+| Camera, photos, contacts, tracking | Never                                                                                | Not used                                                                                                                                              |

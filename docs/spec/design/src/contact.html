@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>BDH app · Contact sheet</title>
+    <link rel="stylesheet" href="generated/tokens.css" />
+    <link rel="stylesheet" href="kit.css" />
+    <link rel="stylesheet" href="sheet.css" />
+    <script src="generated/tokens.js"></script>
+    <script src="generated/icons.js"></script>
+    <script src="generated/batches.js"></script>
+    <script src="kit.js"></script>
+    <script>
+      // contact.html?batch=A: every PNG of the batch, captioned with its file name.
+      var NAMES = { A: 'Batch A · Catalog', B: 'Batch B · Cart, checkout, orders, account', C: 'Batch C · States, offline, notifications, sizes' };
+      window.BDH_RENDER = function () {
+        var batch = new URLSearchParams(location.search).get('batch');
+        var pages = window.BDH_BATCHES[batch];
+        document.body.className = 'sheet';
+        document.body.innerHTML =
+          '<div class="board-head"><span data-mark="64" data-rounded></span><div class="col grow"><h1>' +
+          NAMES[batch] +
+          '</h1><p>' +
+          pages.length +
+          ' images in docs/APP/design/ · 390×844 @2x unless named small (360×640) or large (430×932); "-full" = the whole scrolling screen</p></div></div><div class="row wrap" style="gap:18px;align-items:flex-start">' +
+          pages
+            .map(function (p) {
+              var full = p.fullPage;
+              return (
+                '<div class="col" style="gap:6px;width:214px"><div style="width:214px;height:' +
+                (full ? 600 : Math.round((214 * p.height) / p.width)) +
+                'px;border-radius:18px;overflow:hidden;box-shadow:var(--shadow-card);background:var(--color-surface)"><img src="../' +
+                p.out +
+                '" style="width:214px;display:block"></div><span class="note" style="font-weight:800;color:var(--color-pastel-navy)">' +
+                p.out +
+                '</span></div>'
+              );
+            })
+            .join('') +
+          '</div>';
+      };
+      window.BDH_WAIT = function () {
+        return Promise.all(
+          Array.from(document.images).map(function (img) {
+            return img.complete ? null : new Promise(function (done) { img.onload = img.onerror = done; });
+          }),
+        );
+      };
+    </script>
+  </head>
+  <body></body>
+</html>

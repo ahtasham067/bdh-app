@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>BDH app screen</title>
+    <link rel="stylesheet" href="generated/tokens.css" />
+    <link rel="stylesheet" href="kit.css" />
+    <link rel="stylesheet" href="screen.css" />
+    <script src="generated/tokens.js"></script>
+    <script src="generated/icons.js"></script>
+    <script src="kit.js"></script>
+    <script src="app.js"></script>
+    <script src="screens-a.js"></script>
+    <script src="screens-b.js"></script>
+    <script src="screens-c.js"></script>
+    <script>
+      // screen.html?id=02-home[&full=1]: renders one screen; `full` lets it grow to its whole length.
+      window.BDH_RENDER = function () {
+        var params = new URLSearchParams(location.search);
+        var render = window.BDH_SCREENS[params.get('id')];
+        if (!render) throw new Error('No screen ' + params.get('id'));
+        document.body.className = 'screen' + (params.get('full') ? '' : ' viewport');
+        document.body.innerHTML = render();
+      };
+    </script>
+  </head>
+  <body></body>
+</html>

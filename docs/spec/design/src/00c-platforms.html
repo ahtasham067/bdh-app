@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>BDH app · Design system · Platforms and accessibility</title>
+    <link rel="stylesheet" href="generated/tokens.css" />
+    <link rel="stylesheet" href="kit.css" />
+    <link rel="stylesheet" href="sheet.css" />
+    <script src="generated/tokens.js"></script>
+    <script src="generated/icons.js"></script>
+    <script src="kit.js"></script>
+    <style>
+      .phone-part {
+        width: 390px;
+        background: var(--color-pastel-sky);
+        border-radius: 36px;
+        overflow: hidden;
+        box-shadow:
+          0 0 0 8px var(--color-pastel-navy),
+          var(--shadow-card);
+        position: relative;
+      }
+      .sb {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 16px;
+        font-weight: 800;
+        color: var(--color-pastel-navy);
+      }
+      .ios-sb {
+        height: 54px;
+        padding: 0 30px 0 36px;
+      }
+      .and-sb {
+        height: 32px;
+        padding: 0 18px;
+        font-size: 14px;
+      }
+      .island {
+        width: 124px;
+        height: 36px;
+        border-radius: 999px;
+        background: var(--color-pastel-navy);
+      }
+      .safe {
+        position: absolute;
+        left: 0;
+        right: 0;
+        border: 1.5px dashed var(--color-brand-strong);
+        pointer-events: none;
+      }
+      .navbtns {
+        display: flex;
+        flex-direction: row;
+        justify-content: space-around;
+        align-items: center;
+        height: 48px;
+        background: var(--color-surface);
+      }
+      .tri {
+        width: 0;
+        height: 0;
+        border-top: 9px solid transparent;
+        border-bottom: 9px solid transparent;
+        border-right: 14px solid var(--color-pastel-navy);
+      }
+      .circ {
+        width: 18px;
+        height: 18px;
+        border-radius: 999px;
+        border: 2.5px solid var(--color-pastel-navy);
+      }
+      .sq {
+        width: 16px;
+        height: 16px;
+        border-radius: 3px;
+        border: 2.5px solid var(--color-pastel-navy);
+      }
+      .sysbox {
+        background: var(--color-surface);
+        border: 1.5px dashed var(--color-line-strong);
+        color: var(--color-pastel-navy);
+      }
+      .target {
+        outline: 2px dashed var(--color-brand-strong);
+        outline-offset: 0;
+      }
+    </style>
+  </head>
+  <body class="sheet">
+    <div class="board-head">
+      <span data-mark="72" data-rounded></span>
+      <div class="col grow">
+        <h1>BDH app · Design system · 3 of 3: iOS, Android and accessibility</h1>
+        <p>
+          One React Native codebase; these are the places iOS 16.4+ and Android 7+ differ. System UI (permission prompts, notifications) belongs to the
+          OS and is drawn here as dashed wireframes in our tokens, only to place our content.
+        </p>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Safe areas and status bars</h2>
+      <p class="lead">
+        The pink header runs under the status bar (edge to edge on both). Status bar content is dark (navy) on pink. The bottom tab bar sits above
+        the iOS home indicator (34pt) and above Android's gesture bar or 3-button bar. Dashed lines: the safe area (react-native-safe-area-context).
+      </p>
+      <div class="row" style="gap: 48px; align-items: flex-start">
+        <div class="col" style="gap: 10px">
+          <div class="sub">iOS: top (Dynamic Island, 54pt status bar)</div>
+          <div class="phone-part">
+            <div style="background: var(--color-pastel-pink); border-radius: 0 0 24px 24px; box-shadow: var(--shadow-card)">
+              <div class="sb ios-sb">9:41<span class="island"></span><span class="row" style="gap: 6px"><span data-icon="signal" data-size="17"></span><span data-icon="wifi" data-size="17"></span><span data-icon="battery-full" data-size="22"></span></span></div>
+              <div class="row" style="gap: 10px; padding: 6px 16px 16px">
+                <span class="logo-tile">BDH</span>
+                <div class="col grow"><span class="wordmark">Bharawan Di Hatti</span><span class="tagline">Kids, Toys &amp; Stationery</span></div>
+                <span class="head-btn"><span data-icon="heart" data-size="22"></span></span>
+              </div>
+            </div>
+            <div style="height: 40px"></div>
+            <div class="safe" style="top: 54px; height: 1px; border-width: 1.5px 0 0"></div>
+          </div>
+          <span class="note">Safe-area top = 59pt on Dynamic Island phones; content starts below it.</span>
+        </div>
+        <div class="col" style="gap: 10px">
+          <div class="sub">Android: top (32dp status bar, edge to edge)</div>
+          <div class="phone-part">
+            <div style="background: var(--color-pastel-pink); border-radius: 0 0 24px 24px; box-shadow: var(--shadow-card)">
+              <div class="sb and-sb">9:41<span class="row" style="gap: 6px"><span data-icon="wifi" data-size="15"></span><span data-icon="signal" data-size="15"></span><span data-icon="battery-full" data-size="20"></span></span></div>
+              <div class="row" style="gap: 10px; padding: 8px 16px 16px">
+                <span class="logo-tile">BDH</span>
+                <div class="col grow"><span class="wordmark">Bharawan Di Hatti</span><span class="tagline">Kids, Toys &amp; Stationery</span></div>
+                <span class="head-btn"><span data-icon="heart" data-size="22"></span></span>
+              </div>
+            </div>
+            <div style="height: 40px"></div>
+            <div class="safe" style="top: 32px; height: 1px; border-width: 1.5px 0 0"></div>
+          </div>
+          <span class="note">Status bar icons dark; navigation bar transparent (Android 15+ enforces edge to edge; older versions match it).</span>
+        </div>
+      </div>
+      <div class="row" style="gap: 48px; align-items: flex-start; margin-top: 28px">
+        <div class="col" style="gap: 10px">
+          <div class="sub">iOS: bottom (home indicator 34pt)</div>
+          <div class="phone-part">
+            <div class="tabbar">
+              <span class="tab on"><span class="pad"><span data-icon="house" data-size="22"></span></span>Home</span>
+              <span class="tab"><span class="pad"><span data-icon="layout-grid" data-size="22"></span></span>Categories</span>
+              <span class="tab"><span class="pad"><span data-icon="search" data-size="22"></span></span>Search</span>
+              <span class="tab"><span class="pad"><span data-icon="cart" data-size="22"></span></span><span class="badge-count">3</span>Cart</span>
+              <span class="tab"><span class="pad"><span data-icon="user" data-size="22"></span></span>Account</span>
+            </div>
+            <div style="height: 34px; background: var(--color-surface); display: flex; align-items: center; justify-content: center"><span style="width: 134px; height: 5px; border-radius: 999px; background: var(--color-pastel-navy)"></span></div>
+          </div>
+        </div>
+        <div class="col" style="gap: 10px">
+          <div class="sub">Android: bottom (gesture bar, or 3 buttons on older phones)</div>
+          <div class="phone-part">
+            <div class="tabbar">
+              <span class="tab on"><span class="pad"><span data-icon="house" data-size="22"></span></span>Home</span>
+              <span class="tab"><span class="pad"><span data-icon="layout-grid" data-size="22"></span></span>Categories</span>
+              <span class="tab"><span class="pad"><span data-icon="search" data-size="22"></span></span>Search</span>
+              <span class="tab"><span class="pad"><span data-icon="cart" data-size="22"></span></span><span class="badge-count">3</span>Cart</span>
+              <span class="tab"><span class="pad"><span data-icon="user" data-size="22"></span></span>Account</span>
+            </div>
+            <div style="height: 24px; background: var(--color-surface); display: flex; align-items: center; justify-content: center"><span style="width: 108px; height: 4px; border-radius: 999px; background: var(--color-pastel-navy)"></span></div>
+          </div>
+          <div class="phone-part" style="margin-top: 12px">
+            <div class="navbtns"><span class="tri"></span><span class="circ"></span><span class="sq"></span></div>
+          </div>
+          <span class="note">Android 7–9 phones often keep the 3-button bar (48dp): the tab bar sits above it.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Back navigation and sheets</h2>
+      <div class="cols">
+        <div class="col" style="gap: 12px">
+          <div class="sub">Back</div>
+          <div class="header" style="flex-direction: row; align-items: center; gap: 10px; width: 390px">
+            <span class="head-btn target"><span data-icon="arrow-left" data-size="22"></span></span>
+            <span class="t-card-title grow">Geometry Box</span>
+            <span class="head-btn"><span data-icon="share-2" data-size="20"></span></span>
+          </div>
+          <p class="note" style="max-width: 420px">
+            Both: a 44pt back button (arrow, accessible name "Back") in the inner screen header. iOS: also the swipe from the left edge. Android: also the
+            system back gesture or button (predictive back animation on 14+, normal back below). Back never loses a typed checkout form: it asks
+            first.
+          </p>
+        </div>
+        <div class="col" style="gap: 12px">
+          <div class="sub">Bottom sheet (Filters, options, location, Search in)</div>
+          <div style="width: 390px; height: 320px; border-radius: 24px; overflow: hidden; position: relative; background: color-mix(in srgb, var(--color-scrim) 50%, var(--color-pastel-sky))">
+            <div style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--color-surface); border-radius: 28px 28px 0 0; padding: 10px 16px 20px; display: flex; flex-direction: column; gap: 12px">
+              <span style="align-self: center; width: 40px; height: 5px; border-radius: 999px; background: var(--color-line-strong)"></span>
+              <div class="row between"><span class="t-card-title">Filters</span><span class="icon-btn"><span data-icon="close" data-size="22"></span></span></div>
+              <div class="row wrap" style="gap: 8px"><span class="chip on">Stationery</span><span class="chip">Art Supplies</span><span class="chip">General Store</span></div>
+              <span class="btn solid lg block">Show 24 products</span>
+            </div>
+          </div>
+          <p class="note" style="max-width: 420px">
+            Same sheet on both platforms: radius 28 on top, a grabber, a close button, scrim at 50%. Swipe down or tap the scrim to close. Uses
+            @gorhom/bottom-sheet or a React Native Modal.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>System prompts and notifications (wireframes)</h2>
+      <p class="lead">
+        The OS draws these. Our part: the explainer before the notification prompt (Batch C), the app name "BDH", the app icon, and the text of each
+        push. Pushes are order updates only: placed, confirmed, shipped, delivered, delivery charge set.
+      </p>
+      <div class="cols">
+        <div class="col" style="gap: 12px">
+          <div class="sub">iOS notification permission (system alert)</div>
+          <div class="sysbox col center" style="width: 270px; border-radius: 14px; padding: 18px 16px 0; gap: 6px; display: flex">
+            <span class="t-label" style="text-align: center">“BDH” Would Like to Send You Notifications</span>
+            <span class="t-small" style="text-align: center">Notifications may include alerts, sounds and icon badges.</span>
+            <div class="row" style="width: 100%; margin-top: 12px; border-top: 1.5px dashed var(--color-line-strong)">
+              <span class="t-label grow" style="text-align: center; padding: 12px 0">Don't Allow</span>
+              <span class="t-label grow" style="text-align: center; padding: 12px 0; border-left: 1.5px dashed var(--color-line-strong)">Allow</span>
+            </div>
+          </div>
+          <div class="sub" style="margin-top: 10px">Android 13+ notification permission (system dialog)</div>
+          <div class="sysbox col" style="width: 300px; border-radius: 28px; padding: 22px; gap: 14px; display: flex">
+            <span class="row center" style="display: flex"><span data-icon="bell" data-size="24"></span></span>
+            <span class="t-label" style="text-align: center">Allow BDH to send you notifications?</span>
+            <span class="t-label" style="text-align: center; padding: 10px; border-radius: 999px; border: 1.5px dashed var(--color-line-strong)">Allow</span>
+            <span class="t-label" style="text-align: center; padding: 10px; border-radius: 999px; border: 1.5px dashed var(--color-line-strong)">Don't allow</span>
+          </div>
+          <span class="note">Android 7–12: no prompt (allowed at install); the app still shows its explainer and its own switch.</span>
+        </div>
+        <div class="col" style="gap: 12px">
+          <div class="sub">iOS notification banner</div>
+          <div class="sysbox row" style="width: 370px; border-radius: 22px; padding: 12px; gap: 10px; align-items: flex-start">
+            <span data-mark="38" data-rounded></span>
+            <div class="col grow" style="gap: 2px">
+              <div class="row between"><span class="t-label">BDH</span><span class="t-small muted">now</span></div>
+              <span class="t-small" style="font-weight: 700">Order #123 is on the way</span>
+              <span class="t-small">Tracking number LE123456789.</span>
+            </div>
+          </div>
+          <div class="sub" style="margin-top: 10px">Android heads-up notification ("Order updates" channel)</div>
+          <div class="sysbox col" style="width: 370px; border-radius: 22px; padding: 12px 14px; gap: 4px">
+            <div class="row" style="gap: 8px"><span data-mark="18" data-rounded></span><span class="t-small">BDH · Order updates · now</span></div>
+            <span class="t-small" style="font-weight: 800">Order #123 is on the way</span>
+            <span class="t-small">Tracking number LE123456789.</span>
+          </div>
+          <span class="note">
+            Android: small icon = the white BDH strokes (monochrome), accent navy. Grouped per order (iOS thread, Android tag). Tap opens that order. No
+            name, phone or address in the text.
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Accessibility</h2>
+      <div class="cols">
+        <div class="col" style="gap: 12px">
+          <div class="sub">Touch targets (dashed: the 44pt / 48dp area)</div>
+          <div class="row wrap" style="gap: 14px; align-items: center">
+            <span class="head-btn target"><span data-icon="heart" data-size="22"></span></span>
+            <span class="chip target">Stationery</span>
+            <span class="chip active-filter target"><span class="k">Brand:</span>Dollar<span data-icon="close" data-size="16"></span></span>
+            <span class="chip more target" style="background: var(--color-surface)">+8 more</span>
+            <span class="btn solid target">Add to cart</span>
+          </div>
+          <p class="note" style="max-width: 560px">
+            Small glyphs (the filter ✕, a swatch, the stepper's − and +) get a 44×44 hit area (hitSlop) even when drawn smaller. Spacing between targets
+            at least 8pt.
+          </p>
+        </div>
+        <div class="col" style="gap: 8px">
+          <div class="sub">Screen reader labels (examples)</div>
+          <div class="trow"><span class="tname">"+8 more" chip</span><span class="tuse">"View all 8 more brands", role link</span></div>
+          <div class="trow"><span class="tname">Active filter ✕</span><span class="tuse">"Remove filter Category: Stationery", role button</span></div>
+          <div class="trow"><span class="tname">Heart</span><span class="tuse">"Save Geometry Box to wishlist" / "Remove … from wishlist", state selected</span></div>
+          <div class="trow"><span class="tname">Filters button</span><span class="tuse">"Filters, 2 chosen", state expanded / collapsed</span></div>
+          <div class="trow"><span class="tname">Cart tab</span><span class="tuse">"Cart, 3 items", role tab, state selected</span></div>
+          <div class="trow"><span class="tname">Offline banner</span><span class="tuse">"You are offline, showing saved items", role alert, announced once</span></div>
+          <div class="trow"><span class="tname">Prices</span><span class="tuse">"1,250 rupees" (not "R S"), old price "was 150 rupees"</span></div>
+        </div>
+      </div>
+      <div class="cols" style="margin-top: 20px">
+        <div class="col" style="gap: 8px">
+          <div class="sub">Rules</div>
+          <p class="note" style="font-size: 13px; line-height: 20px">
+            Colour pairs from the contrast table only (all text pairs pass AA). Never colour alone: stock, discounts and statuses always have words.
+            Text scales with Dynamic Type / font scale up to 200%. "Reduce motion": no animated banners or parallax; skeletons don't shimmer. Focus order
+            follows the reading order. Errors are announced and placed next to their field. Light only, whatever the phone's setting.
+          </p>
+        </div>
+        <div class="col" style="gap: 8px">
+          <div class="sub">Fonts in the app</div>
+          <p class="note" style="font-size: 13px; line-height: 20px">
+            Nunito, the website's storefront font, from <code>@expo-google-fonts/nunito</code> (Nunito_500Medium, _600SemiBold, _700Bold,
+            _800ExtraBold, _900Black). Loaded before the splash hides. If it can't load, the system font (San Francisco / Roboto) is used at the same
+            sizes.
+          </p>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

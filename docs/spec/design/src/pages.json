@@ -1,0 +1,727 @@
+{
+  "system": [
+    {
+      "file": "00a-foundations.html",
+      "out": "00a-design-system-foundations.png",
+      "width": 1440,
+      "height": 900,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "00b-components.html",
+      "out": "00b-design-system-components.png",
+      "width": 1440,
+      "height": 900,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "00c-platforms.html",
+      "out": "00c-design-system-platforms.png",
+      "width": 1440,
+      "height": 900,
+      "scale": 2,
+      "fullPage": true
+    }
+  ],
+  "A": [
+    {
+      "file": "screen.html?id=01-splash",
+      "out": "01-splash.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=02-home",
+      "out": "02-home.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=02-home&full=1",
+      "out": "02-home-full.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "screen.html?id=02b-home-no-brands&full=1",
+      "out": "02b-home-no-brands.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "screen.html?id=03-search",
+      "out": "03-search.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=03b-search-in",
+      "out": "03b-search-in.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=04-filters",
+      "out": "04-filters.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=05-results",
+      "out": "05-results.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=06-categories",
+      "out": "06-categories.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=07-brands",
+      "out": "07-brands.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=08-category",
+      "out": "08-category.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=08b-list-view",
+      "out": "08b-list-view.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=09-brand",
+      "out": "09-brand.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=10-product",
+      "out": "10-product.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=10-product&full=1",
+      "out": "10-product-full.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "screen.html?id=10b-product-bulk",
+      "out": "10b-product-bulk.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=10b-product-bulk&full=1",
+      "out": "10b-product-bulk-full.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "screen.html?id=10c-product-one-picture",
+      "out": "10c-product-one-picture.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=10d-product-no-picture",
+      "out": "10d-product-no-picture.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=10e-product-zoom",
+      "out": "10e-product-zoom.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=10f-product-offline",
+      "out": "10f-product-offline.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=10g-product-five-last",
+      "out": "10g-product-five-last.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=10h-product-loading",
+      "out": "10h-product-loading.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=11-options",
+      "out": "11-options.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    }
+  ],
+  "B": [
+    {
+      "file": "screen.html?id=12-cart",
+      "out": "12-cart.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=12-cart&full=1",
+      "out": "12-cart-full.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "screen.html?id=12b-cart-attention",
+      "out": "12b-cart-attention.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=13-checkout",
+      "out": "13-checkout.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=13-checkout&full=1",
+      "out": "13-checkout-full.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "screen.html?id=14-checkout-guest&full=1",
+      "out": "14-checkout-guest-full.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "screen.html?id=14b-checkout-errors",
+      "out": "14b-checkout-errors.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=15-location",
+      "out": "15-location.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=16-delivery-fixed&full=1",
+      "out": "16-delivery-fixed-full.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "screen.html?id=17-outside-radius",
+      "out": "17-outside-radius.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=17-outside-radius&full=1",
+      "out": "17-outside-radius-full.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "screen.html?id=18-urgent-slot",
+      "out": "18-urgent-slot.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=19-bill-rounding",
+      "out": "19-bill-rounding.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=20-payfast-later",
+      "out": "20-payfast-later.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=21-order-confirmation",
+      "out": "21-order-confirmation.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=21-order-confirmation&full=1",
+      "out": "21-order-confirmation-full.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "screen.html?id=21b-order-confirmation-guest&full=1",
+      "out": "21b-order-confirmation-guest-full.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "screen.html?id=22-orders",
+      "out": "22-orders.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=23-order-detail",
+      "out": "23-order-detail.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=23-order-detail&full=1",
+      "out": "23-order-detail-full.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "screen.html?id=24-login",
+      "out": "24-login.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=25-register",
+      "out": "25-register.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=25b-register-error",
+      "out": "25b-register-error.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=26-forgot-password",
+      "out": "26-forgot-password.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=27-reset-password",
+      "out": "27-reset-password.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=28-account",
+      "out": "28-account.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=28-account&full=1",
+      "out": "28-account-full.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "screen.html?id=28b-account-logged-out",
+      "out": "28b-account-logged-out.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=28b-account-logged-out&full=1",
+      "out": "28b-account-logged-out-full.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "screen.html?id=30-change-password",
+      "out": "30-change-password.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=31-notifications",
+      "out": "31-notifications.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=32-delete-account",
+      "out": "32-delete-account.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=33-wishlist",
+      "out": "33-wishlist.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=34-contact",
+      "out": "34-contact.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=34-contact&full=1",
+      "out": "34-contact-full.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "screen.html?id=35-stores-hours",
+      "out": "35-stores-hours.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=36-about",
+      "out": "36-about.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=37-help-browser",
+      "out": "37-help-browser.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    }
+  ],
+  "C": [
+    {
+      "file": "screen.html?id=40-empty-cart",
+      "out": "40-empty-cart.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=41-empty-orders",
+      "out": "41-empty-orders.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=42-empty-wishlist",
+      "out": "42-empty-wishlist.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=43-no-results",
+      "out": "43-no-results.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=43b-no-brand-in-category",
+      "out": "43b-no-brand-in-category.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=43c-no-price-range",
+      "out": "43c-no-price-range.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=44-loading",
+      "out": "44-loading.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=45-load-error",
+      "out": "45-load-error.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=46-product-not-found",
+      "out": "46-product-not-found.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=47-offline-home",
+      "out": "47-offline-home.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=48-offline-list",
+      "out": "48-offline-list.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=49-offline-cart",
+      "out": "49-offline-cart.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=50-offline-checkout",
+      "out": "50-offline-checkout.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=50b-checkout-error",
+      "out": "50b-checkout-error.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=50c-unconfirmed-order",
+      "out": "50c-unconfirmed-order.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=51-day-off",
+      "out": "51-day-off.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=52-rate-limited",
+      "out": "52-rate-limited.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=53-session-expired",
+      "out": "53-session-expired.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=54-update-available",
+      "out": "54-update-available.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=55-please-update",
+      "out": "55-please-update.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=56-notification-explainer",
+      "out": "56-notification-explainer.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=57-notification-ios",
+      "out": "57-notification-ios.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=58-notification-android",
+      "out": "58-notification-android.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=59-push-samples",
+      "out": "59-push-samples.png",
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=02-home",
+      "out": "60-small-home.png",
+      "width": 360,
+      "height": 640,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=10-product",
+      "out": "61-small-product.png",
+      "width": 360,
+      "height": 640,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=13-checkout",
+      "out": "62-small-checkout.png",
+      "width": 360,
+      "height": 640,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=02-home",
+      "out": "63-large-home.png",
+      "width": 430,
+      "height": 932,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=10-product",
+      "out": "64-large-product.png",
+      "width": 430,
+      "height": 932,
+      "scale": 2
+    },
+    {
+      "file": "screen.html?id=13-checkout",
+      "out": "65-large-checkout.png",
+      "width": 430,
+      "height": 932,
+      "scale": 2
+    }
+  ],
+  "sheets": [
+    {
+      "file": "contact.html?batch=A",
+      "out": "contact-sheet-A.png",
+      "width": 1440,
+      "height": 900,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "contact.html?batch=B",
+      "out": "contact-sheet-B.png",
+      "width": 1440,
+      "height": 900,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "contact.html?batch=C",
+      "out": "contact-sheet-C.png",
+      "width": 1440,
+      "height": 900,
+      "scale": 2,
+      "fullPage": true
+    },
+    {
+      "file": "flow.html",
+      "out": "flow.png",
+      "width": 1440,
+      "height": 900,
+      "scale": 2,
+      "fullPage": true
+    }
+  ]
+}

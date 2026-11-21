@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>BDH app · Flows</title>
+    <link rel="stylesheet" href="generated/tokens.css" />
+    <link rel="stylesheet" href="kit.css" />
+    <link rel="stylesheet" href="sheet.css" />
+    <script src="generated/tokens.js"></script>
+    <script src="generated/icons.js"></script>
+    <script src="kit.js"></script>
+    <script>
+      // The main flows of docs/APP/SCREENS_AND_FLOWS.md, in the website's step order, as thumbnails.
+      var FLOWS = [
+        [
+          '1. Browse',
+          [
+            ['02-home', 'Home'],
+            ['08-category', 'Category tile → category list'],
+            ['05-results', 'Brand chip (category + brand)'],
+            ['10-product', 'Product'],
+            ['11-options', 'Options'],
+            ['12-cart', 'Added → cart'],
+          ],
+        ],
+        [
+          '2. Search with filters',
+          [
+            ['03-search', 'Type "pen"'],
+            ['05-results', 'View all results'],
+            ['04-filters', 'Filters: category, brand'],
+            ['05-results', 'Chips; ✕ removes one'],
+            ['43-no-results', 'Clear filters / empty state'],
+          ],
+        ],
+        [
+          '3. Brand strip "+N"',
+          [
+            ['02-home', 'Home: 4 chips + "+8 more"'],
+            ['07-brands', 'All 12 brands'],
+            ['09-brand', 'A brand'],
+          ],
+        ],
+        [
+          '4. Cart to order (customer)',
+          [
+            ['12-cart', 'Cart'],
+            ['13-checkout', 'Shipping information'],
+            ['15-location', 'Delivery location'],
+            ['18-urgent-slot', 'Delivery'],
+            ['19-bill-rounding', 'Payment, instructions, summary'],
+            ['21-order-confirmation', 'Place order → confirmed'],
+            ['56-notification-explainer', 'First order: notifications?'],
+          ],
+        ],
+        [
+          '5. Cart to order (guest)',
+          [
+            ['12-cart', 'Cart'],
+            ['14-checkout-guest-full', 'Guest details'],
+            ['17-outside-radius', 'Outside the radius: to be confirmed'],
+            ['21b-order-confirmation-guest-full', 'Confirmed: keep this page’s link (Copy link)'],
+          ],
+        ],
+        [
+          '6. Order tracking',
+          [
+            ['59-push-samples', 'Push'],
+            ['23-order-detail', 'Order details (the website’s order confirmation page)'],
+            ['22-orders', 'or Account → My orders'],
+          ],
+        ],
+        [
+          '7. Account',
+          [
+            ['25-register', 'Register'],
+            ['28-account', 'Account'],
+            ['30-change-password', 'Change password'],
+            ['26-forgot-password', 'Forgot password'],
+            ['27-reset-password', 'Email link → reset'],
+            ['24-login', 'Log in'],
+          ],
+        ],
+        [
+          '8. Offline',
+          [
+            ['47-offline-home', 'Saved items + banner'],
+            ['10-product', 'A viewed product'],
+            ['49-offline-cart', 'Cart: checkout disabled'],
+            ['50-offline-checkout', 'Place order disabled'],
+            ['12-cart', 'Back online: re-priced'],
+          ],
+        ],
+      ];
+      var TABS = [
+        ['Home', '/ (home), /brands, /brands/&lt;slug&gt;, /products/&lt;slug&gt;, /wishlist (header heart)'],
+        ['Categories', '/categories, /categories/&lt;slug&gt;'],
+        ['Search', '/products (the header search, ?search=, Search in, filters)'],
+        ['Cart', '/cart → /checkout → /order-confirmation/&lt;id&gt;'],
+        [
+          'Account',
+          'the header Account menu: /orders, /change-password, Log out, /login, /register, /forgot-password, /reset-password; /wishlist; /contact; the footer Help links (/how-to-order, /faq, /return-policy, /privacy-policy) and Our locations; plus Notifications and Delete account (NEW, decided)',
+        ],
+      ];
+      window.BDH_RENDER = function () {
+        document.body.className = 'sheet';
+        document.body.innerHTML =
+          '<div class="board-head"><span data-mark="64" data-rounded></span><div class="col grow"><h1>BDH app · Flows</h1><p>The website’s steps in the website’s order. Only the presentation is mobile.</p></div></div>' +
+          '<div class="sec"><h2>Tabs → website pages</h2><div class="col" style="margin-top:12px">' +
+          TABS.map(function (t) {
+            return (
+              '<div class="trow"><span class="tname" style="width:160px">' + t[0] + '</span><span class="tuse" style="font-size:14px">' + t[1] + '</span></div>'
+            );
+          }).join('') +
+          '</div></div>' +
+          FLOWS.map(function (f) {
+            return (
+              '<div class="sec"><h2>' +
+              f[0] +
+              '</h2><div class="row" style="gap:10px;align-items:flex-start;margin-top:12px">' +
+              f[1]
+                .map(function (s, i) {
+                  return (
+                    (i ? '<span style="align-self:center;color:var(--color-brand-strong)">' + bdhIcon('arrowRight', 26, 2.4) + '</span>' : '') +
+                    '<div class="col" style="gap:6px;width:150px"><div style="width:150px;height:325px;border-radius:16px;overflow:hidden;box-shadow:var(--shadow-card)"><img src="../' +
+                    s[0] +
+                    '.png" style="width:150px;display:block"></div><span class="note" style="font-weight:800;color:var(--color-pastel-navy)">' +
+                    s[1] +
+                    '</span><span class="note">' +
+                    s[0] +
+                    '.png</span></div>'
+                  );
+                })
+                .join('') +
+              '</div></div>'
+            );
+          }).join('');
+      };
+      window.BDH_WAIT = function () {
+        return Promise.all(
+          Array.from(document.images).map(function (img) {
+            return img.complete
+              ? null
+              : new Promise(function (done) {
+                  img.onload = img.onerror = done;
+                });
+          }),
+        );
+      };
+    </script>
+  </head>
+  <body></body>
+</html>

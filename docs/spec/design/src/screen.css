@@ -1,0 +1,343 @@
+/* The phone frame of every app screen (screen.html): status bar, headers, the bottom tab bar, sticky
+   action bars and bottom sheets. Token colours only; flexbox only. */
+
+body.screen {
+  width: 100vw;
+  background: var(--color-pastel-sky);
+}
+.device {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+body.viewport .device {
+  height: 100vh;
+  overflow: hidden;
+}
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 16px 24px;
+}
+.content.flush {
+  padding-left: 0;
+  padding-right: 0;
+}
+.hpad {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+/* Status bar (iOS, Dynamic Island) */
+.sbar {
+  height: 54px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 28px 0 34px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--color-pastel-navy);
+  flex-shrink: 0;
+}
+.sbar .island {
+  width: 120px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--color-pastel-navy);
+}
+.sbar.on-navy {
+  color: var(--color-surface);
+}
+
+/* Headers: the website's pink header, running under the status bar */
+.app-head {
+  background: var(--color-pastel-pink);
+  border-radius: 0 0 24px 24px;
+  box-shadow: var(--shadow-card);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 5;
+}
+.app-head .inner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 16px 14px;
+}
+.app-head .title-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 16px 14px;
+}
+
+/* Bottom: tab bar (with the home indicator) and sticky action bars */
+.scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+body.viewport .scroll {
+  overflow: hidden;
+}
+.bottom {
+  flex-shrink: 0;
+  z-index: 20;
+  background: var(--color-surface);
+}
+.home-ind {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-surface);
+}
+.home-ind span {
+  width: 134px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--color-pastel-navy);
+}
+.sticky {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+/* Bottom sheets and dialogs */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--color-scrim) 50%, transparent);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.overlay.middle {
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+}
+.sheet {
+  background: var(--color-surface);
+  border-radius: 28px 28px 0 0;
+  padding: 10px 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 88vh;
+  overflow: hidden;
+}
+.sheet .grab {
+  align-self: center;
+  width: 40px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--color-ink-muted);
+  opacity: 0.5;
+}
+.dialog {
+  background: var(--color-surface);
+  border-radius: 28px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+/* Rows and lists */
+.list {
+  background: var(--color-surface);
+  border-radius: 24px;
+  overflow: hidden;
+}
+.li {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-line);
+  font-size: 16px;
+  font-weight: 700;
+}
+.li:last-child {
+  border-bottom: 0;
+}
+.li .chev {
+  margin-left: auto;
+  color: var(--color-ink-muted);
+}
+.ring {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-pastel-pink-soft);
+  color: var(--color-pastel-navy);
+  flex-shrink: 0;
+}
+.grid2 {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.grid2 > * {
+  width: calc((100% - 10px) / 2);
+}
+.hscroll {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  overflow: hidden;
+}
+.sec-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.sec-head .more {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  color: var(--color-brand-strong);
+  font-size: 15px;
+}
+.bill {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bill .r {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-ink-soft);
+}
+.bill .r b {
+  color: var(--color-pastel-navy);
+  font-weight: 800;
+}
+.bill .total {
+  border-top: 1px solid var(--color-line);
+  padding-top: 10px;
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--color-pastel-navy);
+}
+.radio {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 2px solid var(--color-ink-muted);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.radio.on {
+  border-color: var(--color-pastel-navy);
+}
+.radio.on::after {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--color-pastel-navy);
+}
+.check {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 2px solid var(--color-ink-muted);
+  flex-shrink: 0;
+}
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  border: 1.5px solid var(--color-ink-muted);
+  background: var(--color-surface);
+  min-height: 60px;
+}
+.option.on {
+  border: 2px solid var(--color-pastel-navy);
+  background: var(--color-pastel-butter-soft);
+}
+.option.off {
+  opacity: 0.5;
+}
+.map {
+  height: 220px;
+  border-radius: 22px;
+  position: relative;
+  overflow: hidden;
+  background: var(--color-tint-green);
+}
+.map .road {
+  position: absolute;
+  background: var(--color-surface);
+}
+.map .area {
+  position: absolute;
+  border-radius: 999px;
+  border: 2px solid var(--color-pastel-navy);
+  background: color-mix(in srgb, var(--color-pastel-navy) 10%, transparent);
+}
+.map .pin {
+  position: absolute;
+  color: var(--color-sale);
+}
+.label-sm {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--color-ink-muted);
+}
+.mobile-diff {
+  display: inline-flex;
+  font-size: 11px;
+  font-weight: 800;
+  border-radius: 6px;
+  padding: 2px 6px;
+  border: 1.5px dashed var(--color-brand-strong);
+  color: var(--color-brand-strong);
+}
+.lock {
+  position: relative;
+  min-height: 100vh;
+  background: linear-gradient(var(--color-pastel-blue), var(--color-pastel-navy));
+  color: var(--color-surface);
+  padding: 0 12px;
+}
+.push {
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  color: var(--color-pastel-navy);
+  border-radius: 22px;
+  padding: 12px;
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+}

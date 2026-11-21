@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>BDH app · Design system · Components</title>
+    <link rel="stylesheet" href="generated/tokens.css" />
+    <link rel="stylesheet" href="kit.css" />
+    <link rel="stylesheet" href="sheet.css" />
+    <script src="generated/tokens.js"></script>
+    <script src="generated/icons.js"></script>
+    <script src="kit.js"></script>
+  </head>
+  <body class="sheet">
+    <div class="board-head">
+      <span data-mark="72" data-rounded></span>
+      <div class="col grow">
+        <h1>BDH app · Design system · 2 of 3: Components</h1>
+        <p>
+          The website's storefront components (DESIGN.md §7 and §12, components/ink/*) as React Native building blocks. Shown at 1:1 (1px = 1pt). Every tap
+          target is at least 44pt (48dp on Android).
+        </p>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Buttons</h2>
+      <p class="lead">
+        Pill shapes as on the website (inkButton). Solid = butter with navy text (the call to action); outline = white with the pink rim; control = white with
+        the strong line (filters, secondary); navy for pressed chips and confirm-type actions; text links in cobalt.
+      </p>
+      <div class="cols">
+        <div class="col" style="gap: 14px">
+          <div class="sub">Solid (call to action)</div>
+          <div class="row wrap" style="gap: 12px">
+            <span class="btn solid sm">Small 44</span>
+            <span class="btn solid">Default 46</span>
+            <span class="btn solid lg">Large 50</span>
+            <span class="btn solid xl">Place order 52</span>
+          </div>
+          <div class="row wrap" style="gap: 12px">
+            <span class="btn solid"><span data-icon="cart" data-size="17" data-sw="2"></span>Add to cart</span>
+            <span class="btn solid pressed">Pressed</span>
+            <span class="btn solid disabled">Disabled</span>
+            <span class="btn solid"><span data-icon="loader-circle" data-size="18"></span>Placing order…</span>
+          </div>
+          <div class="sub" style="margin-top: 8px">Navy, outline, control, text</div>
+          <div class="row wrap" style="gap: 12px">
+            <span class="btn navy">Log in</span>
+            <span class="btn navy pressed">Pressed</span>
+            <span class="btn outline">Clear filters</span>
+            <span class="btn outline">Show more products</span>
+          </div>
+          <div class="row wrap" style="gap: 12px">
+            <span class="btn control"><span data-icon="filter" data-size="18" data-sw="2"></span>Filters <span class="badge-count">2</span></span>
+            <span class="btn control">Sort: Newest <span data-icon="chevronDown" data-size="16"></span></span>
+            <span class="btn text">Forgot password?</span>
+            <span class="btn solid focus">Keyboard focus</span>
+          </div>
+        </div>
+        <div class="col" style="gap: 14px">
+          <div class="sub">Icon buttons (44pt, white circles on pink and on the page)</div>
+          <div class="row" style="gap: 14px; background: var(--color-pastel-pink); padding: 16px; border-radius: 24px">
+            <span class="head-btn"><span data-icon="heart" data-size="22"></span><span class="badge-count">3</span></span>
+            <span class="head-btn"><span data-icon="cart" data-size="22"></span><span class="badge-count">12</span></span>
+            <span class="head-btn"><span data-icon="share-2" data-size="20"></span></span>
+            <span class="head-btn"><span data-icon="arrow-left" data-size="22"></span></span>
+            <span class="head-btn"><span data-icon="close" data-size="22"></span></span>
+          </div>
+          <div class="sub" style="margin-top: 8px">Quantity stepper (pack, bulk minimum)</div>
+          <div class="row" style="gap: 16px">
+            <div class="row" style="border: 1.5px solid var(--color-pastel-navy); border-radius: 999px; height: 46px; background: var(--color-surface)">
+              <span class="icon-btn" style="background: transparent"><span data-icon="minus" data-size="18"></span></span>
+              <span class="t-label" style="width: 40px; text-align: center">12</span>
+              <span class="icon-btn" style="background: transparent"><span data-icon="plus" data-size="18"></span></span>
+            </div>
+            <span class="note">Bulk: starts at its minimum (12);<br />minus disabled at the minimum.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Inputs</h2>
+      <p class="lead">
+        The website's form fields: 46pt high, radius 14, 1.5pt strong line, 16pt text (no zoom on iOS). Labels above, errors below in the error colour with an
+        icon, the way the checkout and register forms show them.
+      </p>
+      <div class="cols">
+        <div class="col" style="gap: 16px">
+          <div class="field">
+            <span class="t-label">Full name</span>
+            <span class="input">Ali Raza</span>
+          </div>
+          <div class="field">
+            <span class="t-label">Phone number <span class="muted t-small">(required)</span></span>
+            <span class="input error">0300 12345</span>
+            <span class="row err-text" style="gap: 6px"
+              ><span data-icon="circle-alert" data-size="16"></span>Please enter a valid Pakistani mobile number, like 0300 1234567.</span
+            >
+          </div>
+          <div class="field">
+            <span class="t-label">Email <span class="muted t-small">(optional)</span></span>
+            <span class="input focus-ring"><span class="ph">you@example.com</span></span>
+            <span class="note">Focused: navy border</span>
+          </div>
+        </div>
+        <div class="col" style="gap: 16px">
+          <div class="field">
+            <span class="t-label">Password</span>
+            <span class="input">••••••••<span class="grow"></span><span data-icon="eye" data-size="20" class="muted"></span></span>
+          </div>
+          <div class="field">
+            <span class="t-label">Sort by</span>
+            <span class="input">Price: low to high<span class="grow"></span><span data-icon="chevronDown" data-size="18" class="muted"></span></span>
+          </div>
+          <div class="field">
+            <span class="t-label">Order instructions <span class="muted t-small">(optional)</span></span>
+            <span class="input textarea"><span class="ph">For example: call before coming</span></span>
+            <span class="note" style="align-self: flex-end">0 / 500</span>
+          </div>
+        </div>
+        <div class="col" style="gap: 16px">
+          <div class="sub">Search (header)</div>
+          <div style="background: var(--color-pastel-pink); padding: 14px; border-radius: 24px">
+            <div class="search">
+              <span class="grow">Search products...</span><span class="go"><span data-icon="search" data-size="22" data-sw="2.2"></span></span>
+            </div>
+          </div>
+          <div class="sub">Search in (scope)</div>
+          <span class="input">All products<span class="grow"></span><span data-icon="chevronDown" data-size="18" class="muted"></span></span>
+          <span class="note">Opens a sheet: All products · Categories · Brands (as the website's "Search in").</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Chips</h2>
+      <p class="lead">
+        Category and brand filter chips (control tone; navy when chosen), the home brand strip with its "+N more" overflow chip, the active filter chips with ✕
+        and Clear filters, exactly as the website's list pages.
+      </p>
+      <div class="cols">
+        <div class="col" style="gap: 12px">
+          <div class="sub">Category filter</div>
+          <div class="row wrap" style="gap: 8px">
+            <span class="chip">All</span>
+            <span class="chip on">Stationery</span>
+            <span class="chip">Art Supplies</span>
+            <span class="chip">General Store</span>
+          </div>
+          <div class="sub" style="margin-top: 10px">Brand filter</div>
+          <div class="row wrap" style="gap: 8px">
+            <span class="chip">All brands</span>
+            <span class="chip on">Dollar</span>
+            <span class="chip">Piano</span>
+          </div>
+          <div class="sub" style="margin-top: 10px">Active filters (removable) + Clear filters</div>
+          <div class="row wrap" style="gap: 8px">
+            <span class="chip active-filter"><span class="k">Category:</span>Stationery<span data-icon="close" data-size="16"></span></span>
+            <span class="chip active-filter"><span class="k">Brand:</span>Dollar<span data-icon="close" data-size="16"></span></span>
+            <span class="chip active-filter"><span class="k">Search:</span>pen<span data-icon="close" data-size="16"></span></span>
+            <span class="btn outline sm">Clear filters</span>
+          </div>
+          <span class="note">Accessible name of each ✕: "Remove filter Category: Stationery".</span>
+        </div>
+        <div class="col" style="gap: 12px">
+          <div class="sub">Home brand strip (12 brands on a phone: 4 chips, then +8)</div>
+          <div style="background: var(--color-pastel-sky); padding: 16px; border-radius: 24px; width: 390px">
+            <div class="t-section" style="margin-bottom: 10px">Shop by brand</div>
+            <div class="row wrap" style="gap: 8px">
+              <span class="chip brand"><span class="logo">D</span>Dollar</span>
+              <span class="chip brand"><span class="logo">P</span>Piano</span>
+              <span class="chip brand no-logo">Brand 003</span>
+              <span class="chip brand no-logo">Brand 004</span>
+              <span class="chip more">+8 more</span>
+            </div>
+          </div>
+          <div class="row" style="gap: 8px">
+            <span class="anno">"+8 more" · accessible name "View all 8 more brands" · opens Brands</span>
+          </div>
+          <span class="note">
+            Logo (28pt circle) when the brand has one, else the name alone. The app always uses the phone tier (4 chips), tablets included. No brands with
+            products: no heading, no strip, no gap.
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Cards</h2>
+      <p class="lead">
+        Product cards take the pastel fills in turn (pink, butter, mint, lilac) with a white inset photo well holding one image: the product's cover (the
+        striped stand-in here). Without a picture the well shows the product kind's tint and glyph (components/ink/kinds.ts), exactly as the website (Geometry
+        Box below).
+      </p>
+      <div class="row" style="gap: 32px; align-items: flex-start">
+        <div class="col" style="gap: 10px">
+          <div class="sub">Product cards (2 across on a phone: 174pt each)</div>
+          <div class="row" style="gap: 10px; align-items: stretch; width: 358px">
+            <div class="product fill-pink" style="width: 174px">
+              <div class="well">
+                <div class="art k-stone"><span data-icon="clipboard" data-size="56" data-sw="1.2"></span></div>
+              </div>
+              <span class="tag disc">-33%</span>
+              <span class="heart"><span data-icon="heart" data-size="18"></span></span>
+              <div class="body">
+                <span class="t-caps muted">Stationery</span>
+                <span class="t-name">Geometry Box</span>
+                <div class="row wrap" style="gap: 6px; align-items: baseline"><span class="t-price">₨100</span><span class="t-small strike">₨150</span></div>
+                <span class="save">Save ₨50</span>
+                <span class="btn solid sm block" style="margin-top: 4px"><span data-icon="cart" data-size="17" data-sw="2"></span>Add to cart</span>
+              </div>
+            </div>
+            <div class="product fill-butter" style="width: 174px">
+              <div class="well" style="position: relative">
+                <div class="art photo" data-photo="1"><span data-icon="paper" data-size="56" data-sw="1.2"></span></div>
+                <span class="tag navy" style="position: absolute; left: 8px; bottom: 8px">2 in cart</span>
+              </div>
+              <span class="heart"><span data-icon="heart" data-size="18" data-fill="currentColor"></span></span>
+              <div class="body">
+                <span class="t-caps muted">Stationery</span>
+                <span class="t-name">Red Notebook</span>
+                <span class="t-price">₨120</span>
+                <span class="btn solid sm block" style="margin-top: 22px"><span data-icon="cart" data-size="17" data-sw="2"></span>Add to cart</span>
+              </div>
+            </div>
+          </div>
+          <div class="row" style="gap: 10px; align-items: stretch; width: 358px">
+            <div class="product fill-mint" style="width: 174px">
+              <div class="well" style="position: relative">
+                <div class="art photo" data-photo="1"><span data-icon="palette" data-size="56" data-sw="1.2"></span></div>
+                <div
+                  class="center"
+                  style="position: absolute; inset: 0; display: flex; background: color-mix(in srgb, var(--color-pastel-sky-soft) 60%, transparent)"
+                >
+                  <span class="tag navy">Out of stock</span>
+                </div>
+              </div>
+              <span class="heart"><span data-icon="heart" data-size="18"></span></span>
+              <div class="body">
+                <span class="t-caps muted">Art Supplies</span>
+                <span class="t-name">Sketch Pad</span>
+                <span class="t-price">₨180</span>
+                <span class="btn solid sm block disabled" style="margin-top: 22px">Out of stock</span>
+              </div>
+            </div>
+            <div class="product fill-lilac" style="width: 174px">
+              <div class="well">
+                <div class="art photo" data-photo="1"><span data-icon="pen" data-size="56" data-sw="1.2"></span></div>
+              </div>
+              <span class="heart"><span data-icon="heart" data-size="18"></span></span>
+              <div class="body">
+                <span class="t-caps muted">Stationery</span>
+                <span class="t-name">Café Crème Pencil</span>
+                <div class="row" style="gap: 4px">
+                  <span class="swatch" style="background: var(--color-sale)"></span>
+                  <span class="swatch" style="background: var(--color-tint-blue-ink)"></span>
+                  <span class="swatch" style="background: var(--color-tint-green-ink)"></span>
+                  <span class="t-micro soft">+2</span>
+                </div>
+                <div class="row wrap" style="gap: 6px; align-items: baseline"><span class="t-small muted">From</span><span class="t-price">₨35</span></div>
+                <span class="btn solid sm block" style="margin-top: 4px">Choose color</span>
+              </div>
+            </div>
+          </div>
+          <span class="note" style="width: 358px">
+            Swatches here use token colours only as stand-ins; on a real card each swatch is the product's own colour (its <code>hex</code> from the API), as on
+            the website.
+          </span>
+        </div>
+        <div class="col" style="gap: 14px; width: 390px">
+          <div class="sub">List view row (card / list toggle)</div>
+          <div class="row" style="gap: 12px; background: var(--color-surface); border-radius: 22px; padding: 12px; box-shadow: var(--shadow-card)">
+            <div class="k-stone center" style="width: 96px; height: 96px; border-radius: 16px; display: flex; flex-shrink: 0">
+              <span data-icon="clipboard" data-size="44" data-sw="1.2"></span>
+            </div>
+            <div class="col grow" style="gap: 4px">
+              <span class="t-small muted">Stationery</span>
+              <span class="t-name">Geometry Box</span>
+              <div class="row" style="gap: 6px; align-items: baseline"><span class="t-price">₨100</span><span class="t-small strike">₨150</span></div>
+              <span class="btn solid sm" style="align-self: flex-start"><span data-icon="cart" data-size="17" data-sw="2"></span>Add</span>
+            </div>
+          </div>
+          <div class="sub">Category tile</div>
+          <div class="tile">Stationery<span data-icon="chevronRight" data-size="20" style="color: var(--color-ink-muted)"></span></div>
+          <div class="sub">Brand tile (Brands page)</div>
+          <div class="row" style="gap: 12px">
+            <div class="col center" style="width: 120px; gap: 8px; background: var(--color-surface); border-radius: 22px; padding: 14px; display: flex">
+              <span class="logo-tile" style="width: 56px; height: 56px; border-radius: 999px; font-size: 22px">D</span>
+              <span class="t-name">Dollar</span>
+              <span class="t-small muted">12 products</span>
+            </div>
+            <div class="col center" style="width: 120px; gap: 8px; background: var(--color-surface); border-radius: 22px; padding: 14px; display: flex">
+              <span
+                class="center"
+                style="
+                  width: 56px;
+                  height: 56px;
+                  border-radius: 999px;
+                  background: var(--color-pastel-lilac-soft);
+                  display: flex;
+                  font-size: 22px;
+                  font-weight: 900;
+                "
+                >P</span
+              >
+              <span class="t-name">Piano</span>
+              <span class="t-small muted">4 products</span>
+            </div>
+          </div>
+          <div class="sub">Order card</div>
+          <div class="card col" style="gap: 8px; padding: 16px">
+            <div class="row between">
+              <span class="t-name">Order #123</span><span class="pill blue"><span class="dot"></span>On the way</span>
+            </div>
+            <span class="t-small muted">12 Jan 2026 · 3 items</span>
+            <div class="row between"><span class="t-small soft">Cash on delivery</span><span class="t-price">₨1,401</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Badges, pills and tags</h2>
+      <div class="row wrap" style="gap: 14px; align-items: center">
+        <span class="badge-count">3</span>
+        <span class="pill amber"><span class="dot"></span>Pending</span>
+        <span class="pill violet"><span class="dot"></span>Approved</span>
+        <span class="pill blue"><span class="dot"></span>On the way</span>
+        <span class="pill green"><span class="dot"></span>Delivered</span>
+        <span class="tag">-20%</span>
+        <span class="tag navy">2 in cart</span>
+        <span class="tag navy">Out of stock</span>
+        <span class="pill amber"><span class="dot"></span>Delivery charge to be confirmed</span>
+        <span class="cached"><span data-icon="history" data-size="14"></span>Saved 2 h ago</span>
+      </div>
+      <p class="note" style="margin-top: 12px">
+        Order status pills are the website's (components/ink/pill.tsx): Pending amber, Approved violet, On the way blue, Delivered green. Orders can't be
+        cancelled, so there is no Cancelled pill.
+      </p>
+    </div>
+
+    <div class="sec">
+      <h2>Header and bottom tab bar</h2>
+      <div class="row" style="gap: 40px; align-items: flex-start">
+        <div class="col" style="gap: 10px; width: 390px">
+          <div class="sub">Header (pink, rounded bottom 24, card shadow)</div>
+          <div class="header">
+            <div class="row" style="gap: 10px">
+              <span class="logo-tile">BDH</span>
+              <div class="col grow"><span class="wordmark">Bharawan Di Hatti</span><span class="tagline">Kids, Toys &amp; Stationery</span></div>
+              <span class="head-btn"><span data-icon="heart" data-size="22"></span><span class="badge-count">3</span></span>
+            </div>
+            <div class="search">
+              <span class="grow">Search products...</span><span class="go"><span data-icon="search" data-size="22" data-sw="2.2"></span></span>
+            </div>
+          </div>
+          <div class="sub" style="margin-top: 12px">Inner screen header</div>
+          <div class="header" style="flex-direction: row; align-items: center; gap: 10px">
+            <span class="head-btn"><span data-icon="arrow-left" data-size="22"></span></span>
+            <span class="t-card-title grow">Checkout</span>
+            <span class="head-btn"><span data-icon="heart" data-size="22"></span></span>
+          </div>
+        </div>
+        <div class="col" style="gap: 10px; width: 390px">
+          <div class="sub">Bottom tab bar (white, 5 tabs; active: navy on a butter pad)</div>
+          <div style="border-radius: 24px; overflow: hidden; box-shadow: var(--shadow-card)">
+            <div class="tabbar">
+              <span class="tab on"
+                ><span class="pad"><span data-icon="house" data-size="22"></span></span>Home</span
+              >
+              <span class="tab"
+                ><span class="pad"><span data-icon="layout-grid" data-size="22"></span></span>Categories</span
+              >
+              <span class="tab"
+                ><span class="pad"><span data-icon="search" data-size="22"></span></span>Search</span
+              >
+              <span class="tab"
+                ><span class="pad"><span data-icon="cart" data-size="22"></span></span><span class="badge-count">3</span>Cart</span
+              >
+              <span class="tab"
+                ><span class="pad"><span data-icon="user" data-size="22"></span></span>Account</span
+              >
+            </div>
+            <div style="height: 34px; background: var(--color-surface); display: flex; align-items: center; justify-content: center">
+              <span style="width: 134px; height: 5px; border-radius: 999px; background: var(--color-pastel-navy)"></span>
+            </div>
+          </div>
+          <span class="note">The website has no tab bar: this is the app's navigation, in website tokens only. Labels always shown; badge on Cart.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Notices, toasts, offline</h2>
+      <p class="lead">
+        The website's four notice tones, with real website messages. Toasts are short notices at the bottom; the offline banner sits under the header on every
+        screen.
+      </p>
+      <div class="cols">
+        <div class="col" style="gap: 10px">
+          <div class="notice error">
+            <span data-icon="circle-alert" data-size="20"></span>That delivery time is no longer available. Please choose another one.
+          </div>
+          <div class="notice success"><span data-icon="circle-check" data-size="20"></span>Your message has been sent successfully!</div>
+          <div class="notice info"><span data-icon="info" data-size="20"></span>Delivery charges will be discussed. The shopkeeper will tell you.</div>
+          <div class="notice warning"><span data-icon="triangle-alert" data-size="20"></span>Add ₨200 more to reach the minimum order of ₨1,000.</div>
+        </div>
+        <div class="col" style="gap: 12px">
+          <div class="sub">Toasts</div>
+          <div class="notice success toast" style="flex-direction: row">
+            <span data-icon="circle-check" data-size="20"></span><span class="grow">Added to cart</span><span class="link">View cart</span>
+          </div>
+          <div class="notice error toast" style="flex-direction: row">
+            <span data-icon="circle-alert" data-size="20"></span><span class="grow">Couldn't load. Pull to refresh.</span>
+          </div>
+          <div class="sub" style="margin-top: 8px">Offline</div>
+          <div style="border-radius: 18px; overflow: hidden; border: 1px solid var(--color-line)">
+            <div class="offline-bar"><span data-icon="wifi-off" data-size="18"></span>You are offline, showing saved items</div>
+            <div style="background: var(--color-pastel-sky); padding: 12px 16px" class="row between">
+              <span class="t-label">Stationery</span><span class="cached"><span data-icon="history" data-size="14"></span>Saved 2 h ago</span>
+            </div>
+          </div>
+          <span class="btn solid xl block disabled">Checkout</span>
+          <div class="notice warning">
+            <span data-icon="wifi-off" data-size="20"></span>You're offline. Connect to the internet to check prices and place your order.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Product pictures</h2>
+      <p class="lead">
+        The website's product gallery (up to 5 pictures, cover first, then upload order). Striped white wells stand in for real photos, which come later (each
+        picture's stripes turn, so a swipe shows a change; picture 1 is the cover); the tinted drawing is the website's no-picture placeholder. Cards, rows,
+        suggestions, the options sheet, cart, checkout and order lines show the cover only, one image each; My orders shows none. No dots and no thumbnails on
+        phones: the counter is the only position cue, as on the website.
+      </p>
+      <div class="row wrap" style="gap: 24px; align-items: flex-start">
+        <div class="col" style="gap: 10px; width: 220px">
+          <div class="sub">Several pictures</div>
+          <div class="gallery-well" style="width: 220px">
+            <div class="photo center"><span data-icon="pen" data-size="88" data-sw="1.2"></span></div>
+            <span class="g-count">1 / 5</span><span class="g-zoom"><span data-icon="zoom-in" data-size="18"></span></span>
+          </div>
+          <span class="note"
+            >Swipe. "1 / 5" in navy 75% with white 14/700, bottom-right, read out as it changes. Zoom hint bottom-left: 36 pt white 90% circle.</span
+          >
+        </div>
+        <div class="col" style="gap: 10px; width: 220px">
+          <div class="sub">One picture</div>
+          <div class="gallery-well" style="width: 220px">
+            <div class="photo center"><span data-icon="pen" data-size="88" data-sw="1.2"></span></div>
+            <span class="g-zoom"><span data-icon="zoom-in" data-size="18"></span></span>
+          </div>
+          <span class="note">No counter. Still opens large on a tap.</span>
+        </div>
+        <div class="col" style="gap: 10px; width: 220px">
+          <div class="sub">No picture</div>
+          <div class="gallery-well" style="width: 220px">
+            <div class="k-blue center"><span data-icon="pen" data-size="88" data-sw="1.2"></span></div>
+          </div>
+          <span class="note">The kind's tint and drawing (isPlaceholderImage). Not tappable.</span>
+        </div>
+        <div class="col" style="gap: 10px; width: 220px">
+          <div class="sub">Five, the last</div>
+          <div class="gallery-well" style="width: 220px">
+            <div class="photo center" data-photo="5"><span data-icon="pen" data-size="88" data-sw="1.2"></span></div>
+            <span class="g-count">5 / 5</span><span class="g-zoom"><span data-icon="zoom-in" data-size="18"></span></span>
+          </div>
+          <span class="note">The most a product has. The swipe stops here (no wrap); the large view's Next goes back to 1 / 5.</span>
+        </div>
+        <div class="col" style="gap: 10px; width: 220px">
+          <div class="sub">Loading</div>
+          <div class="gallery-well" style="width: 220px">
+            <div class="k-blue center"><span data-icon="pen" data-size="88" data-sw="1.2"></span></div>
+            <span class="g-count">1 / 5</span><span class="g-zoom"><span data-icon="zoom-in" data-size="18"></span></span>
+          </div>
+          <span class="note">Counter and hint at once from the data; the placeholder until the photo arrives. No spinner, nothing moves.</span>
+        </div>
+        <div class="col" style="gap: 10px; width: 220px">
+          <div class="sub">Offline, not saved (or failed)</div>
+          <div class="gallery-well" style="width: 220px">
+            <div class="k-blue center"><span data-icon="pen" data-size="88" data-sw="1.2"></span></div>
+            <span class="g-count">4 / 5</span>
+          </div>
+          <span class="note">A picture never saved on this device, or one that fails: the placeholder, no hint; the counter still counts it.</span>
+        </div>
+        <div class="col" style="gap: 10px; width: 220px">
+          <div class="sub">Cover in a line</div>
+          <div class="row" style="gap: 12px">
+            <div class="photo center" data-photo="1" style="width: 72px; height: 72px; border-radius: 16px; overflow: hidden">
+              <span data-icon="pen" data-size="36" data-sw="1.2"></span>
+            </div>
+            <div class="k-stone center" style="width: 72px; height: 72px; border-radius: 16px; display: flex">
+              <span data-icon="clipboard" data-size="36" data-sw="1.2"></span>
+            </div>
+          </div>
+          <span class="note">Cart, checkout, order, wishlist and suggestion lines: the cover (left) or, without a picture, the placeholder (right).</span>
+        </div>
+        <div class="col" style="gap: 10px; width: 260px">
+          <div class="sub">Large view (tap a picture)</div>
+          <div class="zoom-dialog" style="height: 300px">
+            <div class="row between">
+              <span class="t-card-title" style="font-size: 15px; font-weight: 900">Café Crème Pencil, image 2 of 5</span
+              ><span class="icon-btn" aria-label="Close"><span data-icon="close" data-size="22"></span></span>
+            </div>
+            <div class="zoom-frame">
+              <div class="photo center"><span data-icon="pen" data-size="72" data-sw="1.2"></span></div>
+            </div>
+            <div class="row between">
+              <span class="round-btn"><span data-icon="chevron-left" data-size="20"></span></span><span class="t-label" style="font-size: 15px">2 / 5</span
+              ><span class="round-btn"><span data-icon="chevron-right" data-size="20"></span></span>
+            </div>
+          </div>
+          <span class="note">A tap zooms in around that spot (drag to look around), another zooms out; pinch zooms too. 44 pt previous / next.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Skeletons (loading)</h2>
+      <p class="lead">Fixed-size placeholders in sky soft, shaped like what will arrive, so nothing moves when data lands.</p>
+      <div class="row" style="gap: 24px; align-items: flex-start">
+        <div class="product" style="width: 174px; background: var(--color-surface)">
+          <div class="well"><div class="art sk" style="border-radius: 0"></div></div>
+          <div class="body" style="gap: 8px">
+            <span class="sk" style="width: 60px; height: 10px"></span>
+            <span class="sk" style="width: 130px; height: 14px"></span>
+            <span class="sk" style="width: 70px; height: 18px"></span>
+            <span class="sk" style="width: 100%; height: 44px; border-radius: 999px"></span>
+          </div>
+        </div>
+        <div class="col" style="gap: 10px; width: 390px">
+          <div class="row" style="gap: 12px; background: var(--color-surface); border-radius: 22px; padding: 12px">
+            <span class="sk" style="width: 72px; height: 72px; border-radius: 16px"></span>
+            <div class="col grow" style="gap: 8px">
+              <span class="sk" style="width: 70%; height: 14px"></span><span class="sk" style="width: 40%; height: 12px"></span
+              ><span class="sk" style="width: 30%; height: 18px"></span>
+            </div>
+          </div>
+          <div class="row" style="gap: 8px">
+            <span class="sk" style="width: 90px; height: 44px; border-radius: 999px"></span
+            ><span class="sk" style="width: 110px; height: 44px; border-radius: 999px"></span
+            ><span class="sk" style="width: 80px; height: 44px; border-radius: 999px"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

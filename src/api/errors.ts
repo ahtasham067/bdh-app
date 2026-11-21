@@ -1,0 +1,54 @@
+// API failures and the words the customer reads (API_CONTRACT "Errors"; SCREENS "App-wide states").
+// The body is read in the website's order (errors[], message, error, the status) by the vendored
+// lib/client/errors.ts, so the app says exactly what the website says. Never shown or logged raw.
+import { ConfigError, NetworkError } from '@/api/http';
+import { errorMessage, thrownErrorMessage, UserFacingError, type ErrorContext } from '@/shared/errors';
+
+export { ConfigError, NetworkError, UserFacingError };
+export type { ErrorContext };
+
+/** Each error's parsed JSON body, for the message only: kept off the error object, so reporters never see it. */
+const bodies = new WeakMap<ApiError, unknown>();
+
+/** A response that wasn't 2xx. `path` has no query; the body stays out of logs and crash reports. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly path: string;
+  /** The server's `code` (`store_closed`, `slot_unavailable`, `payments_off`…), when it sent one. */
+  readonly code?: string;
+  /** Seconds to wait before trying again (429 `Retry-After`). */
+  readonly retryAfter?: number;
+
+  constructor({ status, path, body, retryAfter }: { status: number; path: string; body: unknown; retryAfter?: number }) {
+    super(`API ${status} ${path}`);
+    this.name = 'ApiError';
+    this.status = status;
+    this.path = path;
+    const code = body && typeof body === 'object' ? (body as { code?: unknown }).code : undefined;
+    if (typeof code === 'string') this.code = code;
+    if (retryAfter !== undefined) this.retryAfter = retryAfter;
+    bodies.set(this, body);
+  }
+}
+
+/** `Retry-After` as seconds: a number of seconds or an HTTP date. */
+export function parseRetryAfter(value: string | null, now = Date.now()): number | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed);
+  const date = Date.parse(trimmed);
+  return Number.isNaN(date) ? undefined : Math.max(0, Math.ceil((date - now) / 1000));
+}
+
+/** The message for any failure while trying to `action` ("load the categories", "place your order"). */
+export function userMessage(error: unknown, context: ErrorContext): string {
+  if (error instanceof ApiError) return errorMessage(error.status, bodies.get(error) ?? null, context);
+  if (error instanceof NetworkError || error instanceof UserFacingError) return thrownErrorMessage(error, context);
+  return 'Something went wrong. Please try again.';
+}
+
+/** Whether trying again could help: no connection, a time-out or a server error. Never a 4xx (429 included). */
+export function isRetryable(error: unknown): boolean {
+  if (error instanceof NetworkError) return true;
+  return error instanceof ApiError && error.status >= 500;
+}

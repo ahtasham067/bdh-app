@@ -1,0 +1,51 @@
+// The app's settings from EXPO_PUBLIC_* variables (STACK_AND_PLAN "Environment variables"). Expo
+// inlines them at bundle time: from `.env` / `.env.local` in development, from the EAS build
+// profile's env in builds. Names only in git; no secrets here (EXPO_PUBLIC_* values ship in the app).
+
+export type AppEnv = 'development' | 'preview' | 'production';
+
+export interface Env {
+  appEnv: AppEnv;
+  /** The site's address without a trailing slash (NEXT_PUBLIC_SITE_URL), or null when not set. */
+  apiBaseUrl: string | null;
+  /** Sentry's DSN, or null: crash reporting stays off without one. */
+  sentryDsn: string | null;
+  /** What is wrong with the settings, for the developer (empty when all is well). */
+  problems: string[];
+}
+
+export interface RawEnv {
+  appEnv?: string;
+  apiBaseUrl?: string;
+  sentryDsn?: string;
+}
+
+const APP_ENVS: readonly AppEnv[] = ['development', 'preview', 'production'];
+
+export function parseEnv(raw: RawEnv): Env {
+  const problems: string[] = [];
+  const appEnv = APP_ENVS.find((value) => value === raw.appEnv?.trim()) ?? 'development';
+  if (raw.appEnv?.trim() && appEnv !== raw.appEnv.trim()) problems.push(`EXPO_PUBLIC_APP_ENV "${raw.appEnv}" is not one of ${APP_ENVS.join(', ')}.`);
+
+  let apiBaseUrl: string | null = null;
+  const url = raw.apiBaseUrl?.trim();
+  if (!url) {
+    problems.push('EXPO_PUBLIC_API_BASE_URL is not set.');
+  } else if (!/^https?:\/\/[^/\s]+/i.test(url)) {
+    problems.push('EXPO_PUBLIC_API_BASE_URL must be an http(s) address.');
+  } else if (appEnv !== 'development' && !url.toLowerCase().startsWith('https://')) {
+    // Cleartext HTTP is allowed only in development builds (the local test stack).
+    problems.push(`EXPO_PUBLIC_API_BASE_URL must use https in ${appEnv} builds.`);
+  } else {
+    apiBaseUrl = url.replace(/\/+$/, '');
+  }
+
+  const sentryDsn = raw.sentryDsn?.trim() || null;
+  return { appEnv, apiBaseUrl, sentryDsn, problems };
+}
+
+export const env: Env = parseEnv({
+  appEnv: process.env.EXPO_PUBLIC_APP_ENV,
+  apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL,
+  sentryDsn: process.env.EXPO_PUBLIC_SENTRY_DSN,
+});

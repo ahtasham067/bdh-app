@@ -70,7 +70,7 @@ async function main() {
   console.log(`LAN IP        ${ip} (${lan.name})`);
   console.log(`Metro         ${metroUrl}   in BDH's launcher: "Enter URL manually"`);
   console.log(`API           ${apiUrl}   EXPO_PUBLIC_API_BASE_URL in .env.local`);
-  console.log(`Dev link      exp+bdh-app://expo-development-client/?url=${encodeURIComponent(metroUrl)}`);
+  console.log(`Dev link      exp+bdh-app://?__expo_url=${encodeURIComponent(metroUrl)}`);
   console.log('');
   console.log(`[${mark(stack)}] test stack on 127.0.0.1:${API_PORT}        (website repo: PARITY_NEXT_PORT=3100 npm run parity:serve)`);
   console.log(`[${mark(apiOnLan)}] test stack on ${ip}:${API_PORT}     (npm run api:lan, while the stack listens on 127.0.0.1 only)`);

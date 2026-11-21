@@ -8,5 +8,5 @@ tags:
 ---
 - launchApp:
     clearState: true
-- openLink: exp+bdh-app://expo-development-client/?url=${encodeURIComponent(METRO_URL)}
+- openLink: exp+bdh-app://?__expo_url=${encodeURIComponent(METRO_URL)}
 - runFlow: subflows/tabs.yaml

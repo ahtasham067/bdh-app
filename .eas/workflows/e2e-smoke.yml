@@ -1,7 +1,8 @@
 # Maestro smoke flow on EAS (Android emulator and iOS simulator; iOS needs macOS, which the
 # developer's Linux PC doesn't have). Runs on every push to main, or by hand:
 #   eas workflow:run .eas/workflows/e2e-smoke.yml
-# Needs the project linked to Expo (eas init) and the "e2e" build profile (eas.json).
+# Needs the project linked to Expo (eas init), the "e2e" build profile (eas.json) and a paid Expo
+# plan: on the free plan EAS refuses Maestro jobs ("Running maestro_test jobs requires a paid plan").
 name: e2e smoke
 
 on:

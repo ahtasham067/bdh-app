@@ -95,8 +95,13 @@ npm run e2e:smoke:dev                   # Metro running; opens the app on http:/
 ```
 
 `adb` comes with Android platform-tools (`sudo apt install adb`). Phones on Android 7 to 10 have no
-wireless pairing: run the flows on EAS instead (`eas workflow:run .eas/workflows/e2e-smoke.yml`, an
-Android emulator and an iOS simulator in the cloud).
+wireless pairing. Other ways to run the flows:
+
+- **EAS Workflows** (`eas workflow:run .eas/workflows/e2e-smoke.yml`, an Android emulator and an iOS
+  simulator in the cloud): Maestro jobs need a **paid Expo plan** (on the free plan EAS answers "Running
+  maestro_test jobs requires a paid plan"). This is also the only way to run the iOS flows from Linux.
+- **An Android emulator on this computer:** needs hardware virtualization (Intel VT-x enabled in the
+  BIOS, so that `/dev/kvm` exists) and about 6 GB of free disk for the Android SDK, emulator and image.
 
 ### What else used a cable, and the wireless way
 
@@ -148,7 +153,7 @@ APK and iOS simulator for Maestro on EAS, never distributed).
 
 CI: `.github/workflows/ci.yml` (lint, format, types, tests, API types) and
 `.eas/workflows/e2e-smoke.yml` (Maestro on an Android emulator and an iOS simulator:
-`eas workflow:run .eas/workflows/e2e-smoke.yml`).
+`eas workflow:run .eas/workflows/e2e-smoke.yml`; Maestro jobs need a paid Expo plan).
 
 ## Project structure
 

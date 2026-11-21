@@ -2,7 +2,7 @@
 // The body is read in the website's order (errors[], message, error, the status) by the vendored
 // lib/client/errors.ts, so the app says exactly what the website says. Never shown or logged raw.
 import { ConfigError, NetworkError } from '@/api/http';
-import { errorMessage, thrownErrorMessage, UserFacingError, type ErrorContext } from '@/shared/errors';
+import { errorMessage, thrownErrorMessage, UserFacingError, type ErrorContext } from '@/lib/client/errors';
 
 export { ConfigError, NetworkError, UserFacingError };
 export type { ErrorContext };

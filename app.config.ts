@@ -6,7 +6,7 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 /** The Expo project's id, printed by `eas init` (not a secret). Empty until the owner links the project. */
-const EAS_PROJECT_ID = '';
+const EAS_PROJECT_ID = 'b1ca9bb5-e354-4e80-81cc-7215cb486f7e';
 
 // The website's tokens (src/theme/tokens.ts): navy for the icon, sky for the splash and the page.
 const NAVY = '#1e2a78';

@@ -1,0 +1,128 @@
+// Crash and error reporting (NON_FUNCTIONAL "Crash and error reporting"): Sentry, on only when the
+// build has a DSN (EXPO_PUBLIC_SENTRY_DSN). No personal data leaves the phone: tokens, names, email
+// addresses, phone numbers, addresses, Authorization headers, request and response bodies, query
+// strings and URL fragments are removed before an event or breadcrumb is sent. The customer is
+// known only by the internal id; guests not at all.
+import * as Sentry from '@sentry/react-native';
+import type { Breadcrumb, ErrorEvent } from '@sentry/react-native';
+
+import { env } from '@/config/env';
+
+const FILTERED = '[Filtered]';
+
+/** Keys whose values never leave the phone (Sentry's "Additional Sensitive Fields" too, YOU_MUST_DO § 6). */
+const SENSITIVE_KEYS = new Set(
+  ['token', 'refreshToken', 'guestToken', 'password', 'phone', 'phone_number', 'email', 'name', 'address', 'authorization', 'cookie', 'set-cookie'].map((key) =>
+    key.toLowerCase(),
+  ),
+);
+
+/** Breadcrumb and request fields that hold a body. */
+const BODY_KEYS = new Set(['body', 'data', 'request_body', 'response_body', 'requestBody', 'responseBody']);
+
+/** Contexts the SDK fills about the device and the app (their `name` is the OS's or the device's). */
+const SDK_CONTEXTS = new Set(['app', 'device', 'os', 'runtime', 'culture', 'trace', 'react_native_context', 'expo', 'profile', 'state']);
+
+const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+// Pakistani numbers as people type them: 03001234567, 0300-1234567, +92 300 1234567, 923001234567.
+const PHONE = /(?:\+?92[\s-]?|0)3\d{2}[\s-]?\d{7}\b/g;
+
+/** Free text with email addresses and phone numbers masked. */
+export function scrubText(text: string): string {
+  return text.replace(EMAIL, FILTERED).replace(PHONE, FILTERED);
+}
+
+/** A URL without its query and fragment (`?search=`, `#t=<guest token>`). */
+export function scrubUrl(url: string): string {
+  return url.split(/[?#]/)[0];
+}
+
+/** A copy with sensitive keys filtered, bodies dropped and URLs and strings cleaned, at any depth. */
+export function scrubValue(value: unknown, depth = 0): unknown {
+  if (depth > 8) return FILTERED;
+  if (typeof value === 'string') return scrubText(value);
+  if (Array.isArray(value)) return value.map((item) => scrubValue(item, depth + 1));
+  if (!value || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) {
+    const lower = key.toLowerCase();
+    if (SENSITIVE_KEYS.has(lower)) out[key] = FILTERED;
+    else if (BODY_KEYS.has(key)) continue;
+    else if (lower === 'url' && typeof item === 'string') out[key] = scrubUrl(item);
+    else out[key] = scrubValue(item, depth + 1);
+  }
+  return out;
+}
+
+export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
+  const out: Breadcrumb = { ...breadcrumb };
+  if (out.message) out.message = scrubText(out.message);
+  if (out.data) out.data = scrubValue(out.data) as Breadcrumb['data'];
+  return out;
+}
+
+export function scrubEvent(event: ErrorEvent): ErrorEvent {
+  const out: ErrorEvent = { ...event };
+  if (out.user) out.user = out.user.id !== undefined ? { id: out.user.id } : undefined;
+  if (out.request) {
+    const { url, method } = out.request;
+    out.request = { ...(url ? { url: scrubUrl(url) } : {}), ...(method ? { method } : {}) };
+  }
+  if (out.message) out.message = scrubText(out.message);
+  if (out.extra) out.extra = scrubValue(out.extra) as ErrorEvent['extra'];
+  if (out.contexts) {
+    out.contexts = Object.fromEntries(
+      Object.entries(out.contexts).map(([key, context]) => [key, SDK_CONTEXTS.has(key) ? context : scrubValue(context)]),
+    ) as ErrorEvent['contexts'];
+  }
+  if (out.exception?.values) {
+    out.exception = { ...out.exception, values: out.exception.values.map((item) => (item.value ? { ...item, value: scrubText(item.value) } : item)) };
+  }
+  if (out.breadcrumbs) out.breadcrumbs = out.breadcrumbs.map(scrubBreadcrumb);
+  return out;
+}
+
+let enabled = false;
+
+/** Starts Sentry when the build has a DSN; returns whether it is on. */
+export function initSentry(): boolean {
+  if (!env.sentryDsn || enabled) return enabled;
+  Sentry.init({
+    dsn: env.sentryDsn,
+    environment: env.appEnv,
+    sendDefaultPii: false,
+    tracesSampleRate: 0.1,
+    attachScreenshot: false,
+    attachViewHierarchy: false,
+    beforeSend: (event) => scrubEvent(event),
+    beforeBreadcrumb: (breadcrumb) => scrubBreadcrumb(breadcrumb),
+  });
+  enabled = true;
+  return enabled;
+}
+
+export function sentryEnabled(): boolean {
+  return enabled;
+}
+
+/** The customer behind the next reports: the internal id only, or nobody (guests, logged out). */
+export function setReportedCustomer(customerId: string | number | null): void {
+  Sentry.setUser(customerId === null ? null : { id: String(customerId) });
+}
+
+/** An API failure as a breadcrumb: status, path (no query) and the server's code, never the body. */
+export function addApiBreadcrumb({ status, path, code, failure }: { status?: number; path: string; code?: string; failure?: string }): void {
+  Sentry.addBreadcrumb({
+    category: 'api',
+    level: failure || (status ?? 0) >= 500 ? 'error' : 'warning',
+    message: `${status ?? failure ?? 'failed'} ${path}`,
+    data: { path, ...(status !== undefined ? { status } : {}), ...(code ? { code } : {}), ...(failure ? { failure } : {}) },
+  });
+}
+
+/** Sends a test error (the developer menu's "Send Sentry test error"): proves that alerts reach the owner. */
+export function sendTestError(): string | undefined {
+  return Sentry.captureException(new Error(`Sentry test error from the BDH app (${env.appEnv})`));
+}
+
+export const wrapRoot = Sentry.wrap;

@@ -8,9 +8,9 @@
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
 import { QueryClient, type Query } from '@tanstack/react-query';
 import type { PersistedClient, PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
-import { createMMKV } from 'react-native-mmkv';
 
 import { isRetryable } from '@/api/errors';
+import { reportError } from '@/observability/sentry';
 
 export const CACHE_SCHEMA_VERSION = '1';
 export const CACHE_MAX_BYTES = 5 * 1024 * 1024;
@@ -71,17 +71,49 @@ export function serializeWithinCap(client: PersistedClient, maxBytes = CACHE_MAX
   return JSON.stringify({ ...client, clientState: { ...client.clientState, queries: [] } });
 }
 
-const storage = createMMKV({ id: 'query-cache' });
+interface KeyValueStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+/**
+ * MMKV, or memory when MMKV's native module can't start: the cache is an optimisation, so the app
+ * keeps working without it (nothing is saved between launches then) and the failure is reported.
+ * react-native-mmkv loads its native module on import, hence the require inside the try.
+ */
+export function openCacheStorage(
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- must load inside the try (see above)
+  load = () => require('react-native-mmkv') as typeof import('react-native-mmkv'),
+): KeyValueStorage {
+  try {
+    const mmkv = load().createMMKV({ id: 'query-cache' });
+    return {
+      getItem: (key) => mmkv.getString(key) ?? null,
+      setItem: (key, value) => mmkv.set(key, value),
+      removeItem: (key) => {
+        mmkv.remove(key);
+      },
+    };
+  } catch (error) {
+    console.error('Saved data is off: MMKV could not start.', error);
+    reportError(error, 'cache-storage');
+    const memory = new Map<string, string>();
+    return {
+      getItem: (key) => memory.get(key) ?? null,
+      setItem: (key, value) => {
+        memory.set(key, value);
+      },
+      removeItem: (key) => {
+        memory.delete(key);
+      },
+    };
+  }
+}
 
 export const persister = createSyncStoragePersister({
   key: STORAGE_KEY,
-  storage: {
-    getItem: (key) => storage.getString(key) ?? null,
-    setItem: (key, value) => storage.set(key, value),
-    removeItem: (key) => {
-      storage.remove(key);
-    },
-  },
+  storage: openCacheStorage(),
   serialize: (client) => serializeWithinCap(client),
   throttleTime: 1000,
 });

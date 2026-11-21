@@ -120,6 +120,11 @@ export function addApiBreadcrumb({ status, path, code, failure }: { status?: num
   });
 }
 
+/** Reports an unexpected failure the app recovers from (scrubbed like every event). */
+export function reportError(error: unknown, where: string): void {
+  Sentry.captureException(error, { tags: { where } });
+}
+
 /** Sends a test error (the developer menu's "Send Sentry test error"): proves that alerts reach the owner. */
 export function sendTestError(): string | undefined {
   return Sentry.captureException(new Error(`Sentry test error from the BDH app (${env.appEnv})`));

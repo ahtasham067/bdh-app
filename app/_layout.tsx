@@ -57,6 +57,7 @@ function RootLayout() {
               ) : (
                 <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.sky } }}>
                   <Stack.Screen name="(tabs)" />
+                  <Stack.Screen name="products/[slug]" />
                   <Stack.Screen name="+not-found" />
                 </Stack>
               )}

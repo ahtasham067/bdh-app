@@ -2,23 +2,29 @@ import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 
+import AccountScreen from '../../../app/(tabs)/(account)/account/index';
+import AccountStack from '../../../app/(tabs)/(account)/_layout';
 import CartScreen from '../../../app/(tabs)/cart';
-import CategoriesScreen from '../../../app/(tabs)/categories';
-import HomeScreen from '../../../app/(tabs)/index';
-import SearchScreen from '../../../app/(tabs)/search';
+import CategoriesScreen from '../../../app/(tabs)/(categories)/categories/index';
+import CategoriesStack from '../../../app/(tabs)/(categories)/_layout';
+import HomeScreen from '../../../app/(tabs)/(home)/index';
+import HomeStack from '../../../app/(tabs)/(home)/_layout';
+import SearchScreen from '../../../app/(tabs)/(search)/search';
+import SearchStack from '../../../app/(tabs)/(search)/_layout';
 import TabsLayout from '../../../app/(tabs)/_layout';
-import AccountLayout from '../../../app/(tabs)/account/_layout';
-import AccountScreen from '../../../app/(tabs)/account/index';
 import { OFFLINE_MESSAGE } from '../OfflineBanner';
 
 const routes = {
   '(tabs)/_layout': TabsLayout,
-  '(tabs)/index': HomeScreen,
-  '(tabs)/categories': CategoriesScreen,
-  '(tabs)/search': SearchScreen,
+  '(tabs)/(home)/_layout': HomeStack,
+  '(tabs)/(home)/index': HomeScreen,
+  '(tabs)/(categories)/_layout': CategoriesStack,
+  '(tabs)/(categories)/categories/index': CategoriesScreen,
+  '(tabs)/(search)/_layout': SearchStack,
+  '(tabs)/(search)/search': SearchScreen,
   '(tabs)/cart': CartScreen,
-  '(tabs)/account/_layout': AccountLayout,
-  '(tabs)/account/index': AccountScreen,
+  '(tabs)/(account)/_layout': AccountStack,
+  '(tabs)/(account)/account/index': AccountScreen,
 };
 
 afterEach(async () => {
@@ -30,6 +36,7 @@ test('Home opens first, with the logo header and five tabs in the design order',
   expect(screen).toHavePathname('/');
   expect(screen.getByLabelText('Bharawan Di Hatti, Kids, Toys & Stationery')).toBeOnTheScreen();
   expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'Categories', 'Search', 'Cart', 'Account']);
+  expect(screen.getByRole('button', { name: 'Wishlist' })).toBeOnTheScreen();
   expect(screen.getByRole('tab', { name: 'Home', selected: true })).toBeOnTheScreen();
 });
 

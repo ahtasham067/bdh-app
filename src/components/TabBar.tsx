@@ -5,6 +5,8 @@ import { House, LayoutGrid } from 'lucide-react-native';
 import type { ComponentType } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useCartCount } from '@/cart/cart';
+import { CountBadge } from '@/components/AppHeader';
 import { CartIcon, SearchIcon, UserIcon } from '@/components/ink/icons';
 import { font } from '@/theme/fonts';
 import { colors, minTarget } from '@/theme/tokens';
@@ -16,16 +18,17 @@ const lucide = (Glyph: typeof House) =>
     return <Glyph size={size} color={color} strokeWidth={2} />;
   };
 
-/** Each tab's route (as in app/(tabs)), label and glyph, in the design's order. */
+/** Each tab's route (as in app/(tabs)), label and glyph, in the design's order. Cart shows its count. */
 export const TABS: { route: string; label: string; Glyph: ComponentType<GlyphProps> }[] = [
-  { route: 'index', label: 'Home', Glyph: lucide(House) },
-  { route: 'categories', label: 'Categories', Glyph: lucide(LayoutGrid) },
-  { route: 'search', label: 'Search', Glyph: SearchIcon },
+  { route: '(home)', label: 'Home', Glyph: lucide(House) },
+  { route: '(categories)', label: 'Categories', Glyph: lucide(LayoutGrid) },
+  { route: '(search)', label: 'Search', Glyph: SearchIcon },
   { route: 'cart', label: 'Cart', Glyph: CartIcon },
-  { route: 'account', label: 'Account', Glyph: UserIcon },
+  { route: '(account)', label: 'Account', Glyph: UserIcon },
 ];
 
 export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  const cartCount = useCartCount();
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 4) }]} accessibilityRole="tablist">
       {state.routes.map((route, index) => {
@@ -45,12 +48,13 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
             style={styles.tab}
             accessibilityRole="tab"
             accessibilityState={{ selected: focused }}
-            accessibilityLabel={tab.label}
+            accessibilityLabel={tab.route === 'cart' && cartCount > 0 ? `${tab.label}, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : tab.label}
             testID={`tab-${tab.label.toLowerCase()}`}
           >
             <View style={[styles.pad, focused && styles.padOn]}>
               <tab.Glyph size={22} color={color} />
             </View>
+            {tab.route === 'cart' ? <CountBadge count={cartCount} style={styles.badge} /> : null}
             <Text style={[styles.label, focused ? styles.labelOn : null]} numberOfLines={1} maxFontSizeMultiplier={1.4}>
               {tab.label}
             </Text>
@@ -75,4 +79,6 @@ const styles = StyleSheet.create({
   padOn: { backgroundColor: colors.butter },
   label: { ...font(700), fontSize: 11, lineHeight: 14, color: colors.inkMuted },
   labelOn: { ...font(900), color: colors.navy },
+  // kit.css .tab .badge-count: top -2, from the middle + 8.
+  badge: { position: 'absolute', top: -2, left: '50%', marginLeft: 8 },
 });

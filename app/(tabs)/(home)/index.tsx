@@ -9,7 +9,7 @@ export default function HomeScreen() {
   const wishlist = useWishlist();
   return (
     <Screen
-      header={<HomeHeader wishlistCount={wishlist.length} onWishlist={() => router.push('/')} onSearch={() => router.push('/search')} />}
+      header={<HomeHeader wishlistCount={wishlist.length} onWishlist={() => router.push('/wishlist')} onSearch={() => router.push('/search')} />}
       testID="screen-home"
     />
   );

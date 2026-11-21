@@ -24,7 +24,7 @@ async function checkApi(): Promise<void> {
 
 function checkSavedData(): void {
   const status = cacheStorageStatus;
-  const text = status.kind === 'mmkv' ? 'MMKV is working: saved data survives a restart.' : `Memory only (MMKV failed).\n\n${status.reason}`;
+  const text = status.kind === 'mmkv' ? 'MMKV is working: the cache can be kept between launches.' : `Memory only (MMKV failed).\n\n${status.reason}`;
   console.log(`Saved data check: ${text}`);
   Alert.alert('Saved data', text);
 }

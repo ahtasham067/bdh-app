@@ -17,3 +17,30 @@ jest.mock('expo-secure-store', () => {
 });
 
 jest.mock('@react-native-community/netinfo', () => require('@react-native-community/netinfo/jest/netinfo-mock.js'));
+
+// react-native-mmkv loads its native (Nitro) module on import: an in-memory store instead.
+jest.mock('react-native-mmkv', () => ({
+  createMMKV: () => {
+    const store = new Map<string, string | number | boolean>();
+    return {
+      set: (key: string, value: string | number | boolean) => store.set(key, value),
+      getString: (key: string) => {
+        const value = store.get(key);
+        return typeof value === 'string' ? value : undefined;
+      },
+      remove: (key: string) => store.delete(key),
+      contains: (key: string) => store.has(key),
+      getAllKeys: () => [...store.keys()],
+      clearAll: () => store.clear(),
+    };
+  },
+}));
+
+// The real Sentry SDK keeps timers alive between tests; the app's code only needs these calls.
+jest.mock('@sentry/react-native', () => ({
+  init: jest.fn(),
+  wrap: (component: unknown) => component,
+  addBreadcrumb: jest.fn(),
+  captureException: jest.fn(() => 'event-id'),
+  setUser: jest.fn(),
+}));

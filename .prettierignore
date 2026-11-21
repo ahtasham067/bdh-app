@@ -1,6 +1,8 @@
 # The read-only specification snapshot and the pinned contract stay byte-identical to their source.
 docs/spec/
 openapi/
+# Vendored from the website repo: byte-identical to their source (npm run shared:check).
+src/shared/
 # Generated
 src/api/schema.d.ts
 package-lock.json

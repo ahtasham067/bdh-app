@@ -12,6 +12,7 @@
     "@tanstack/react-query": "^5.108.2",
     "@tanstack/react-query-persist-client": "^5.108.2",
     "expo": "~58.0.26",
+    "expo-build-properties": "~58.0.12",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
     "expo-dev-client": "~58.0.21",
@@ -52,7 +53,8 @@
     "jest": "^30.5.2",
     "jest-expo": "^58.0.15",
     "openapi-typescript": "^7.13.0",
-    "prettier": "^3.10.1",
+    "prettier": "3.9.10",
+    "sharp": "^0.35.5",
     "test-renderer": "^1.3.1",
     "typescript": "~6.0.3"
   },
@@ -69,9 +71,10 @@
     "api:sync": "node scripts/api-sync.mjs",
     "api:types": "openapi-typescript openapi/openapi.yaml -o src/api/schema.d.ts",
     "api:check": "node scripts/api-check.mjs",
-    "assets:icons": "node scripts/make-icons.mjs",
+    "assets:icons": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/make-icons.mjs",
     "shared:check": "node scripts/shared-check.mjs",
-    "e2e:smoke": "maestro test maestro/smoke.yaml"
+    "e2e:smoke": "maestro test maestro/smoke.yaml",
+    "e2e:smoke:dev": "maestro test maestro/smoke-dev.yaml"
   },
   "private": true,
   "overrides": {
@@ -94,9 +97,15 @@
       "/ios/"
     ],
     "transformIgnorePatterns": [
-      "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|lucide-react-native|@shopify/flash-list|@gorhom|openapi-fetch))",
+      "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry|native-base|standard-navigation|lucide-react-native|@shopify/flash-list|@gorhom|openapi-fetch|nitro-core))",
       "/node_modules/react-native-reanimated/plugin/",
       "/node_modules/@react-native/babel-preset/"
-    ]
+    ],
+    "setupFiles": [
+      "<rootDir>/jest.env.ts"
+    ],
+    "moduleNameMapper": {
+      "^lucide-react-native$": "<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js"
+    }
   }
 }

@@ -16,7 +16,8 @@ function designTokens(): Map<string, string> {
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === '__tests__' ? [] : sourceFiles(full);
+    // Tests and their sample data (product colors come from the API there) are not app code.
+    if (entry.isDirectory()) return entry.name === '__tests__' || full === path.join(ROOT, 'src', 'test') ? [] : sourceFiles(full);
     return /\.(ts|tsx)$/.test(entry.name) ? [full] : [];
   });
 }

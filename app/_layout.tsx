@@ -1,0 +1,71 @@
+// The root: providers (Sentry, gestures, safe areas, the persisted query cache, the session, the
+// online state), the splash while the fonts and the saved session load, then the tabs. The app is
+// light only, phones only: on a tablet the content is centred and at most 600 dp wide.
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { loadSession } from '@/auth/session';
+import { useSessionStatus } from '@/auth/useSession';
+import { BrandSplash } from '@/components/BrandSplash';
+import { startNetworkWatch } from '@/offline/network';
+import { createQueryClient, persistOptions } from '@/offline/queryClient';
+import { registerDevTools } from '@/observability/devTools';
+import { initSentry, wrapRoot } from '@/observability/sentry';
+import { useAppFonts } from '@/theme/fonts';
+import { colors, maxContentWidth } from '@/theme/tokens';
+
+void SplashScreen.preventAutoHideAsync();
+initSentry();
+startNetworkWatch();
+void registerDevTools();
+
+const queryClient = createQueryClient();
+
+function RootLayout() {
+  const fontsReady = useAppFonts();
+  const session = useSessionStatus();
+
+  useEffect(() => {
+    void loadSession();
+  }, []);
+
+  const hideNativeSplash = useCallback(() => {
+    void SplashScreen.hideAsync();
+  }, []);
+
+  // The native splash (the same tile) stays up until Nunito can be drawn.
+  if (!fontsReady) return null;
+
+  return (
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
+          <StatusBar style="dark" />
+          <View style={styles.frame} onLayout={hideNativeSplash}>
+            {session === 'loading' ? (
+              <BrandSplash />
+            ) : (
+              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.sky } }}>
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="+not-found" />
+              </Stack>
+            )}
+          </View>
+        </PersistQueryClientProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+export default wrapRoot(RootLayout);
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.sky },
+  frame: { flex: 1, width: '100%', maxWidth: maxContentWidth, alignSelf: 'center' },
+});

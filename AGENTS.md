@@ -25,7 +25,7 @@ Run lint and typecheck before declaring any task done.
 
 ## Navigation & Routing
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
+- Use **Expo Router** for all navigation. Routes live in `app/` (paths as on the website) — every file there is a screen, `_layout.tsx` files define navigators. Non-route code lives in `src/` (see README.md "Project structure").
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
 
@@ -39,3 +39,12 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## This project (BDH customer app)
+
+- The specification is `docs/spec/` (a read-only snapshot; `docs/spec/SOURCE.md`). Build only what it describes, milestone by milestone (`docs/spec/STACK_AND_PLAN.md`).
+- Colours only from `src/theme/tokens.ts` (the website's tokens; a test fails on any other colour). Font Nunito via `src/theme/fonts.ts`.
+- API calls only through `src/api/client.ts` (types generated from the pinned `openapi/openapi.yaml`). The app never computes money or delivery.
+- Tokens only in `expo-secure-store` (`src/auth/session.ts`), never in MMKV, logs or Sentry.
+- `src/shared/` holds byte-identical copies of the website's helpers; change them in the website repo and re-copy (`npm run shared:check`).
+- Before declaring work done: `npm run lint && npm run format:check && npm run typecheck && npm test && npm run api:check`.

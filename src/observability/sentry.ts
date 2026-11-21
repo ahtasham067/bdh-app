@@ -4,6 +4,7 @@
 // strings and URL fragments are removed before an event or breadcrumb is sent. The customer is
 // known only by the internal id; guests not at all.
 import * as Sentry from '@sentry/react-native';
+import type React from 'react';
 import type { Breadcrumb, ErrorEvent } from '@sentry/react-native';
 
 import { env } from '@/config/env';
@@ -130,4 +131,7 @@ export function sendTestError(): string | undefined {
   return Sentry.captureException(new Error(`Sentry test error from the BDH app (${env.appEnv})`));
 }
 
-export const wrapRoot = Sentry.wrap;
+/** The root component, wrapped for Sentry's error boundary and app-start span only when Sentry is on. */
+export function wrapRoot<P extends Record<string, unknown>>(component: React.ComponentType<P>): React.ComponentType<P> {
+  return enabled ? Sentry.wrap(component) : component;
+}

@@ -2,11 +2,8 @@ import type { PersistedClient } from '@tanstack/react-query-persist-client';
 
 import { ApiError } from '@/api/errors';
 import { NetworkError } from '@/api/http';
-import { createQueryClient, openCacheStorage, retryDelay, serializeWithinCap, shouldPersist } from '../queryClient';
+import { createQueryClient, retryDelay, serializeWithinCap, shouldPersist } from '../queryClient';
 import { isOnline } from '../network';
-
-jest.mock('@/observability/sentry', () => ({ reportError: jest.fn() }));
-const { reportError } = jest.requireMock('@/observability/sentry') as { reportError: jest.Mock };
 
 const query = (key: string, dataUpdatedAt: number, size: number) =>
   ({
@@ -47,17 +44,4 @@ test('online means connected and not known to be unreachable', () => {
   expect(isOnline({ isConnected: true, isInternetReachable: null })).toBe(true);
   expect(isOnline({ isConnected: true, isInternetReachable: false })).toBe(false);
   expect(isOnline({ isConnected: false, isInternetReachable: null })).toBe(false);
-});
-
-test('when MMKV cannot start, the cache falls back to memory and the failure is reported', () => {
-  const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
-  const storage = openCacheStorage(() => {
-    throw new Error('Failed to get NitroModules');
-  });
-  storage.setItem('k', 'v');
-  expect(storage.getItem('k')).toBe('v');
-  storage.removeItem('k');
-  expect(storage.getItem('k')).toBeNull();
-  expect(reportError).toHaveBeenCalledWith(expect.any(Error), 'cache-storage');
-  consoleError.mockRestore();
 });

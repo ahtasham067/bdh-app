@@ -10,7 +10,7 @@ import { QueryClient, type Query } from '@tanstack/react-query';
 import type { PersistedClient, PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
 
 import { isRetryable } from '@/api/errors';
-import { reportError } from '@/observability/sentry';
+import { createStore } from '@/storage/kv';
 
 export const CACHE_SCHEMA_VERSION = '1';
 export const CACHE_MAX_BYTES = 5 * 1024 * 1024;
@@ -71,57 +71,18 @@ export function serializeWithinCap(client: PersistedClient, maxBytes = CACHE_MAX
   return JSON.stringify({ ...client, clientState: { ...client.clientState, queries: [] } });
 }
 
-/** Where the cache is kept: MMKV, or memory after MMKV failed (`reason` is for developers). */
-export let cacheStorageStatus: { kind: 'mmkv' } | { kind: 'memory'; reason: string } = { kind: 'memory', reason: 'not opened yet' };
-
-interface KeyValueStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
-
-/**
- * MMKV, or memory when MMKV's native module can't start: the cache is an optimisation, so the app
- * keeps working without it (nothing is saved between launches then) and the failure is reported.
- * react-native-mmkv loads its native module on import, hence the require inside the try.
- */
-export function openCacheStorage(
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- must load inside the try (see above)
-  load = () => require('react-native-mmkv') as typeof import('react-native-mmkv'),
-): KeyValueStorage {
-  try {
-    const mmkv = load().createMMKV({ id: 'query-cache' });
-    cacheStorageStatus = { kind: 'mmkv' };
-    if (__DEV__) console.log('Saved data: MMKV ready.');
-    return {
-      getItem: (key) => mmkv.getString(key) ?? null,
-      setItem: (key, value) => mmkv.set(key, value),
-      removeItem: (key) => {
-        mmkv.remove(key);
-      },
-    };
-  } catch (error) {
-    // The underlying error (e.g. React Native's TurboModule lookup) is the useful part for a developer.
-    const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : undefined;
-    cacheStorageStatus = { kind: 'memory', reason: cause ?? (error instanceof Error ? error.message : String(error)) };
-    console.error('Saved data is off: MMKV could not start.', error, cause ? `\nCause: ${cause}` : '');
-    reportError(error, 'cache-storage');
-    const memory = new Map<string, string>();
-    return {
-      getItem: (key) => memory.get(key) ?? null,
-      setItem: (key, value) => {
-        memory.set(key, value);
-      },
-      removeItem: (key) => {
-        memory.delete(key);
-      },
-    };
-  }
-}
+/** The persisted cache lives in its own MMKV instance (or memory while MMKV can't start, src/storage/kv.ts). */
+const cacheStore = createStore('query-cache');
+// When MMKV opens late, the snapshot written meanwhile is the newer one.
+cacheStore.setMerge(STORAGE_KEY, (_stored, memory) => memory);
 
 export const persister = createSyncStoragePersister({
   key: STORAGE_KEY,
-  storage: openCacheStorage(),
+  storage: {
+    getItem: (key) => cacheStore.getString(key) ?? null,
+    setItem: (key, value) => cacheStore.set(key, value),
+    removeItem: (key) => cacheStore.remove(key),
+  },
   serialize: (client) => serializeWithinCap(client),
   throttleTime: 1000,
 });

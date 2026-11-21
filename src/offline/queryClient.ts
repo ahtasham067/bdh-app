@@ -71,6 +71,9 @@ export function serializeWithinCap(client: PersistedClient, maxBytes = CACHE_MAX
   return JSON.stringify({ ...client, clientState: { ...client.clientState, queries: [] } });
 }
 
+/** Where the cache is kept: MMKV, or memory after MMKV failed (`reason` is for developers). */
+export let cacheStorageStatus: { kind: 'mmkv' } | { kind: 'memory'; reason: string } = { kind: 'memory', reason: 'not opened yet' };
+
 interface KeyValueStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -88,6 +91,8 @@ export function openCacheStorage(
 ): KeyValueStorage {
   try {
     const mmkv = load().createMMKV({ id: 'query-cache' });
+    cacheStorageStatus = { kind: 'mmkv' };
+    if (__DEV__) console.log('Saved data: MMKV ready.');
     return {
       getItem: (key) => mmkv.getString(key) ?? null,
       setItem: (key, value) => mmkv.set(key, value),
@@ -98,6 +103,7 @@ export function openCacheStorage(
   } catch (error) {
     // The underlying error (e.g. React Native's TurboModule lookup) is the useful part for a developer.
     const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : undefined;
+    cacheStorageStatus = { kind: 'memory', reason: cause ?? (error instanceof Error ? error.message : String(error)) };
     console.error('Saved data is off: MMKV could not start.', error, cause ? `\nCause: ${cause}` : '');
     reportError(error, 'cache-storage');
     const memory = new Map<string, string>();

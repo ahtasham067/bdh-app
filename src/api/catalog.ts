@@ -1,0 +1,177 @@
+// The catalog calls (API_CONTRACT "Endpoints the app uses"): products, categories, brands, the store's
+// hours and today's ordering status. Products are typed as the website's own client reads them
+// (lib/client/purchase.ts `ProductJson`, components/ink/product-card.tsx `InkProduct`).
+import { api, call } from '@/api/client';
+import type { BrandCategory, BrandMatch, BrandSummary } from '@/lib/brands';
+import type { ProductJson } from '@/lib/client/purchase';
+import type { OrderingStatus } from '@/lib/delivery-slots';
+import type { StoreHours } from '@/lib/store-hours';
+
+export type { OrderingStatus };
+
+type Decimal = number | string | null | undefined;
+
+/** A product as lists, suggestions and details send it. */
+export interface CatalogProduct extends ProductJson {
+  discountedPrice?: Decimal;
+  discountPercentage?: Decimal;
+  savingsAmount?: Decimal;
+  category?: string | null;
+  categoryId?: number | null;
+  description?: string | null;
+  priceRange?: string | null;
+  featured?: boolean;
+  brand?: { id: number; name: string; slug: string } | null;
+  /** Details only, with 2 to 5 pictures: every picture, the cover first. */
+  images?: { id: number; url: string; isCover: boolean }[];
+}
+
+export interface Category {
+  id: number;
+  name: string;
+  description?: string | null;
+  image?: string;
+}
+
+export interface BrandDetail extends BrandSummary {
+  categories: BrandCategory[];
+}
+
+export interface Pagination {
+  currentPage: number;
+  totalPages: number;
+  totalCount?: number;
+  perPage?: number;
+}
+
+export interface ProductPage {
+  products: CatalogProduct[];
+  pagination: Pagination;
+}
+
+/** What a product list asks for (`GET /api/products`). */
+export interface ProductQuery {
+  category?: string;
+  brand?: string;
+  search?: string;
+  sort?: 'price_asc' | 'price_desc' | 'name';
+  minPrice?: number;
+  maxPrice?: number;
+  featured?: boolean;
+}
+
+export interface SuggestionProduct {
+  id: number;
+  name: string;
+  slug?: string | null;
+  category?: string | null;
+  price?: Decimal;
+  originalPrice?: Decimal;
+  discountedPrice?: Decimal;
+  hasDiscount?: boolean;
+  image?: string;
+  inStock?: boolean;
+  hasSizes?: boolean;
+  priceRange?: string | null;
+}
+
+export interface Suggestions {
+  products: SuggestionProduct[];
+  brands: { name: string; slug: string; productCount: number; categories: string[] }[];
+}
+
+/** Products per list page (API_CONTRACT "Paging"). */
+export const PER_PAGE = 20;
+/** Featured products on Home (lib/server/storefront.ts `featuredProducts`). */
+export const FEATURED_COUNT = 10;
+/** Search suggestions shown while typing. */
+export const SUGGESTION_LIMIT = 8;
+
+type Options = { signal?: AbortSignal };
+
+export async function fetchCategories({ signal }: Options = {}): Promise<Category[]> {
+  const data = await call(api.GET('/api/categories', { signal }));
+  return (Array.isArray(data) ? data : []) as Category[];
+}
+
+/** Active brands with their product counts, optionally those in one category or matching a search. */
+export async function fetchBrands({ category, search, signal }: Options & { category?: string; search?: string } = {}): Promise<BrandMatch[]> {
+  const query = { ...(category && { category }), ...(search && { search }) };
+  const data = await call(api.GET('/api/brands', { params: { query }, signal }));
+  return (Array.isArray(data) ? data : []) as BrandMatch[];
+}
+
+export async function fetchBrand(slug: string, { signal }: Options = {}): Promise<BrandDetail> {
+  const data = await call(api.GET('/api/brands/{slug}', { params: { path: { slug } }, signal }));
+  const brand = data as unknown as BrandDetail;
+  return { ...brand, categories: Array.isArray(brand.categories) ? brand.categories : [] };
+}
+
+/** One page of products; sizes come with them, as the website's lists ask (they price the cards). */
+export async function fetchProducts(query: ProductQuery & { page?: number; perPage?: number }, { signal }: Options = {}): Promise<ProductPage> {
+  const { page = 1, perPage = PER_PAGE, featured, ...filters } = query;
+  const params = {
+    page,
+    perPage,
+    include_sizes: 'true' as const,
+    ...(filters.category && { category: filters.category }),
+    ...(filters.brand && { brand: filters.brand }),
+    ...(filters.search && { search: filters.search }),
+    ...(filters.sort && { sort: filters.sort }),
+    ...(filters.minPrice !== undefined && { minPrice: filters.minPrice }),
+    ...(filters.maxPrice !== undefined && { maxPrice: filters.maxPrice }),
+    ...(featured && { featured: 'true' as const }),
+  };
+  const data = (await call(api.GET('/api/products', { params: { query: params }, signal }))) as unknown as Partial<ProductPage>;
+  const products = Array.isArray(data.products) ? data.products : [];
+  return {
+    products,
+    pagination: {
+      currentPage: data.pagination?.currentPage || page,
+      totalPages: data.pagination?.totalPages || 1,
+      totalCount: data.pagination?.totalCount ?? products.length,
+      perPage: data.pagination?.perPage ?? perPage,
+    },
+  };
+}
+
+/** Products by id, at most 100 (the wishlist's live prices). */
+export async function fetchProductsByIds(ids: number[], { signal }: Options = {}): Promise<CatalogProduct[]> {
+  if (ids.length === 0) return [];
+  const data = (await call(
+    api.GET('/api/products', { params: { query: { ids: ids.slice(0, 100).join(','), perPage: 100, include_sizes: 'true' } }, signal }),
+  )) as unknown as Partial<ProductPage>;
+  return Array.isArray(data.products) ? data.products : [];
+}
+
+export async function fetchSuggestions(
+  { q, category, brand, limit = SUGGESTION_LIMIT }: { q: string; category?: string; brand?: string; limit?: number },
+  { signal }: Options = {},
+): Promise<Suggestions> {
+  const query = { q, limit, ...(category && { category }), ...(brand && { brand }) };
+  const data = (await call(api.GET('/api/products/search', { params: { query }, signal }))) as Partial<Suggestions>;
+  return {
+    products: Array.isArray(data.products) ? data.products : [],
+    brands: Array.isArray(data.brands) ? data.brands.map((entry) => ({ ...entry, categories: entry.categories ?? [] })) : [],
+  };
+}
+
+export async function fetchProduct(slug: string, { signal }: Options = {}): Promise<CatalogProduct> {
+  const data = await call(api.GET('/api/products/by-slug/{slug}', { params: { path: { slug }, query: { include_sizes: 'true' } }, signal }));
+  return data as unknown as CatalogProduct;
+}
+
+/** Up to 12 products of the same category; none when they can't be loaded (they are extra, as on the website). */
+export async function fetchRelated(id: number, { signal }: Options = {}): Promise<CatalogProduct[]> {
+  const data = (await call(api.GET('/api/products/{id}/related', { params: { path: { id } }, signal }))) as { data?: unknown };
+  return Array.isArray(data?.data) ? (data.data as CatalogProduct[]) : [];
+}
+
+export async function fetchStoreHours({ signal }: Options = {}): Promise<StoreHours | null> {
+  const data = (await call(api.GET('/api/store-hours', { signal }))) as { storeHours?: StoreHours };
+  return Array.isArray(data?.storeHours) ? data.storeHours : null;
+}
+
+export async function fetchOrdering({ signal }: Options = {}): Promise<OrderingStatus> {
+  return (await call(api.GET('/api/ordering', { signal }))) as unknown as OrderingStatus;
+}

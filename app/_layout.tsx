@@ -14,6 +14,7 @@ import { loadSession } from '@/auth/session';
 import { useSessionStatus } from '@/auth/useSession';
 import { BrandSplash } from '@/components/BrandSplash';
 import { startNetworkWatch } from '@/offline/network';
+import { configurePictureCache } from '@/offline/pictureCache';
 import { createQueryClient, persistOptions } from '@/offline/queryClient';
 import { registerDevTools } from '@/observability/devTools';
 import { initSentry, wrapRoot } from '@/observability/sentry';
@@ -23,6 +24,7 @@ import { colors, maxContentWidth } from '@/theme/tokens';
 void SplashScreen.preventAutoHideAsync();
 initSentry();
 startNetworkWatch();
+configurePictureCache();
 void registerDevTools();
 
 const queryClient = createQueryClient();

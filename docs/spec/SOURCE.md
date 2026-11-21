@@ -19,6 +19,18 @@ The PDF and every PNG larger than 1 MB. They are in the source at the same commi
 - `design/contact-sheet-A.png`, `design/contact-sheet-B.png`, `design/contact-sheet-C.png` (the screen PNGs, one sheet per batch)
 - `design/flow.png` (the tab map and the eight flows; described in `SCREENS_AND_FLOWS.md`)
 
+## Local decisions that replace parts of the snapshot
+
+The snapshot's text stays as it was copied; these decisions, made after it, win where they differ.
+
+- **Wi-Fi only, no USB cable and no `adb reverse` (owner, 21 November 2026).** This replaces the
+  "Android phone (USB debugging on)" and `adb reverse tcp:3100 tcp:3100` lines in STACK_AND_PLAN.md
+  "Start the build", and the "Android phone `http://127.0.0.1:3100` with `adb reverse`" value in its
+  "Environment variables" table. Development uses `http://<computer LAN IP>:3100` (`npm run lan:env`),
+  Metro over Wi-Fi (`npm start`, or `npm run start:tunnel`), and `npm run api:lan` while the test stack
+  listens on `127.0.0.1` only. Steps, firewall ports and router isolation: README.md "Run on an Android
+  phone over Wi-Fi".
+
 ## Refreshing
 
 ```bash

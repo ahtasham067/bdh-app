@@ -18,35 +18,108 @@ The tab screens show their headers only; their content comes with M2 to M4.
 
 - Node 22.13 or newer (22.18+ for `npm run assets:icons`), npm
 - An Expo account with access to the project, and `eas-cli` (`npm i -g eas-cli`)
-- For an Android phone: `adb` (Android platform-tools) and USB debugging
+- The phone and this computer on the **same Wi-Fi network**. No USB cable is used anywhere.
 - For the local API: the website repo's test stack (`supabase start`, then `PARITY_NEXT_PORT=3100 npm run parity:serve`)
 - Optional: [Maestro](https://maestro.mobile.dev) for the flows in `maestro/`
 
-## Run on an Android phone
+## Run on an Android phone over Wi-Fi
+
+1. Build and install the development app (once per native change). The APK installs from the build
+   page's link or QR code on the phone; no cable.
+   ```bash
+   eas build --profile development --platform android
+   ```
+2. Start the test stack in the website repo (`supabase start`, then `PARITY_NEXT_PORT=3100 npm run parity:serve`).
+3. In this repo, write the API address with this computer's Wi-Fi address, and make the test stack
+   answer on it. The stack listens on `127.0.0.1` only (until the website's M0a adds `PARITY_NEXT_HOST`),
+   so `api:lan` forwards `http://<LAN IP>:3100` to it; leave it running.
+   ```bash
+   npm ci
+   npm run lan:env      # prints the LAN IP and writes EXPO_PUBLIC_API_BASE_URL=http://<LAN IP>:3100 to .env.local
+   npm run api:lan      # keep running (its own terminal)
+   ```
+4. Start Metro (its own terminal) and connect the phone:
+   ```bash
+   npm start            # expo start --dev-client; prints a QR code
+   ```
+   Scan the QR code with the phone's camera (or Google Lens): it opens BDH on this computer's Metro.
+   Or open BDH and, in its launcher, choose **Enter URL manually** and type `http://<LAN IP>:8081`.
+   Metro serves the LAN address; if it picks the wrong network, start it with
+   `REACT_NATIVE_PACKAGER_HOSTNAME=<LAN IP> npm start`.
+
+After changing `.env.local`, restart Metro with `npm start -- --clear` (the values are built into the
+JavaScript). `npm run lan` prints the addresses and checks the ports at any time.
+
+In the development build's menu (shake the phone): **Check API connection** (`GET /api/health` at
+`EXPO_PUBLIC_API_BASE_URL`) and **Send Sentry test error**.
+
+### Firewall
+
+The phone must reach two TCP ports on this computer: **8081** (Metro) and **3100** (the test stack). With
+`ufw` (Ubuntu), allow them from the home network only (adjust `192.168.1.0/24` to yours; `npm run lan`
+shows the address):
 
 ```bash
-npm ci
-cp .env.example .env.local                 # development settings (git-ignored)
-eas build --profile development --platform android   # once per native change; install the APK
-adb reverse tcp:3100 tcp:3100              # the phone reaches the test stack at 127.0.0.1:3100
-adb reverse tcp:8081 tcp:8081              # and Metro over USB
-npm start                                  # expo start --dev-client; open the app on the phone
+sudo ufw allow from 192.168.1.0/24 to any port 8081 proto tcp
+sudo ufw allow from 192.168.1.0/24 to any port 3100 proto tcp
 ```
 
-In the development build's menu (shake the phone): **Check API connection** (`GET /api/health`) and
-**Send Sentry test error**.
+With `firewalld`: `sudo firewall-cmd --add-port=8081/tcp --add-port=3100/tcp` (add `--permanent` to keep
+it). Check from the phone: open `http://<LAN IP>:8081/status` in its browser; it should show
+`packager-status:running`. Use this only on a network you trust: the test stack holds test data only, but
+anyone on the same network can reach it while the ports are open.
+
+### If the phone can't reach the computer
+
+Some routers keep Wi-Fi devices apart ("AP isolation", "client isolation", or any guest network). The
+phone's browser then can't open `http://<LAN IP>:8081/status` even with the firewall open.
+
+- Turn off AP or client isolation in the router's Wi-Fi settings, or join both devices to the main
+  (not guest) network.
+- Or use the phone's hotspot: connect this computer to it, then run `npm run lan:env` again (the address
+  changes) and restart Metro with `npm start -- --clear`.
+- Or `npm run start:tunnel` (`expo start --dev-client --tunnel`; the first run installs `@expo/ngrok`).
+  This tunnels **Metro only**: the app's screens load, but the API on port 3100 isn't tunnelled, so API
+  calls still need the phone on the same network (the hotspot above). Don't expose the test stack to the
+  internet with a public tunnel.
+
+### Maestro on the phone, without a cable
+
+Maestro drives an Android phone through `adb`. Over Wi-Fi this works with Android 11+ **Wireless
+debugging** (Settings, Developer options, Wireless debugging, "Pair device with pairing code"):
+
+```bash
+adb pair <phone IP>:<pairing port>      # enter the 6-digit code shown on the phone
+adb connect <phone IP>:<port>           # the port shown on the Wireless debugging screen
+npm run e2e:smoke:dev                   # Metro running; opens the app on http://<LAN IP>:8081
+```
+
+`adb` comes with Android platform-tools (`sudo apt install adb`). Phones on Android 7 to 10 have no
+wireless pairing: run the flows on EAS instead (`eas workflow:run .eas/workflows/e2e-smoke.yml`, an
+Android emulator and an iOS simulator in the cloud).
+
+### What else used a cable, and the wireless way
+
+| Step                                      | Wireless way                                                                     |
+| ----------------------------------------- | -------------------------------------------------------------------------------- |
+| Installing the development APK            | The EAS build page's link or QR code, opened on the phone                        |
+| Loading the JavaScript                    | Metro over Wi-Fi (`npm start`), or `npm run start:tunnel`                        |
+| Reaching the local API                    | `http://<LAN IP>:3100` with `npm run api:lan`                                    |
+| Maestro on a physical phone               | Wireless debugging (Android 11+), or EAS Workflows                               |
+| iPhone against the test stack (later)     | The same LAN address and forwarder; the iPhone needs the Apple Developer Program |
+| Push and links that open the app (M4, M5) | Physical phones over Wi-Fi or mobile data; nothing needs a cable                 |
 
 ## Environment
 
 Names only in git. Development values go in `.env.local`; build values in `eas.json` (per profile) or
 EAS environment variables (`eas env:create`, visibility "secret" for keys).
 
-| Name                                                | What                                                                          |
-| --------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `EXPO_PUBLIC_APP_ENV`                               | `development`, `preview` or `production` (cleartext HTTP only in development) |
-| `EXPO_PUBLIC_API_BASE_URL`                          | The site; https outside development (preview and production: not decided yet) |
-| `EXPO_PUBLIC_SENTRY_DSN`                            | The `bdh-app` Sentry project's DSN; empty turns reporting off                 |
-| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Source-map upload at build (EAS env; the token as a secret)                   |
+| Name                                                | What                                                                                                                                   |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_APP_ENV`                               | `development`, `preview` or `production` (cleartext HTTP only in development)                                                          |
+| `EXPO_PUBLIC_API_BASE_URL`                          | The site; development: `http://<LAN IP>:3100` (`npm run lan:env`); https outside development (preview and production: not decided yet) |
+| `EXPO_PUBLIC_SENTRY_DSN`                            | The `bdh-app` Sentry project's DSN; empty turns reporting off                                                                          |
+| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Source-map upload at build (EAS env; the token as a secret)                                                                            |
 
 Build profiles (`eas.json`): `development` (dev client, APK), `preview` and `production` (store builds;
 they refuse to build until `EXPO_PUBLIC_API_BASE_URL` is an https address), and `e2e` (test only:
@@ -56,7 +129,11 @@ APK and iOS simulator for Maestro on EAS, never distributed).
 
 | Script                         | What                                                                               |
 | ------------------------------ | ---------------------------------------------------------------------------------- |
-| `npm start`                    | Metro for the development build                                                    |
+| `npm start`                    | Metro for the development build (Wi-Fi, prints the QR code)                        |
+| `npm run start:tunnel`         | Metro through a tunnel (when the router isolates devices; Metro only)              |
+| `npm run lan`                  | Print this computer's LAN IP and the phone's addresses; check the ports            |
+| `npm run lan:env`              | Also write `EXPO_PUBLIC_API_BASE_URL=http://<LAN IP>:3100` into `.env.local`       |
+| `npm run api:lan`              | Forward `http://<LAN IP>:3100` to the test stack on `127.0.0.1:3100`               |
 | `npm run lint`                 | ESLint                                                                             |
 | `npm run format:check`         | Prettier (the website's settings)                                                  |
 | `npm run typecheck`            | TypeScript                                                                         |
@@ -67,7 +144,7 @@ APK and iOS simulator for Maestro on EAS, never distributed).
 | `npm run shared:check`         | Compare `src/shared/` with the website repo at the recorded commit                 |
 | `npm run assets:icons`         | Redraw the icon and splash from the logo mark                                      |
 | `npm run e2e:smoke`            | Maestro smoke flow on a release-like (`e2e`) build                                 |
-| `npm run e2e:smoke:dev`        | Maestro smoke flow on the development build (Metro running)                        |
+| `npm run e2e:smoke:dev`        | Maestro smoke flow on the development build over Wi-Fi (Metro running)             |
 
 CI: `.github/workflows/ci.yml` (lint, format, types, tests, API types) and
 `.eas/workflows/e2e-smoke.yml` (Maestro on an Android emulator and an iOS simulator:

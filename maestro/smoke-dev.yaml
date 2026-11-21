@@ -1,5 +1,5 @@
-# The smoke flow on a development build, with Metro running on this PC (npx expo start --dev-client):
-#   adb reverse tcp:8081 tcp:8081 && maestro test maestro/smoke-dev.yaml
+# The smoke flow on a development build, with Metro running on the computer (npm start), over Wi-Fi:
+#   npm run e2e:smoke:dev     (passes METRO_URL=http://<LAN IP>:8081)
 # A development build starts in Expo's launcher, so it first opens the JavaScript from Metro.
 appId: pk.bdh.app
 name: Smoke (app shell, development build)
@@ -8,5 +8,5 @@ tags:
 ---
 - launchApp:
     clearState: true
-- openLink: exp+bdh-app://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081
+- openLink: exp+bdh-app://expo-development-client/?url=${encodeURIComponent(METRO_URL)}
 - runFlow: subflows/tabs.yaml

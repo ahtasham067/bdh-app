@@ -60,8 +60,10 @@
   },
   "scripts": {
     "start": "expo start --dev-client",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
+    "start:tunnel": "expo start --dev-client --tunnel",
+    "lan": "node scripts/lan.mjs",
+    "lan:env": "node scripts/lan.mjs --write",
+    "api:lan": "node scripts/lan-proxy.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -74,7 +76,7 @@
     "assets:icons": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/make-icons.mjs",
     "shared:check": "node scripts/shared-check.mjs",
     "e2e:smoke": "maestro test maestro/smoke.yaml",
-    "e2e:smoke:dev": "maestro test maestro/smoke-dev.yaml"
+    "e2e:smoke:dev": "node scripts/e2e-smoke-dev.mjs"
   },
   "private": true,
   "overrides": {

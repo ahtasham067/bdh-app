@@ -1,7 +1,4 @@
-// Search (/products). The search field, "Search in" and the results are M2.
-import { ScreenHeader } from '@/components/AppHeader';
-import { Screen } from '@/components/Screen';
+// The Search tab (/search): suggestions as you type, "Search in", and View all results.
+import { SearchScreen } from '@/components/search/SearchScreen';
 
-export default function SearchScreen() {
-  return <Screen header={<ScreenHeader title="Search" />} testID="screen-search" />;
-}
+export default SearchScreen;

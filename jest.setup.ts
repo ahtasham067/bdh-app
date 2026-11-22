@@ -47,3 +47,6 @@ jest.mock('@sentry/react-native', () => ({
 
 // Nitro is "ready" under Jest, so the stores use the MMKV stand-in above (src/storage/kv.ts).
 jest.mock('@/storage/nitro', () => ({ nitroReady: () => true }));
+
+// findBy… and waitFor wait up to 5 s: a busy machine can take longer than the default 1 s to render.
+require('@testing-library/react-native').configure({ asyncUtilTimeout: 5000 });

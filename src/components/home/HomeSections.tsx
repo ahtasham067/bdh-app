@@ -9,7 +9,7 @@ import { ProductCard } from '@/components/product/ProductCard';
 import { Button } from '@/components/ui/Button';
 import { SectionHead } from '@/components/ui/SectionHead';
 import { Ring } from '@/components/ui/States';
-import { hoursRows, type StoreHours } from '@/lib/store-hours';
+import { hoursNote, hoursRows, type StoreHours } from '@/lib/store-hours';
 import { STORE_CONTACT, STORE_OUTLETS } from '@/lib/store-contact';
 import { openExternal, openSitePage, SITE_PAGES } from '@/navigation/links';
 import { font } from '@/theme/fonts';
@@ -79,8 +79,9 @@ export function OutletsCard() {
   );
 }
 
-export function HoursCard({ hours, title = 'Store hours' }: { hours: StoreHours | undefined; title?: string }) {
+export function HoursCard({ hours, title = 'Store hours', showNote = false }: { hours: StoreHours | undefined; title?: string; showNote?: boolean }) {
   if (!hours) return null;
+  const note = showNote ? hoursNote(hours) : '';
   return (
     <View style={[styles.card, styles.butter]}>
       <Text style={[type.cardTitle, styles.black]}>{title}</Text>
@@ -90,6 +91,7 @@ export function HoursCard({ hours, title = 'Store hours' }: { hours: StoreHours 
           <Text style={[type.label, styles.hourValue]}>{row.value}</Text>
         </View>
       ))}
+      {note ? <Text style={[type.small, styles.muted]}>{note}</Text> : null}
     </View>
   );
 }

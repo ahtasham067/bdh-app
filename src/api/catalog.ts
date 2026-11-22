@@ -158,8 +158,16 @@ export async function fetchSuggestions(
   };
 }
 
-export async function fetchProduct(slug: string, { signal }: Options = {}): Promise<CatalogProduct> {
-  const data = await call(api.GET('/api/products/by-slug/{slug}', { params: { path: { slug }, query: { include_sizes: 'true' } }, signal }));
+/** A product by its slug, or by its id when the link has no slug (`/products/12`, as the website's cards link it). */
+export async function fetchProduct(slugOrId: string, { signal }: Options = {}): Promise<CatalogProduct> {
+  if (/^\d+$/.test(slugOrId)) return fetchProductById(Number(slugOrId), { signal });
+  const data = await call(api.GET('/api/products/by-slug/{slug}', { params: { path: { slug: slugOrId }, query: { include_sizes: 'true' } }, signal }));
+  return data as unknown as CatalogProduct;
+}
+
+/** A product by id with its sizes (the options sheet refreshes the listed product's stock with it). */
+export async function fetchProductById(id: number, { signal }: Options = {}): Promise<CatalogProduct> {
+  const data = await call(api.GET('/api/products/{id}', { params: { path: { id }, query: { include_sizes: 'true' } }, signal }));
   return data as unknown as CatalogProduct;
 }
 

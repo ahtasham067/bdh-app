@@ -54,3 +54,25 @@ require('@testing-library/react-native').configure({ asyncUtilTimeout: 5000 });
 // The bottom sheet draws its content in place (no animation) and FlashList measures a 400 × 900 screen.
 jest.mock('@gorhom/bottom-sheet', () => require('@gorhom/bottom-sheet/mock'));
 require('@shopify/flash-list/jestSetup');
+
+// Gesture Handler's test setup (its gestures do nothing under Jest).
+require('react-native-gesture-handler/jestSetup');
+
+// Reanimated, as far as the app uses it (the large view's zoom): values and styles apply at once.
+jest.mock('react-native-reanimated', () => {
+  const { View } = require('react-native');
+  const createAnimatedComponent = (component: unknown) => component;
+  return {
+    __esModule: true,
+    default: { View, createAnimatedComponent },
+    createAnimatedComponent,
+    isSharedValue: () => false,
+    useEvent: () => () => {},
+    useHandler: () => ({ context: {}, doDependenciesDiffer: false, useWeb: true }),
+    useComposedEventHandler: () => () => {},
+    useSharedValue: (value: unknown) => ({ value }),
+    useAnimatedStyle: (style: () => object) => style(),
+    withTiming: (value: unknown) => value,
+    useReducedMotion: () => false,
+  };
+});

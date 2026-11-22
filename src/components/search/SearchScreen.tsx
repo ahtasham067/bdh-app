@@ -15,23 +15,22 @@ import { ScreenHeader } from '@/components/AppHeader';
 import { ArrowRightIcon, ChevronDownIcon } from '@/components/ink/icons';
 import { productHref } from '@/components/product/ProductCard';
 import { ProductImage } from '@/components/product/ProductImage';
+import { priceLabel } from '@/components/product/ProductPrice';
 import { Screen } from '@/components/Screen';
 import { SearchField, type SearchFieldRef } from '@/components/ui/SearchField';
 import { Sheet, type SheetHandle } from '@/components/ui/Sheet';
 import { Ring } from '@/components/ui/States';
 import { brandPath } from '@/lib/brands';
-import { listingPrice, listingUnitText, type ProductJson } from '@/lib/client/purchase';
-import { formatCurrency } from '@/lib/currency';
+import type { ProductJson } from '@/lib/client/purchase';
 import { parseSearchTerm, scopedSearchHref, type SearchScope } from '@/lib/listing-query';
 import { useOnline } from '@/offline/network';
 import { font } from '@/theme/fonts';
 import { type } from '@/theme/type';
 import { colors } from '@/theme/tokens';
 
-/** "₨20", "From ₨45", "₨170 / pack of 10" (search-autocomplete.tsx priceLabel). */
+/** A suggestion's price, as the website's header search words it. */
 export function suggestionPrice(suggestion: SuggestionProduct): string {
-  const display = listingPrice(suggestion as unknown as ProductJson & { priceRange?: string | null });
-  return `${display.from ? 'From ' : ''}${formatCurrency(display.price)}${listingUnitText(display)}`;
+  return priceLabel(suggestion as unknown as ProductJson & { priceRange?: string | null });
 }
 
 /** The brand rows show the first few categories that hold its products. */

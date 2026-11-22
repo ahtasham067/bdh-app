@@ -74,3 +74,29 @@ export const markerSet: CatalogProduct = {
     { id: 2, sizeName: 'Large', price: '260.0', stock: 4, status: 'active' },
   ],
 };
+
+/** Design 10b: a single piece at ₨100, or bulk at ₨85 a piece from 12 pieces. */
+export const bulkBox: CatalogProduct = {
+  id: 13,
+  name: 'Eraser Box',
+  slug: 'eraser-box',
+  category: 'Stationery',
+  price: '100.0',
+  stock: 120,
+  trackStockQuantity: true,
+  inStock: true,
+  sellPack: true,
+  packMode: 'bulk',
+  packSize: 12,
+  packPrice: '85.0',
+  image: null,
+};
+
+/** `count` pictures, the cover first (the gallery's 1, 3 and 5). */
+export function pictures(count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    id: index + 1,
+    url: `https://res.cloudinary.com/demo/image/upload/v1/bdh/p${index + 1}.jpg`,
+    isCover: index === 0,
+  }));
+}

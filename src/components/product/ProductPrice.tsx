@@ -8,6 +8,12 @@ import { font } from '@/theme/fonts';
 import { type } from '@/theme/type';
 import { colors } from '@/theme/tokens';
 
+/** "₨20", "From ₨45", "₨170 / pack of 10" (search-autocomplete.tsx priceLabel). */
+export function priceLabel(product: ProductJson & { priceRange?: string | null }): string {
+  const display = listingPrice(product);
+  return `${display.from ? 'From ' : ''}${formatCurrency(display.price)}${listingUnitText(display)}`;
+}
+
 export function cardPrice(product: ProductJson & { priceRange?: string | null }) {
   const display = listingPrice(product);
   const onSale = display.originalPrice !== null && display.originalPrice > display.price;

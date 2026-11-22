@@ -15,18 +15,28 @@ export interface StepperProps {
   /** What is counted, for the screen reader ("packs", "pieces"). */
   unit?: string;
   disabled?: boolean;
+  /** "One pack less" / "One pack more" for packs (the website's QuantityStepper labels). */
+  lessLabel?: string;
+  moreLabel?: string;
+  /** Instead of stopping at `max`: + stays on and this says why it can't go further (the picker). */
+  onIncrease?: () => void;
 }
 
-export function Stepper({ value, min, max, onChange, unit, disabled = false }: StepperProps) {
+export function Stepper({ value, min, max, onChange, unit, disabled = false, lessLabel = 'One less', moreLabel = 'One more', onIncrease }: StepperProps) {
   return (
     <View style={styles.box} accessible={false}>
-      <IconButton label="One less" background="transparent" disabled={disabled || value <= min} onPress={() => onChange(Math.max(min, value - 1))}>
+      <IconButton label={lessLabel} background="transparent" disabled={disabled || value <= min} onPress={() => onChange(Math.max(min, value - 1))}>
         <Minus size={18} color={colors.navy} strokeWidth={2} />
       </IconButton>
       <Text style={styles.value} accessibilityLabel={`Quantity ${value}${unit ? ` ${unit}` : ''}`} accessibilityLiveRegion="polite">
         {value}
       </Text>
-      <IconButton label="One more" background="transparent" disabled={disabled || value >= max} onPress={() => onChange(Math.min(max, value + 1))}>
+      <IconButton
+        label={moreLabel}
+        background="transparent"
+        disabled={disabled || value >= max}
+        onPress={() => (onIncrease ? onIncrease() : onChange(Math.min(max, value + 1)))}
+      >
         <Plus size={18} color={colors.navy} strokeWidth={2} />
       </IconButton>
     </View>

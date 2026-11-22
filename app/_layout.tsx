@@ -14,6 +14,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { loadSession } from '@/auth/session';
 import { useSessionStatus } from '@/auth/useSession';
 import { BrandSplash } from '@/components/BrandSplash';
+import { OptionsSheetProvider } from '@/components/product/OptionsSheet';
 import { startNetworkWatch } from '@/offline/network';
 import { configurePictureCache } from '@/offline/pictureCache';
 import { createQueryClient, persistOptions } from '@/offline/queryClient';
@@ -55,11 +56,13 @@ function RootLayout() {
               {session === 'loading' ? (
                 <BrandSplash />
               ) : (
-                <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.sky } }}>
-                  <Stack.Screen name="(tabs)" />
-                  <Stack.Screen name="products/[slug]" />
-                  <Stack.Screen name="+not-found" />
-                </Stack>
+                <OptionsSheetProvider>
+                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.sky } }}>
+                    <Stack.Screen name="(tabs)" />
+                    <Stack.Screen name="products/[slug]" />
+                    <Stack.Screen name="+not-found" />
+                  </Stack>
+                </OptionsSheetProvider>
               )}
             </View>
           </BottomSheetModalProvider>

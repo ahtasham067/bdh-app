@@ -1,0 +1,157 @@
+import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { Pressable, Text } from 'react-native';
+
+import { readCart } from '@/cart/cart';
+import { OptionsSheetProvider } from '@/components/product/OptionsSheet';
+import { useOpenOptions } from '@/components/product/optionsContext';
+import { Gallery, pictureLabel } from '@/components/product/Gallery';
+import { missingLabel } from '@/components/product/usePurchase';
+import { appStore } from '@/storage/kv';
+import { bulkBox, markerSet, notebook, pencil, pictures } from '@/test/fixtures';
+import { renderWithProviders, serveApi } from '@/test/render';
+
+import ProductScreen, { whatsappMessage } from '../../../../app/products/[slug]';
+
+let mockSlug = 'cafe-creme-pencil';
+jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => ({ slug: mockSlug }),
+  router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn(), canGoBack: () => true },
+}));
+const { router } = jest.requireMock('expo-router') as { router: Record<'push' | 'replace' | 'navigate', jest.Mock> };
+
+beforeEach(() => {
+  appStore.remove('cart');
+  Object.values(router).forEach((fn) => typeof fn === 'function' && 'mockReset' in fn && fn.mockReset());
+});
+
+const layout = (testID: string) => fireEvent(screen.getByTestId(testID), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 320 } } });
+
+test('a product with several colors: Add to cart waits for the color, then adds it to the cart', async () => {
+  mockSlug = 'cafe-creme-pencil';
+  serveApi({
+    '/api/products/by-slug/cafe-creme-pencil': {
+      ...pencil,
+      brand: { id: 4, name: 'Dollar', slug: 'dollar' },
+      description: '- Smooth graphite\n- Sharpens cleanly',
+    },
+    '/api/products/9/related': { success: true, data: [notebook] },
+    '/api/settings': {},
+  });
+  await renderWithProviders(<ProductScreen />);
+  // The screen's title and the page's heading.
+  expect(await screen.findAllByRole('header', { name: 'Café Crème Pencil' })).toHaveLength(2);
+  expect(screen.getByText('Smooth graphite')).toBeOnTheScreen();
+  const add = screen.getByTestId('add-to-cart');
+  expect(add).toHaveTextContent('Choose color');
+  expect(add).toBeDisabled();
+  await userEvent.press(screen.getByRole('button', { name: 'Blue' }));
+  expect(screen.getByTestId('add-to-cart')).toHaveTextContent('Add to cart');
+  await userEvent.press(screen.getByRole('button', { name: 'One more' }));
+  await userEvent.press(screen.getByTestId('add-to-cart'));
+  expect(readCart()).toEqual([expect.objectContaining({ id: 9, color: 'Blue', quantity: 2 })]);
+  expect(screen.getByTestId('add-to-cart')).toHaveTextContent('Added to cart');
+  expect(await screen.findByTestId('related-products')).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('link', { name: 'Dollar' }));
+  expect(router.navigate).toHaveBeenCalledWith('/brands/dollar');
+});
+
+test('sizes: nothing is chosen for the customer while there are two; the price reads From', async () => {
+  mockSlug = 'marker-set';
+  serveApi({ '/api/products/by-slug/marker-set': markerSet, '/api/products/5/related': { data: [] }, '/api/settings': {} });
+  await renderWithProviders(<ProductScreen />);
+  expect(await screen.findByText('Choose a size to see its stock')).toBeOnTheScreen();
+  expect(screen.getByTestId('add-to-cart')).toHaveTextContent('Choose size');
+  expect(screen.getByText('From')).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('button', { name: /^Large/ }));
+  expect(screen.getByTestId('picker-price')).toHaveTextContent('₨260');
+  expect(screen.getByTestId('add-to-cart')).toHaveTextContent('Add to cart');
+  expect(await screen.findByText('No related products found.')).toBeOnTheScreen();
+});
+
+test('bulk starts at its minimum and − stops there', async () => {
+  mockSlug = 'eraser-box';
+  serveApi({ '/api/products/by-slug/eraser-box': bulkBox, '/api/products/13/related': { data: [] }, '/api/settings': {} });
+  await renderWithProviders(<ProductScreen />);
+  await userEvent.press(await screen.findByRole('button', { name: /^Bulk \(12\+\)/ }));
+  expect(screen.getByLabelText('Quantity 12 pieces')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'One less' })).toBeDisabled();
+  expect(screen.getByText('Bulk price per piece, for 12 pieces or more')).toBeOnTheScreen();
+});
+
+test('a product that is gone: the owner’s words and the 404 buttons', async () => {
+  mockSlug = 'gone';
+  serveApi({});
+  await renderWithProviders(<ProductScreen />);
+  expect(await screen.findByText('Product not found')).toBeOnTheScreen();
+  expect(screen.getByText('This product is no longer available.')).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('button', { name: 'Shop products' }));
+  expect(router.replace).toHaveBeenCalledWith('/products');
+  await userEvent.press(screen.getByRole('button', { name: 'Go to the home page' }));
+  expect(router.replace).toHaveBeenCalledWith('/');
+});
+
+test('the gallery: counter, zoom hint, and the large view that wraps around', async () => {
+  await renderWithProviders(<Gallery name="Pencil" category="Stationery" image={pictures(5)[0].url} images={pictures(5)} />);
+  await act(async () => layout('product-gallery'));
+  expect(screen.getByTestId('gallery-counter')).toHaveTextContent('1 / 5');
+  expect(screen.getByLabelText('Image 1 / 5')).toBeOnTheScreen();
+  expect(screen.getByTestId('gallery-zoom-hint')).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('imagebutton', { name: 'Pencil, image 1 of 5' }));
+  expect(screen.getByRole('header', { name: 'Pencil, image 1 of 5' })).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('button', { name: 'Previous image' }));
+  expect(screen.getByRole('header', { name: 'Pencil, image 5 of 5' })).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('button', { name: 'Next image' }));
+  expect(screen.getByRole('header', { name: 'Pencil, image 1 of 5' })).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByTestId('gallery-large')).toBeNull();
+});
+
+test('one picture: no counter, but the hint and the large view', async () => {
+  await renderWithProviders(<Gallery name="Pencil" image={pictures(1)[0].url} />);
+  await act(async () => layout('product-gallery'));
+  expect(screen.queryByTestId('gallery-counter')).toBeNull();
+  expect(screen.getByTestId('gallery-zoom-hint')).toBeOnTheScreen();
+  expect(screen.getByRole('imagebutton', { name: 'Pencil' })).toBeOnTheScreen();
+});
+
+test('no picture: the placeholder, no hint and nothing to open', async () => {
+  await renderWithProviders(<Gallery name="Pencil" image={null} />);
+  expect(screen.getByTestId('gallery-none')).toBeOnTheScreen();
+  expect(screen.queryByTestId('gallery-zoom-hint')).toBeNull();
+  expect(screen.queryByRole('imagebutton')).toBeNull();
+  expect(pictureLabel('Pencil', 1, 5)).toBe('Pencil, image 2 of 5');
+});
+
+function OpenButton({ onAdded }: { onAdded: () => void }) {
+  const open = useOpenOptions();
+  return (
+    <Pressable accessibilityRole="button" onPress={() => open({ product: { ...pencil, colors: pencil.colors!.slice(0, 2) }, onAdded })}>
+      <Text>Open options</Text>
+    </Pressable>
+  );
+}
+
+test('the options sheet: cover, name, price, the picker; it closes once the item is in', async () => {
+  serveApi({ '/api/products/9': { ...pencil, colors: pencil.colors!.slice(0, 2) } });
+  const onAdded = jest.fn();
+  await renderWithProviders(
+    <OptionsSheetProvider>
+      <OpenButton onAdded={onAdded} />
+    </OptionsSheetProvider>,
+  );
+  await userEvent.press(screen.getByRole('button', { name: 'Open options' }));
+  expect(await screen.findByTestId('picker-price')).toHaveTextContent('₨25');
+  expect(screen.getByRole('header', { name: 'Choose color' })).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('button', { name: 'Red' }));
+  await userEvent.press(screen.getByTestId('add-to-cart'));
+  await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
+  expect(readCart()).toEqual([expect.objectContaining({ id: 9, color: 'Red', quantity: 1 })]);
+});
+
+test('words: the missing choices and the WhatsApp order', () => {
+  expect(missingLabel(['size'])).toBe('Choose size');
+  expect(missingLabel(['color'])).toBe('Choose color');
+  expect(missingLabel(['size', 'color'])).toBe('Choose options');
+  expect(whatsappMessage('Pencil', 'HB, pack of 10', 230)).toBe("Hi, I'm interested in: Pencil (HB, pack of 10) (₨230)");
+  expect(whatsappMessage('Pencil', '', undefined)).toBe("Hi, I'm interested in: Pencil");
+});

@@ -32,6 +32,10 @@ export interface ProductImageProps {
   /** Overlays: tags, the out-of-stock veil. */
   children?: ReactNode;
   testID?: string;
+  /** The photo arrived (the gallery then loads the next one). */
+  onLoad?: () => void;
+  /** The photo failed (or isn't saved offline): the placeholder stays, and the gallery drops its zoom hint. */
+  onFailed?: () => void;
 }
 
 export function ProductImage({
@@ -47,6 +51,8 @@ export function ProductImage({
   style,
   children,
   testID,
+  onLoad,
+  onFailed,
 }: ProductImageProps) {
   const [failed, setFailed] = useState<string | null>(null);
   const kind = productKind(name, category, index);
@@ -70,7 +76,11 @@ export function ProductImage({
           contentFit="cover"
           priority={priority ? 'high' : 'normal'}
           transition={0}
-          onError={() => setFailed(image!)}
+          onLoad={onLoad}
+          onError={() => {
+            setFailed(image!);
+            onFailed?.();
+          }}
           style={[StyleSheet.absoluteFill, dimmed && styles.dimmed]}
           accessible={false}
           testID={testID ? `${testID}-photo` : undefined}

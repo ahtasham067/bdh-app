@@ -1,6 +1,7 @@
 // The root: providers (Sentry, gestures, safe areas, the persisted query cache, the session, the
 // online state), the splash while the fonts and the saved session load, then the tabs. The app is
 // light only, phones only: on a tablet the content is centred and at most 600 dp wide.
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -13,7 +14,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { loadSession } from '@/auth/session';
 import { useSessionStatus } from '@/auth/useSession';
 import { BrandSplash } from '@/components/BrandSplash';
+import { OptionsSheetProvider } from '@/components/product/OptionsSheet';
 import { startNetworkWatch } from '@/offline/network';
+import { configurePictureCache } from '@/offline/pictureCache';
 import { createQueryClient, persistOptions } from '@/offline/queryClient';
 import { registerDevTools } from '@/observability/devTools';
 import { initSentry, wrapRoot } from '@/observability/sentry';
@@ -23,6 +26,7 @@ import { colors, maxContentWidth } from '@/theme/tokens';
 void SplashScreen.preventAutoHideAsync();
 initSentry();
 startNetworkWatch();
+configurePictureCache();
 void registerDevTools();
 
 const queryClient = createQueryClient();
@@ -47,16 +51,21 @@ function RootLayout() {
       <SafeAreaProvider>
         <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
           <StatusBar style="dark" />
-          <View style={styles.frame} onLayout={hideNativeSplash}>
-            {session === 'loading' ? (
-              <BrandSplash />
-            ) : (
-              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.sky } }}>
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="+not-found" />
-              </Stack>
-            )}
-          </View>
+          <BottomSheetModalProvider>
+            <View style={styles.frame} onLayout={hideNativeSplash}>
+              {session === 'loading' ? (
+                <BrandSplash />
+              ) : (
+                <OptionsSheetProvider>
+                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.sky } }}>
+                    <Stack.Screen name="(tabs)" />
+                    <Stack.Screen name="products/[slug]" />
+                    <Stack.Screen name="+not-found" />
+                  </Stack>
+                </OptionsSheetProvider>
+              )}
+            </View>
+          </BottomSheetModalProvider>
         </PersistQueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

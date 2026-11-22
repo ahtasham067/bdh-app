@@ -7,7 +7,18 @@ const config = [
   ...expoConfig,
   prettierConfig,
   {
-    ignores: ['node_modules/**', '.expo/**', 'dist/**', 'android/**', 'ios/**', 'docs/spec/**', 'src/api/schema.d.ts', 'expo-env.d.ts', 'coverage/**'],
+    ignores: [
+      'node_modules/**',
+      '.expo/**',
+      'dist/**',
+      'android/**',
+      'ios/**',
+      'docs/spec/**',
+      'src/shared/**',
+      'src/api/schema.d.ts',
+      'expo-env.d.ts',
+      'coverage/**',
+    ],
   },
   {
     files: ['**/*.ts', '**/*.tsx'],

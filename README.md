@@ -12,7 +12,27 @@ The specification is in [docs/spec](docs/spec) (snapshot of `bdh-app-design` `do
 **M1 Foundation** is done: theme tokens and Nunito, icon and splash, the five tabs, the typed API
 client with error handling, the secure session with refresh, the persisted query cache with the
 offline banner, Sentry (optional DSN, personal data scrubbed), EAS profiles, Jest, Maestro and CI.
-The tab screens show their headers only; their content comes with M2 to M4.
+
+**M2 Catalog and offline** is done (branch `milestone/m2-catalog-offline`): Home in the website's
+phone order (banner and collage, brand strip with "+N more", categories, trust row, featured
+products, Shop our products, WhatsApp band, Visit or call us, footer links, the day-off notice once a
+day), Categories, Brands ("Find a brand" past 12), one product list for all products, a category and a
+brand (search kept in the route, Filters sheet with its count, removable filter chips, Clear filters,
+the website's empty words, cards or rows), the Search tab (suggestions, "Search in"), the product
+screen (gallery with the large view and zoom, the picker, Add to cart, WhatsApp, call, share,
+description, store hours, related products), the options sheet, and the wishlist (today's prices,
+Undo, "No longer available"). The cart, wishlist and preferences live on the phone (MMKV); the
+catalog is kept by the offline cache rules (NON_FUNCTIONAL "What is cached"). The Cart screen is M3;
+the Account screens are M4.
+
+Known gaps:
+
+- Android's 150 MB picture-cache cap needs a native setting: it comes with M6 (iOS is capped from
+  JavaScript now). Pictures are already cleared with the saved catalog (30 days, or a new cache version).
+- Right after Metro restarts, the development build can start before MMKV is ready. The app then keeps
+  the cart and wishlist in memory, opens MMKV as soon as it can and merges them in (development menu,
+  **Check saved data**). A reload fixes it at once.
+- Maestro is not used for now: the end-to-end checks below are to be written later.
 
 ## Requirements
 
@@ -51,7 +71,45 @@ After changing `.env.local`, restart Metro with `npm start -- --clear` (the valu
 JavaScript). `npm run lan` prints the addresses and checks the ports at any time.
 
 In the development build's menu (shake the phone): **Check API connection** (`GET /api/health` at
-`EXPO_PUBLIC_API_BASE_URL`) and **Send Sentry test error**.
+`EXPO_PUBLIC_API_BASE_URL`), **Check saved data** (whether MMKV is open) and **Send Sentry test error**.
+
+The test stack has no brands at first. To see the brand strip, Brands and the brand filters, turn some
+on through its control server (0 to 200; `{"count":0}` turns them off again):
+
+```bash
+curl -X POST http://127.0.0.1:4012/brands -d '{"count":13}'
+```
+
+### Check M2 on the phone
+
+With the test stack, `npm run api:lan` and `npm start` running, open BDH from the QR code, then:
+
+1. **Home**: the logo, the heart and the search pill; the banner with three products; "Shop by brand"
+   with 4 brands and "+N more"; "Shop by category"; the trust row; "Featured products"; "Shop our
+   products" with its count, Card/List view, search and category chips; the WhatsApp band; "Visit or
+   call us"; the footer links. Pull down to refresh.
+2. **+N more** opens Brands: "13 brands", tiles with an initial and "N products", and "Find a brand"
+   (type `012`). A tile opens the brand's products with its categories as chips.
+3. **Categories tab**: a tile per category, then Browse all products. A category opens its list with
+   its description, the Filters button and the brand chips in the Filters sheet.
+4. **Lists**: Filters shows Category, Brand, Sort by and Price range; pick a brand and a price (Min
+   500, Max 100 is swapped to 100 to 500). The Filters button shows the count; the chips above the
+   list remove one filter each ("Remove filter …"); Clear filters goes back to every product. A brand
+   with nothing in the category says "No Brand 001 products in …". The Card/List choice is remembered.
+5. **Search tab**: type `pen`: Brands and Products suggestions after a short pause, "View all results
+   for “pen”". "Search in" (All products, a category or a brand) keeps the suggestions to it.
+6. **Product**: the gallery (the test products have no pictures, so the kind's drawing shows, with no
+   magnifier); the price, "Choose …" until a choice is made, the stock, the stepper and Add to cart in
+   the bottom bar. Add to cart puts the count on the Cart tab and "N in cart" on the card. "Order on
+   WhatsApp" opens WhatsApp with the product and choice; Share opens the share sheet with the web link.
+7. A card's **Choose size / color / options** opens the options sheet; Add to cart closes it.
+8. **Wishlist**: tap a heart, then the Home heart: "Your wishlist" with today's prices; take one off
+   with its heart and **Undo**; empty, "Your wishlist is empty" and Back to shopping.
+9. **Offline**: turn on airplane mode. The banner shows; Home says "Showing what you saw last" with
+   "Saved … ago"; lists you opened still show their first page ("More products need a connection"
+   below); a filter you never opened says "This list isn't saved for offline use."; the Search tab
+   shows no suggestions; Add to cart still works. Turn airplane mode off: the banner goes and the
+   lists refresh.
 
 ### Firewall
 
@@ -159,20 +217,36 @@ CI: `.github/workflows/ci.yml` (lint, format, types, tests, API types) and
 
 ```
 app/                  Expo Router screens (paths as on the website)
-  _layout.tsx         providers: Sentry, query cache, session, splash
-  (tabs)/             Home, Categories, Search, Cart, Account
+  _layout.tsx         providers: Sentry, query cache, session, splash, bottom sheets, options sheet
+  (tabs)/             Home (with brands and the brand's page), Categories, Search (with the
+                      product list), Cart, Account (with the wishlist)
+  products/[slug].tsx the product screen, over the tabs
   +not-found.tsx      unknown paths open on the website in the in-app browser
 src/
-  api/                schema.d.ts (generated), client.ts, errors.ts, http.ts
+  api/                schema.d.ts (generated), client.ts, errors.ts, catalog.ts (calls), queries.ts (hooks)
   auth/               secure-store session, single-flight refresh, guest tokens
+  cart/, wishlist/    the website's cart and wishlist on the phone (MMKV)
+  components/         ui/ (the design kit), home/, catalog/ (lists, filters), product/ (cards,
+                      gallery, picker, options sheet), search/, wishlist/, headers, tab bar
   config/             EXPO_PUBLIC_* settings
-  offline/            NetInfo state, query client and MMKV persister
+  navigation/         the website's pages and the phone's apps (calls, WhatsApp, maps)
+  offline/            NetInfo state, query client, cache rules and picture cache
   observability/      Sentry with scrubbing, development-menu tools
-  shared/             byte-identical copies of the website's helpers
+  shared/             byte-identical copies of the website's helpers (imported as @/lib/...)
+  storage/            MMKV stores with the in-memory fallback, preferences
+  test/               Jest fixtures and render helpers
   theme/              tokens, Nunito, type scale
-  components/         headers, tab bar, offline banner, logo, splash, ink icons
 assets/               icon, adaptive and monochrome icon, splash (npm run assets:icons)
-maestro/              Maestro flows
+maestro/              Maestro flows (M1; paused)
 openapi/              the pinned API contract and its commit
 docs/spec/            the specification snapshot
 ```
+
+## End-to-end checks to add later
+
+Maestro is paused; these flows are covered by Jest and React Native Testing Library for now, and are to
+be written as end-to-end checks later: browse (Home, category, product), search with filters and Clear
+filters, the brand strip and Brands, cards and the list view, the options sheet and its stock messages,
+the cart count, the product gallery (5, 1 and no pictures; the large view and zoom), the product
+description, products that are gone, the wishlist with Undo, offline browsing, pictures loading lazily
+at their sizes, and small and large phone layouts.

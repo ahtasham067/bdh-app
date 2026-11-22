@@ -1,28 +1,29 @@
 // The query cache (NON_FUNCTIONAL "Offline and cache"): TanStack Query, persisted to MMKV.
-// M1 sets up the plumbing; M2 adds each query's fresh / kept times and its key to PERSISTED_KEYS.
 // - GETs retry twice with backoff, only for a lost connection, a time-out or a 5xx; never a 4xx
 //   (429 included: the customer sees the message, the app doesn't loop). Mutations never retry.
-// - Only allow-listed queries are saved; never secrets, quotes, ordering status or places.
-// - The saved cache is capped at 5 MB (oldest dropped first), forgotten after 30 days, and dropped
-//   when CACHE_SCHEMA_VERSION changes.
+// - Only the families in src/offline/cachePolicy.ts are saved, each for its own time and within its
+//   cap; never secrets, quotes, ordering status or places.
+// - The saved cache stays under 5 MB (lists give way first, then products), is forgotten after 30
+//   days unused and when CACHE_SCHEMA_VERSION changes; then the picture cache is emptied too.
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
 import { QueryClient, type Query } from '@tanstack/react-query';
 import type { PersistedClient, PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
 
 import { isRetryable } from '@/api/errors';
-import { reportError } from '@/observability/sentry';
+import { familyOf, FAMILIES, serializeWithinCap } from '@/offline/cachePolicy';
+import { clearPictureCache } from '@/offline/pictureCache';
+import { createStore } from '@/storage/kv';
 
 export const CACHE_SCHEMA_VERSION = '1';
 export const CACHE_MAX_BYTES = 5 * 1024 * 1024;
 export const CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const STORAGE_KEY = 'query-cache';
 
-/** The first segment of every query key that may be saved on the phone (filled in M2). */
-export const PERSISTED_KEYS: ReadonlySet<string> = new Set<string>();
+/** The families saved on the phone (src/offline/cachePolicy.ts). */
+export const PERSISTED_KEYS: ReadonlySet<string> = new Set<string>(Object.keys(FAMILIES));
 
 export function shouldPersist(query: Pick<Query, 'queryKey' | 'state'>): boolean {
-  const [first] = query.queryKey;
-  return query.state.status === 'success' && typeof first === 'string' && PERSISTED_KEYS.has(first);
+  return query.state.status === 'success' && familyOf(query.queryKey) !== null;
 }
 
 /** 1 s, then 3 s. */
@@ -31,7 +32,7 @@ export function retryDelay(attempt: number): number {
 }
 
 export function createQueryClient(): QueryClient {
-  return new QueryClient({
+  const client = new QueryClient({
     defaultOptions: {
       queries: {
         retry: (failureCount, error) => failureCount < 2 && isRetryable(error),
@@ -41,88 +42,39 @@ export function createQueryClient(): QueryClient {
       mutations: { retry: false },
     },
   });
-}
-
-/** The size of a string once stored (UTF-8 bytes). */
-function byteLength(text: string): number {
-  let bytes = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    const code = text.charCodeAt(i);
-    if (code < 0x80) bytes += 1;
-    else if (code < 0x800) bytes += 2;
-    else if (code >= 0xd800 && code <= 0xdbff) {
-      bytes += 4;
-      i += 1;
-    } else bytes += 3;
+  // Restored queries take these too, so a saved product stays 7 days even before a screen shows it.
+  for (const [family, policy] of Object.entries(FAMILIES)) {
+    client.setQueryDefaults([family], { staleTime: policy.staleTime, gcTime: policy.keep });
   }
-  return bytes;
+  return client;
 }
 
-/** The saved cache as text, the oldest queries dropped until it fits in `maxBytes`. */
-export function serializeWithinCap(client: PersistedClient, maxBytes = CACHE_MAX_BYTES): string {
-  let text = JSON.stringify(client);
-  if (byteLength(text) <= maxBytes) return text;
-  const queries = [...client.clientState.queries].sort((a, b) => a.state.dataUpdatedAt - b.state.dataUpdatedAt);
-  while (queries.length > 0) {
-    queries.shift();
-    text = JSON.stringify({ ...client, clientState: { ...client.clientState, queries } });
-    if (byteLength(text) <= maxBytes) return text;
-  }
-  return JSON.stringify({ ...client, clientState: { ...client.clientState, queries: [] } });
+/** The saved cache as text: pruned by family and within the 5 MB cap. */
+export function serializeCache(client: PersistedClient): string {
+  return serializeWithinCap(client, CACHE_MAX_BYTES);
 }
 
-/** Where the cache is kept: MMKV, or memory after MMKV failed (`reason` is for developers). */
-export let cacheStorageStatus: { kind: 'mmkv' } | { kind: 'memory'; reason: string } = { kind: 'memory', reason: 'not opened yet' };
-
-interface KeyValueStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
+/** The saved cache, read back; when it is too old or from another schema, the picture cache goes too. */
+export function deserializeCache(text: string, now = Date.now()): PersistedClient {
+  const client = JSON.parse(text) as PersistedClient;
+  if (now - client.timestamp > CACHE_MAX_AGE_MS || client.buster !== CACHE_SCHEMA_VERSION) clearPictureCache();
+  return client;
 }
 
-/**
- * MMKV, or memory when MMKV's native module can't start: the cache is an optimisation, so the app
- * keeps working without it (nothing is saved between launches then) and the failure is reported.
- * react-native-mmkv loads its native module on import, hence the require inside the try.
- */
-export function openCacheStorage(
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- must load inside the try (see above)
-  load = () => require('react-native-mmkv') as typeof import('react-native-mmkv'),
-): KeyValueStorage {
-  try {
-    const mmkv = load().createMMKV({ id: 'query-cache' });
-    cacheStorageStatus = { kind: 'mmkv' };
-    if (__DEV__) console.log('Saved data: MMKV ready.');
-    return {
-      getItem: (key) => mmkv.getString(key) ?? null,
-      setItem: (key, value) => mmkv.set(key, value),
-      removeItem: (key) => {
-        mmkv.remove(key);
-      },
-    };
-  } catch (error) {
-    // The underlying error (e.g. React Native's TurboModule lookup) is the useful part for a developer.
-    const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : undefined;
-    cacheStorageStatus = { kind: 'memory', reason: cause ?? (error instanceof Error ? error.message : String(error)) };
-    console.error('Saved data is off: MMKV could not start.', error, cause ? `\nCause: ${cause}` : '');
-    reportError(error, 'cache-storage');
-    const memory = new Map<string, string>();
-    return {
-      getItem: (key) => memory.get(key) ?? null,
-      setItem: (key, value) => {
-        memory.set(key, value);
-      },
-      removeItem: (key) => {
-        memory.delete(key);
-      },
-    };
-  }
-}
+/** The persisted cache lives in its own MMKV instance (or memory while MMKV can't start, src/storage/kv.ts). */
+const cacheStore = createStore('query-cache');
+// When MMKV opens late, the snapshot written meanwhile is the newer one.
+cacheStore.setMerge(STORAGE_KEY, (_stored, memory) => memory);
 
 export const persister = createSyncStoragePersister({
   key: STORAGE_KEY,
-  storage: openCacheStorage(),
-  serialize: (client) => serializeWithinCap(client),
+  storage: {
+    getItem: (key) => cacheStore.getString(key) ?? null,
+    setItem: (key, value) => cacheStore.set(key, value),
+    removeItem: (key) => cacheStore.remove(key),
+  },
+  serialize: serializeCache,
+  deserialize: (text) => deserializeCache(text),
   throttleTime: 1000,
 });
 

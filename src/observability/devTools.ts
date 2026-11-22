@@ -9,7 +9,7 @@ import { Alert } from 'react-native';
 import { api, call } from '@/api/client';
 import { userMessage } from '@/api/errors';
 import { env } from '@/config/env';
-import { cacheStorageStatus } from '@/offline/queryClient';
+import { storageStatus } from '@/storage/kv';
 import { sendTestError, sentryEnabled } from '@/observability/sentry';
 
 async function checkApi(): Promise<void> {
@@ -23,7 +23,7 @@ async function checkApi(): Promise<void> {
 }
 
 function checkSavedData(): void {
-  const status = cacheStorageStatus;
+  const status = storageStatus();
   const text = status.kind === 'mmkv' ? 'MMKV is working: the cache can be kept between launches.' : `Memory only (MMKV failed).\n\n${status.reason}`;
   console.log(`Saved data check: ${text}`);
   Alert.alert('Saved data', text);

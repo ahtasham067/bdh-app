@@ -44,3 +44,35 @@ jest.mock('@sentry/react-native', () => ({
   captureException: jest.fn(() => 'event-id'),
   setUser: jest.fn(),
 }));
+
+// Nitro is "ready" under Jest, so the stores use the MMKV stand-in above (src/storage/kv.ts).
+jest.mock('@/storage/nitro', () => ({ nitroReady: () => true }));
+
+// findBy… and waitFor wait up to 5 s: a busy machine can take longer than the default 1 s to render.
+require('@testing-library/react-native').configure({ asyncUtilTimeout: 5000 });
+
+// The bottom sheet draws its content in place (no animation) and FlashList measures a 400 × 900 screen.
+jest.mock('@gorhom/bottom-sheet', () => require('@gorhom/bottom-sheet/mock'));
+require('@shopify/flash-list/jestSetup');
+
+// Gesture Handler's test setup (its gestures do nothing under Jest).
+require('react-native-gesture-handler/jestSetup');
+
+// Reanimated, as far as the app uses it (the large view's zoom): values and styles apply at once.
+jest.mock('react-native-reanimated', () => {
+  const { View } = require('react-native');
+  const createAnimatedComponent = (component: unknown) => component;
+  return {
+    __esModule: true,
+    default: { View, createAnimatedComponent },
+    createAnimatedComponent,
+    isSharedValue: () => false,
+    useEvent: () => () => {},
+    useHandler: () => ({ context: {}, doDependenciesDiffer: false, useWeb: true }),
+    useComposedEventHandler: () => () => {},
+    useSharedValue: (value: unknown) => ({ value }),
+    useAnimatedStyle: (style: () => object) => style(),
+    withTiming: (value: unknown) => value,
+    useReducedMotion: () => false,
+  };
+});

@@ -1,10 +1,17 @@
-// The website's pink header, running under the status bar (screen.css .app-head): rounded bottom
-// corners, the card shadow. Home shows the logo lockup; every other tab's root shows its title.
+// The website's pink header, running under the status bar (screen.css .app-head, app.js homeHeader
+// and innerHeader): rounded bottom corners, the card shadow. Home shows the logo lockup, the wishlist
+// heart with its count and the search; other screens their title, with Back below a tab's root.
+import { ArrowLeft } from 'lucide-react-native';
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HeartIcon } from '@/components/ink/icons';
 import { LogoLockup } from '@/components/Logo';
+import { IconButton } from '@/components/ui/IconButton';
+import { SearchButton } from '@/components/ui/SearchField';
+import { font } from '@/theme/fonts';
 import { type } from '@/theme/type';
 import { colors, shadowCard } from '@/theme/tokens';
 
@@ -17,26 +24,71 @@ function HeaderFrame({ children, testID }: { children: ReactNode; testID?: strin
   );
 }
 
-/** Home: the logo lockup (the wishlist heart and the search arrive with their features). */
-export function HomeHeader() {
+/** The count on a header button or a tab (kit.css .badge-count): butter, navy figures. */
+export function CountBadge({ count, style }: { count: number; style?: object }) {
+  if (count <= 0) return null;
+  return (
+    <View style={[styles.badge, style]} pointerEvents="none">
+      <Text style={styles.badgeText} allowFontScaling={false}>
+        {count > 99 ? '99+' : count}
+      </Text>
+    </View>
+  );
+}
+
+/** Home: the logo lockup, the wishlist heart (as the website header shows it) and the search. */
+export function HomeHeader({ wishlistCount, onWishlist, onSearch }: { wishlistCount: number; onWishlist: () => void; onSearch: () => void }) {
   return (
     <HeaderFrame testID="header-home">
       <View style={styles.inner}>
-        <LogoLockup />
+        <View style={styles.lockupRow}>
+          <LogoLockup />
+          <View>
+            <IconButton label={wishlistCount > 0 ? `Wishlist, ${wishlistCount} saved` : 'Wishlist'} onPress={onWishlist} testID="header-wishlist">
+              <HeartIcon size={22} />
+            </IconButton>
+            <CountBadge count={wishlistCount} style={styles.headBadge} />
+          </View>
+        </View>
+        <SearchButton onPress={onSearch} />
       </View>
     </HeaderFrame>
   );
 }
 
-/** A tab's root: its title (app.js innerHeader with `back: false`). */
-export function ScreenHeader({ title }: { title: string }) {
+export interface ScreenHeaderProps {
+  title: string;
+  /** A second line under the title. */
+  sub?: string;
+  /** Back to the previous screen (every screen below a tab's root). */
+  back?: boolean;
+  /** A button on the right. */
+  right?: ReactNode;
+  /** Content under the title row (a list's search field). */
+  below?: ReactNode;
+}
+
+/** A screen's title (app.js innerHeader): Back when not a tab's root, the title, optional extras. */
+export function ScreenHeader({ title, sub, back = false, right, below }: ScreenHeaderProps) {
   return (
     <HeaderFrame testID="header-title">
       <View style={styles.titleRow}>
-        <Text style={type.screenTitle} accessibilityRole="header" numberOfLines={2}>
-          {title}
-        </Text>
+        {back ? (
+          <IconButton label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} testID="header-back">
+            <ArrowLeft size={22} color={colors.navy} strokeWidth={2} />
+          </IconButton>
+        ) : null}
+        <View style={styles.titles}>
+          {title ? (
+            <Text style={type.screenTitle} accessibilityRole="header" numberOfLines={2}>
+              {title}
+            </Text>
+          ) : null}
+          {sub ? <Text style={styles.sub}>{sub}</Text> : null}
+        </View>
+        {right}
       </View>
+      {below ? <View style={styles.below}>{below}</View> : null}
     </HeaderFrame>
   );
 }
@@ -50,5 +102,20 @@ const styles = StyleSheet.create({
     ...shadowCard,
   },
   inner: { paddingHorizontal: 16, paddingBottom: 14, gap: 12 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 16, paddingBottom: 14 },
+  lockupRow: { flexDirection: 'row', alignItems: 'center', gap: 10, justifyContent: 'space-between' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 16, paddingBottom: 14, paddingTop: 2 },
+  titles: { flex: 1 },
+  sub: { ...font(700), fontSize: 13, lineHeight: 16, color: colors.onHeaderMuted },
+  below: { paddingHorizontal: 16, paddingBottom: 14, gap: 10 },
+  badge: {
+    minWidth: 21,
+    height: 21,
+    borderRadius: 999,
+    backgroundColor: colors.butter,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 5,
+  },
+  badgeText: { ...font(800), fontSize: 12, color: colors.navy },
+  headBadge: { position: 'absolute', top: -4, right: -4 },
 });

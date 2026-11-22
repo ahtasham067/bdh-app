@@ -1,0 +1,116 @@
+// Brands (/brands; SCREENS_AND_FLOWS "Brands", design 07): every active brand with products on sale,
+// as tiles with the logo (or initial) and the product count; past 12, "Find a brand". No product
+// pictures. Empty: "No brands yet." and Browse all products.
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { userMessage } from '@/api/errors';
+import { useBrands } from '@/api/queries';
+import { ScreenHeader } from '@/components/AppHeader';
+import { Directory } from '@/components/catalog/Directory';
+import { TagIcon } from '@/components/ink/icons';
+import { sizedPicture } from '@/components/product/pictureSize';
+import { Screen } from '@/components/Screen';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { LoadError, OfflineNothing } from '@/components/ui/States';
+import { brandPath, type BrandSummary } from '@/lib/brands';
+import { useOnline } from '@/offline/network';
+import { font } from '@/theme/fonts';
+import { type } from '@/theme/type';
+import { colors } from '@/theme/tokens';
+
+const INITIAL_FILLS = [colors.lilacSoft, colors.mintSoft, colors.pinkSoft];
+
+/** "1 product", "12 products" (components/ink/brand-mark.tsx). */
+export function productCountLabel(count: number): string {
+  return `${count} product${count === 1 ? '' : 's'}`;
+}
+
+function BrandTile({ brand, index }: { brand: BrandSummary; index: number }) {
+  return (
+    <Pressable
+      onPress={() => router.push(brandPath(brand.slug) as `/brands/${string}`)}
+      accessibilityRole="link"
+      accessibilityLabel={`${brand.name}, ${productCountLabel(brand.productCount)}`}
+      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+    >
+      {brand.image ? (
+        <View style={[styles.mark, styles.logoMark]}>
+          <Image source={{ uri: sizedPicture(brand.image, 52, 'logo') }} style={styles.logo} contentFit="contain" accessible={false} />
+        </View>
+      ) : (
+        <View style={[styles.mark, { backgroundColor: INITIAL_FILLS[index % INITIAL_FILLS.length] }]}>
+          <Text style={styles.initial}>{Array.from(brand.name.trim())[0]?.toLocaleUpperCase() ?? '?'}</Text>
+        </View>
+      )}
+      <Text style={[type.name, styles.center]} numberOfLines={2}>
+        {brand.name}
+      </Text>
+      <Text style={[type.small, styles.muted]}>{productCountLabel(brand.productCount)}</Text>
+    </Pressable>
+  );
+}
+
+export default function BrandsScreen() {
+  const online = useOnline();
+  const brands = useBrands();
+  const listed = (brands.data ?? []).filter((brand) => brand.active !== false);
+  const byKey = new Map(listed.map((brand) => [brand.id, brand]));
+  return (
+    <Screen
+      header={<ScreenHeader title="Brands" sub={brands.data ? `${listed.length} ${listed.length === 1 ? 'brand' : 'brands'}` : undefined} back />}
+      testID="screen-brands"
+    >
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={brands.isRefetching} onRefresh={() => void brands.refetch()} tintColor={colors.navy} colors={[colors.navy]} />
+        }
+      >
+        {brands.isPending && online ? (
+          <View style={styles.grid}>
+            {[0, 1, 2, 3].map((index) => (
+              <Skeleton key={index} height={140} radius={22} style={styles.cell} />
+            ))}
+          </View>
+        ) : !brands.data && !online ? (
+          <OfflineNothing onRetry={() => brands.refetch()} />
+        ) : brands.isError && !brands.data ? (
+          <LoadError message={userMessage(brands.error, { action: 'load the brands' })} onRetry={() => brands.refetch()} />
+        ) : (
+          <Directory
+            noun="brand"
+            items={listed.map((brand) => ({ key: brand.id, name: brand.name }))}
+            emptyText="No brands yet."
+            emptyIcon={<TagIcon size={34} />}
+            renderItems={(items) => (
+              <View style={styles.grid}>
+                {items.map((item, index) => (
+                  <View key={item.key} style={styles.cell}>
+                    <BrandTile brand={byKey.get(item.key as number)!} index={index} />
+                  </View>
+                ))}
+              </View>
+            )}
+          />
+        )}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, paddingTop: 12, paddingBottom: 24, gap: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  cell: { width: '48.5%', flexGrow: 1, maxWidth: '50%' },
+  tile: { alignItems: 'center', gap: 8, backgroundColor: colors.surface, borderRadius: 22, padding: 14 },
+  pressed: { backgroundColor: colors.skySoft },
+  mark: { width: 56, height: 56, borderRadius: 999, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  logoMark: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  logo: { width: 52, height: 52 },
+  initial: { ...font(900), fontSize: 22, color: colors.navy },
+  center: { textAlign: 'center' },
+  muted: { color: colors.inkMuted },
+});

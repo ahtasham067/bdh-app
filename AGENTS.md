@@ -46,5 +46,5 @@ Docs: https://docs.expo.dev/eas/index.md
 - Colours only from `src/theme/tokens.ts` (the website's tokens; a test fails on any other colour). Font Nunito via `src/theme/fonts.ts`.
 - API calls only through `src/api/client.ts` (types generated from the pinned `openapi/openapi.yaml`). The app never computes money or delivery.
 - Tokens only in `expo-secure-store` (`src/auth/session.ts`), never in MMKV, logs or Sentry.
-- `src/shared/` holds byte-identical copies of the website's helpers; change them in the website repo and re-copy (`npm run shared:check`).
+- `src/shared/` holds byte-identical copies of the website's `lib/` helpers (imported as `@/lib/...`, as on the website); change them in the website repo and re-copy (`npm run shared:check`). `src/shared/client/cart.ts` is the one non-vendored file there: a type shim for the app's MMKV cart.
 - Before declaring work done: `npm run lint && npm run format:check && npm run typecheck && npm test && npm run api:check`.

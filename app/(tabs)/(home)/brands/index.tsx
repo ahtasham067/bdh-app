@@ -69,7 +69,7 @@ export default function BrandsScreen() {
           <RefreshControl refreshing={brands.isRefetching} onRefresh={() => void brands.refetch()} tintColor={colors.navy} colors={[colors.navy]} />
         }
       >
-        {brands.isPending ? (
+        {brands.isPending && online ? (
           <View style={styles.grid}>
             {[0, 1, 2, 3].map((index) => (
               <Skeleton key={index} height={140} radius={22} style={styles.cell} />

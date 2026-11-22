@@ -50,3 +50,7 @@ jest.mock('@/storage/nitro', () => ({ nitroReady: () => true }));
 
 // findBy… and waitFor wait up to 5 s: a busy machine can take longer than the default 1 s to render.
 require('@testing-library/react-native').configure({ asyncUtilTimeout: 5000 });
+
+// The bottom sheet draws its content in place (no animation) and FlashList measures a 400 × 900 screen.
+jest.mock('@gorhom/bottom-sheet', () => require('@gorhom/bottom-sheet/mock'));
+require('@shopify/flash-list/jestSetup');

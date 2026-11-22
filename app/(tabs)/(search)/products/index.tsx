@@ -1,7 +1,6 @@
-// Search results (/products): built in a later M2 step.
-import { ScreenHeader } from '@/components/AppHeader';
-import { Screen } from '@/components/Screen';
+// Search results and all products (/products[?search=&category=&brand=&sort=&min=&max=]).
+import { ProductList } from '@/components/catalog/ProductList';
 
 export default function ProductsScreen() {
-  return <Screen header={<ScreenHeader title="Products" back />} />;
+  return <ProductList page={{ kind: 'all' }} />;
 }

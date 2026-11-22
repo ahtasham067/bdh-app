@@ -13,7 +13,7 @@ import { Chip } from '@/components/ui/Chip';
 import { SectionHead } from '@/components/ui/SectionHead';
 import { SearchField } from '@/components/ui/SearchField';
 import { SkeletonCard } from '@/components/ui/Skeleton';
-import { LoadError } from '@/components/ui/States';
+import { LoadError, NOT_SAVED } from '@/components/ui/States';
 import { parseSearchTerm } from '@/lib/listing-query';
 import { useOnline } from '@/offline/network';
 import { useProductView } from '@/storage/prefs';
@@ -45,7 +45,9 @@ export function ShopProducts({ categories }: { categories: Category[] }) {
           <Chip key={name} label={name} selected={category === name} onPress={() => setCategory(name)} />
         ))}
       </ScrollView>
-      {list.isPending ? (
+      {!list.data && !online ? (
+        <Text style={[type.body, styles.empty]}>{NOT_SAVED}</Text>
+      ) : list.isPending ? (
         <View style={styles.skeletons}>
           <SkeletonCard style={styles.cell} />
           <SkeletonCard style={styles.cell} />

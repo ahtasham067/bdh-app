@@ -32,7 +32,7 @@ export default function CategoriesScreen() {
         }
       >
         <Text style={[type.body, styles.soft]}>Browse our full range of quality stationery and general store items.</Text>
-        {categories.isPending ? (
+        {categories.isPending && online ? (
           [0, 1, 2].map((index) => <Skeleton key={index} height={72} radius={24} />)
         ) : !categories.data && !online ? (
           <OfflineNothing onRetry={() => categories.refetch()} />

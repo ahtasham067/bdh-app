@@ -155,6 +155,7 @@ export function useBrandSearch(term: string, enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.brandSearch(q),
     queryFn: ({ signal }) => fetchBrands({ search: q, signal }),
+    select: (brands) => brands.filter((brand) => brand.productCount > 0 && brand.active !== false),
     enabled: enabled && q.length >= 2,
     staleTime: 60 * 1000,
   });

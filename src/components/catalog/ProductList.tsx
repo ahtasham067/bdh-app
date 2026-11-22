@@ -1,0 +1,407 @@
+// The product list (SCREENS_AND_FLOWS "Category, Brand and Search results (one list screen)"; designs
+// 04, 05, 08, 08b, 09, 43, 43b, 43c, 45, 48; the website's products-client.tsx). One screen for
+// /products, /categories/<slug> and /brands/<slug>:
+// - the search runs once typing rests for 300 ms and stays in the route's params, as do the brand,
+//   the category (where it is filtered in place), the sort and the price range;
+// - Filters (category chips, brand chips, Sort, Price) sit behind a button with their count; the
+//   filters on show as removable chips, with Clear filters back to all products; filters combine (AND);
+// - cards or rows (remembered), 20 at a time, the next page near the end with a footer spinner;
+// - empty, error and offline states with the website's words.
+import { FlashList } from '@shopify/flash-list';
+import { router, useLocalSearchParams } from 'expo-router';
+import { CloudOff, RefreshCw } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import type { BrandDetail, Category, CatalogProduct } from '@/api/catalog';
+import { userMessage } from '@/api/errors';
+import { SEARCH_DELAY_MS, useBrandSearch, useBrands, useCategories, useDebounced, useProductList } from '@/api/queries';
+import { CountBadge, ScreenHeader } from '@/components/AppHeader';
+import { FiltersSheet, type ChipOption } from '@/components/catalog/FiltersSheet';
+import { ChevronDownIcon, FilterIcon, SearchIcon, TagIcon } from '@/components/ink/icons';
+import { ProductCard } from '@/components/product/ProductCard';
+import { ViewToggle } from '@/components/product/ViewToggle';
+import { Screen } from '@/components/Screen';
+import { Button } from '@/components/ui/Button';
+import { ActiveFilterChip, Chip } from '@/components/ui/Chip';
+import { Notice } from '@/components/ui/Notice';
+import { SearchField } from '@/components/ui/SearchField';
+import type { SheetHandle } from '@/components/ui/Sheet';
+import { SkeletonCard } from '@/components/ui/Skeleton';
+import { EmptyState, LoadError, NOT_SAVED } from '@/components/ui/States';
+import { BRAND } from '@/lib/brand';
+import { brandCategoryPath, brandPath } from '@/lib/brands';
+import { DEFAULT_SORT, LISTING_SORTS, parseListingSort, parsePriceRange, type ListingSort, type PriceRange } from '@/lib/listing-filters';
+import { CLEAR_FILTERS_HREF, parseBrandSlug, parseSearchTerm, productListHref } from '@/lib/listing-query';
+import { useOnline } from '@/offline/network';
+import { useProductView } from '@/storage/prefs';
+import { font } from '@/theme/fonts';
+import { type } from '@/theme/type';
+import { colors } from '@/theme/tokens';
+
+export type ListPage = { kind: 'all' } | { kind: 'category'; category: Category } | { kind: 'brand'; brand: BrandDetail };
+
+type Params = { search?: string; brand?: string; category?: string; sort?: string; min?: string; max?: string };
+
+const LOAD_PRODUCTS = { action: 'load the products' };
+
+/** The empty list's words (products-client.tsx emptyMessage). */
+export function emptyMessage({
+  priced,
+  search,
+  brand,
+  category,
+  categoryPage,
+}: {
+  priced: boolean;
+  search: string;
+  brand: string | null;
+  category: string | null;
+  categoryPage: boolean;
+}): string {
+  if (priced) return 'No products found in this price range';
+  if (search) return 'No products found matching your search';
+  if (brand && category) return `No ${brand} products in ${category}`;
+  if (categoryPage) return 'No products found matching your search';
+  return 'No products found';
+}
+
+function setParams(next: Partial<Params>) {
+  // An empty value removes the parameter.
+  const cleaned = Object.fromEntries(Object.entries(next).map(([key, value]) => [key, value ? value : undefined]));
+  router.setParams(cleaned);
+}
+
+export function ProductList({ page }: { page: ListPage }) {
+  const params = useLocalSearchParams<Params>();
+  const online = useOnline();
+  const [view, setView] = useProductView();
+  const sheet = useRef<SheetHandle>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // The search: what the field holds, and (once typing rests) what the list runs, kept in the params.
+  const urlSearch = parseSearchTerm(params.search);
+  const [input, setInput] = useState(urlSearch);
+  const [seenUrlSearch, setSeenUrlSearch] = useState(urlSearch);
+  if (urlSearch !== seenUrlSearch) {
+    setSeenUrlSearch(urlSearch);
+    setInput(urlSearch);
+  }
+  const typed = useDebounced(parseSearchTerm(input), SEARCH_DELAY_MS);
+  useEffect(() => {
+    if (typed !== urlSearch) setParams({ search: typed });
+    // Only the settled text moves the params.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typed]);
+  const search = urlSearch;
+
+  const sort: ListingSort = parseListingSort(params.sort) ?? DEFAULT_SORT;
+  const price: PriceRange = parsePriceRange(params.min, params.max);
+  const priced = price.min !== null || price.max !== null;
+  const brandFilter = page.kind === 'brand' ? '' : parseBrandSlug(params.brand);
+  const brandCategories = page.kind === 'brand' ? page.brand.categories : [];
+  const category =
+    page.kind === 'category'
+      ? page.category.name
+      : page.kind === 'brand'
+        ? brandCategories.some((entry) => entry.name === params.category)
+          ? params.category!
+          : null
+        : params.category || null;
+
+  const categories = useCategories();
+  // The brand chips: the brands with products on sale in this list (all products, or this category).
+  const brands = useBrands(page.kind === 'brand' ? undefined : (category ?? undefined));
+  const brandOptions = page.kind === 'brand' ? [] : (brands.data ?? []);
+  const brandName = brandOptions.find((entry) => entry.slug === brandFilter)?.name ?? brandFilter;
+  const brandSlug = page.kind === 'brand' ? page.brand.slug : brandFilter;
+
+  const list = useProductList({
+    category: category ?? undefined,
+    brand: brandSlug || undefined,
+    search: search || undefined,
+    sort: sort === 'newest' ? undefined : sort,
+    minPrice: price.min ?? undefined,
+    maxPrice: price.max ?? undefined,
+  });
+  const products: CatalogProduct[] = list.data?.pages.flatMap((entry) => entry.products) ?? [];
+  const total = list.data?.pages[0]?.pagination.totalCount ?? products.length;
+
+  // A search that names a brand: its page and its categories.
+  const namedBrands = useBrandSearch(search, page.kind !== 'brand' && search.length >= 2).data ?? [];
+
+  // Moving between categories on a category page opens that category's page, keeping the rest.
+  const goCategory = (name: string | null) => {
+    if (page.kind === 'all') setParams({ category: name ?? '', brand: '' });
+    else if (page.kind === 'brand') setParams({ category: name ?? '' });
+    else router.replace(productListHref({ category: name, brand: brandFilter, search }) as never);
+  };
+  const clearAll = () => {
+    setInput('');
+    if (page.kind === 'all') setParams({ search: '', brand: '', category: '', sort: '', min: '', max: '' });
+    else router.replace(CLEAR_FILTERS_HREF);
+  };
+
+  // The filters on show, each removable.
+  const active: { key: string; name: string; value: string; remove: () => void }[] = [];
+  if (category) active.push({ key: 'category', name: 'Category', value: category, remove: () => goCategory(null) });
+  if (page.kind === 'brand') {
+    active.push({
+      key: 'brand',
+      name: 'Brand',
+      value: page.brand.name,
+      remove: () => router.replace(productListHref({ category, search }) as never),
+    });
+  } else if (brandFilter) {
+    active.push({ key: 'brand', name: 'Brand', value: brandName, remove: () => setParams({ brand: '' }) });
+  }
+  if (search) {
+    active.push({
+      key: 'search',
+      name: 'Search',
+      value: search,
+      remove: () => {
+        setInput('');
+        setParams({ search: '' });
+      },
+    });
+  }
+  // As on the website: the category (the page's, or one picked on a brand's page), the brand, the price.
+  const filterCount = (category ? 1 : 0) + (brandFilter ? 1 : 0) + (priced ? 1 : 0);
+
+  const categoryChips: ChipOption[] | undefined =
+    page.kind === 'brand'
+      ? undefined
+      : [
+          { key: 'all', label: 'All', selected: category === null, onPress: () => goCategory(null) },
+          ...(categories.data ?? []).map((entry) => ({
+            key: String(entry.id),
+            label: entry.name,
+            selected: category === entry.name,
+            onPress: () => goCategory(entry.name),
+          })),
+        ];
+  const brandChips: ChipOption[] | undefined =
+    page.kind === 'brand' || brandOptions.length === 0
+      ? undefined
+      : [
+          { key: 'all', label: category ? `All in ${category}` : 'All brands', selected: !brandFilter, onPress: () => setParams({ brand: '' }) },
+          ...brandOptions.map((entry) => ({
+            key: String(entry.id),
+            label: entry.name,
+            count: entry.productCount,
+            selected: brandFilter === entry.slug,
+            onPress: () => setParams({ brand: entry.slug }),
+          })),
+        ];
+
+  const title = page.kind === 'brand' ? page.brand.name : page.kind === 'category' ? page.category.name : 'Products';
+  const sub = page.kind === 'brand' && list.data ? `${total} ${total === 1 ? 'product' : 'products'}` : undefined;
+  const lead =
+    page.kind === 'category' ? page.category.description?.trim() || `Browse ${page.category.name.toLowerCase()} at ${BRAND.name}, Sahiwal.` : undefined;
+  const sortLabel = LISTING_SORTS.find((entry) => entry.value === sort)?.label ?? LISTING_SORTS[0].label;
+  const openFilters = () => {
+    setFiltersOpen(true);
+    sheet.current?.open();
+  };
+
+  const header = (
+    <View style={styles.tools}>
+      {lead ? <Text style={[type.body, styles.soft]}>{lead}</Text> : null}
+      {page.kind === 'brand' && brandCategories.length > 0 ? (
+        <View style={styles.chipRow}>
+          {[
+            { name: null as string | null, label: `All in ${page.brand.name}`, count: undefined as number | undefined },
+            ...brandCategories.map((entry) => ({ name: entry.name as string | null, label: entry.name, count: entry.productCount })),
+          ].map((entry) => (
+            <Chip key={entry.label} label={entry.label} count={entry.count} selected={category === entry.name} onPress={() => goCategory(entry.name)} />
+          ))}
+        </View>
+      ) : null}
+      <View style={styles.toolRow}>
+        <Pressable
+          onPress={openFilters}
+          accessibilityRole="button"
+          accessibilityLabel={filterCount > 0 ? `Filters, ${filterCount} chosen` : 'Filters'}
+          accessibilityState={{ expanded: filtersOpen }}
+          style={styles.control}
+          testID="filters-button"
+        >
+          <FilterIcon size={18} strokeWidth={2} color={colors.inkSoft} />
+          <Text style={styles.controlText}>Filters</Text>
+          {filterCount > 0 ? <CountBadge count={filterCount} /> : null}
+        </Pressable>
+        <Pressable onPress={openFilters} accessibilityRole="button" accessibilityLabel={`Sort: ${sortLabel}`} style={styles.control}>
+          <Text style={styles.controlText} numberOfLines={1}>
+            Sort: {sortLabel}
+          </Text>
+          <ChevronDownIcon size={16} color={colors.inkSoft} />
+        </Pressable>
+        <View style={styles.grow} />
+        <ViewToggle view={view} onChange={setView} />
+      </View>
+      {list.data ? <Text style={[type.small, styles.muted]}>{`${total} ${total === 1 ? 'product' : 'products'}`}</Text> : null}
+      {active.length > 0 ? (
+        <View style={styles.chipRow} accessibilityLabel="Active filters">
+          {active.map((filter) => (
+            <ActiveFilterChip key={filter.key} name={filter.name} value={filter.value} onRemove={filter.remove} />
+          ))}
+          <Button label="Clear filters" tone="outline" size="sm" onPress={clearAll} />
+        </View>
+      ) : null}
+      {namedBrands.length > 0 ? (
+        <Notice tone="info" title={namedBrands.length === 1 ? 'A brand matches your search' : 'Brands match your search'}>
+          {namedBrands.map((entry) => (
+            <View key={entry.id} style={styles.named}>
+              <Text style={styles.namedText}>
+                <Text style={styles.link} accessibilityRole="link" onPress={() => router.push(brandPath(entry.slug) as `/brands/${string}`)}>
+                  {entry.name}
+                </Text>
+                : see all its categories
+              </Text>
+              <View style={styles.chipRow}>
+                {entry.categories.map((categoryEntry) => (
+                  <Chip
+                    key={categoryEntry.name}
+                    label={categoryEntry.name}
+                    count={categoryEntry.productCount}
+                    onPress={() => router.push(brandCategoryPath(entry.slug, categoryEntry.name) as never)}
+                  />
+                ))}
+              </View>
+            </View>
+          ))}
+        </Notice>
+      ) : null}
+    </View>
+  );
+
+  let body: React.ReactElement | null = null;
+  if (list.isPending && online) {
+    body = (
+      <View style={styles.skeletons}>
+        <SkeletonCard style={styles.cell} />
+        <SkeletonCard style={styles.cell} />
+      </View>
+    );
+  } else if (!list.data && !online) {
+    body = (
+      <EmptyState icon={<CloudOff size={34} color={colors.navy} strokeWidth={2} />} title={NOT_SAVED} testID="list-not-saved">
+        {active.length > 0 || priced ? <Button label="Clear filters" tone="outline" size="lg" onPress={clearAll} /> : null}
+        <Button label="Try again" tone="navy" size="lg" onPress={() => list.refetch()} icon={<RefreshCw size={18} color={colors.surface} strokeWidth={2} />} />
+      </EmptyState>
+    );
+  } else if (list.isError && products.length === 0) {
+    body = <LoadError message={userMessage(list.error, LOAD_PRODUCTS)} onRetry={() => list.refetch()} />;
+  } else if (products.length === 0) {
+    body = (
+      <EmptyState
+        icon={priced ? <TagIcon size={34} /> : <SearchIcon size={34} />}
+        title={emptyMessage({
+          priced,
+          search,
+          brand: active.find((entry) => entry.key === 'brand')?.value ?? null,
+          category,
+          categoryPage: page.kind === 'category',
+        })}
+        testID="list-empty"
+      >
+        {active.length > 0 || priced ? <Button label="Clear filters" tone="outline" size="lg" onPress={clearAll} /> : null}
+      </EmptyState>
+    );
+  }
+
+  const footer = list.isFetchingNextPage ? (
+    <ActivityIndicator color={colors.navy} style={styles.footer} />
+  ) : list.isFetchNextPageError ? (
+    <Notice tone="error" style={styles.footer}>
+      {userMessage(list.error, { action: 'load more products' })}
+    </Notice>
+  ) : list.hasNextPage && !online ? (
+    <Text style={[type.small, styles.muted, styles.footer, styles.center]}>More products need a connection</Text>
+  ) : null;
+
+  const columns = view === 'grid' ? 2 : 1;
+  return (
+    <Screen
+      header={
+        <ScreenHeader
+          title={title}
+          sub={sub}
+          back={page.kind !== 'all'}
+          below={<SearchField value={input} onChangeText={setInput} onSubmit={() => setParams({ search: parseSearchTerm(input) })} />}
+        />
+      }
+      testID="screen-products"
+    >
+      <FlashList
+        key={columns}
+        data={body ? [] : products}
+        numColumns={columns}
+        keyExtractor={(product, index) => `${product.id}-${index}`}
+        renderItem={({ item, index }) => (
+          <View style={columns === 2 ? styles.gridCell : styles.listCell}>
+            <ProductCard product={item} index={index} layout={view === 'grid' ? 'grid' : 'list'} />
+          </View>
+        )}
+        ListHeaderComponent={
+          <View>
+            {header}
+            {body}
+          </View>
+        }
+        ListFooterComponent={footer}
+        contentContainerStyle={styles.content}
+        onEndReachedThreshold={0.5}
+        onEndReached={() => {
+          if (list.hasNextPage && !list.isFetchingNextPage && online) void list.fetchNextPage();
+        }}
+        refreshing={list.isRefetching && !list.isFetchingNextPage}
+        onRefresh={() => void list.refetch()}
+        keyboardShouldPersistTaps="handled"
+      />
+      <FiltersSheet
+        ref={sheet}
+        categories={categoryChips}
+        brands={brandChips}
+        sort={sort}
+        onSortChange={(next) => setParams({ sort: next === DEFAULT_SORT ? '' : next })}
+        price={price}
+        onPriceChange={(next) => setParams({ min: next.min === null ? '' : String(next.min), max: next.max === null ? '' : String(next.max) })}
+        onClose={() => setFiltersOpen(false)}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { paddingHorizontal: 11, paddingTop: 12, paddingBottom: 24 },
+  tools: { gap: 12, paddingHorizontal: 5, paddingBottom: 12 },
+  soft: { color: colors.inkSoft },
+  muted: { color: colors.inkMuted },
+  toolRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  grow: { flex: 1 },
+  control: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.inkMuted,
+    flexShrink: 1,
+  },
+  controlText: { ...font(700), fontSize: 14, color: colors.inkSoft, flexShrink: 1 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  named: { gap: 6, marginTop: 4 },
+  namedText: { ...font(600), fontSize: 14, lineHeight: 20, color: colors.navy },
+  link: { ...font(800), color: colors.cobalt, textDecorationLine: 'underline' },
+  skeletons: { flexDirection: 'row', gap: 10, paddingHorizontal: 5 },
+  cell: { flex: 1 },
+  gridCell: { flex: 1, paddingHorizontal: 5, paddingBottom: 10 },
+  listCell: { paddingHorizontal: 5, paddingBottom: 12 },
+  footer: { marginVertical: 16 },
+  center: { textAlign: 'center' },
+});

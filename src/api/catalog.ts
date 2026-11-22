@@ -98,7 +98,9 @@ export async function fetchCategories({ signal }: Options = {}): Promise<Categor
 export async function fetchBrands({ category, search, signal }: Options & { category?: string; search?: string } = {}): Promise<BrandMatch[]> {
   const query = { ...(category && { category }), ...(search && { search }) };
   const data = await call(api.GET('/api/brands', { params: { query }, signal }));
-  return (Array.isArray(data) ? data : []) as BrandMatch[];
+  const brands = (Array.isArray(data) ? data : []) as BrandMatch[];
+  // A search answers each brand with its categories; the plain list may leave them out.
+  return brands.map((brand) => ({ ...brand, categories: Array.isArray(brand.categories) ? brand.categories : [] }));
 }
 
 export async function fetchBrand(slug: string, { signal }: Options = {}): Promise<BrandDetail> {

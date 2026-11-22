@@ -40,6 +40,8 @@ export function LoadError({ message, onRetry, style }: { message: string; onRetr
 }
 
 export const OFFLINE_NOTHING = "You're offline. Connect to the internet and try again.";
+/** A product list whose filters were never loaded on this phone (SCREENS_AND_FLOWS, list "Offline"). */
+export const NOT_SAVED = 'This list isn’t saved for offline use.';
 
 /** Offline with nothing saved for this screen. */
 export function OfflineNothing({ onRetry }: { onRetry: () => void }) {

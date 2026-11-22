@@ -1,7 +1,4 @@
-// Wishlist (/wishlist): built in a later M2 step.
-import { ScreenHeader } from '@/components/AppHeader';
-import { Screen } from '@/components/Screen';
+// The wishlist (/wishlist): the saved products with today's prices, Add to cart and Undo.
+import { WishlistScreen } from '@/components/wishlist/WishlistScreen';
 
-export default function WishlistScreen() {
-  return <Screen header={<ScreenHeader title="Your wishlist" back />} />;
-}
+export default WishlistScreen;

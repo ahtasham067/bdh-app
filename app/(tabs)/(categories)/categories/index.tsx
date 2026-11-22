@@ -3,6 +3,7 @@
 import { router } from 'expo-router';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { categoryKey } from '@/api/catalog';
 import { userMessage } from '@/api/errors';
 import { useCategories } from '@/api/queries';
 import { ScreenHeader } from '@/components/AppHeader';
@@ -41,7 +42,7 @@ export default function CategoriesScreen() {
         ) : (
           <Directory
             noun="category"
-            items={list.map((category) => ({ key: category.id, name: category.name }))}
+            items={list.map((category) => ({ key: categoryKey(category), name: category.name }))}
             emptyText="No categories yet."
             emptyIcon={<ClipboardIcon size={34} />}
             renderItems={(items) => (

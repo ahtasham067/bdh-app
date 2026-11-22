@@ -1,6 +1,7 @@
 import { act, screen, userEvent } from '@testing-library/react-native';
 
 import { BrandStrip, phoneStrip } from '@/components/home/BrandStrip';
+import { CategoryTiles } from '@/components/home/CategoryTiles';
 import { ClosureDialog } from '@/components/home/ClosureDialog';
 import { showcaseOf } from '@/components/home/HeroBanner';
 import { trustItems } from '@/components/home/TrustRow';
@@ -106,4 +107,22 @@ test('the day-off notice shows once per day', async () => {
   expect(screen.queryByText('The shop is closed today.')).toBeNull();
   expect(appStore.getString('closureNoticeSeen')).toBe('2026-11-22');
   await act(async () => {});
+});
+
+test('category tiles sharing a legacy id: both shown, no duplicate keys', async () => {
+  const error = jest.spyOn(console, 'error');
+  await renderWithProviders(
+    <CategoryTiles
+      categories={[
+        { id: 5, name: 'Shadowing Category' },
+        { id: 5, name: 'Shadowed Category' },
+        { id: 1, name: 'Stationery' },
+      ]}
+      loading={false}
+    />,
+  );
+  expect(screen.getByRole('link', { name: 'Shadowing Category' })).toBeOnTheScreen();
+  expect(screen.getByRole('link', { name: 'Shadowed Category' })).toBeOnTheScreen();
+  expect(error.mock.calls.filter((call) => call.some((part) => String(part).includes('same key')))).toEqual([]);
+  error.mockRestore();
 });

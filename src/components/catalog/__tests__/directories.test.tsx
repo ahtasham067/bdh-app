@@ -33,6 +33,23 @@ test('categories: a tile per category opens its list; Browse all products', asyn
   expect(router.push).toHaveBeenCalledWith('/products');
 });
 
+// An imported category answers its legacy id, which another category can share (the test stack has two id 5s).
+const SHARED_ID = [
+  { id: 5, name: 'Shadowing Category' },
+  { id: 5, name: 'Shadowed Category' },
+];
+const duplicateKeyErrors = (spy: jest.SpyInstance) => spy.mock.calls.filter((call: unknown[]) => call.some((part) => String(part).includes('same key')));
+
+test('categories sharing a legacy id: both tiles, no duplicate keys', async () => {
+  const error = jest.spyOn(console, 'error');
+  serveApi({ '/api/categories': SHARED_ID });
+  await renderWithProviders(<CategoriesScreen />);
+  expect(await screen.findByRole('link', { name: 'Shadowing Category' })).toBeOnTheScreen();
+  expect(screen.getByRole('link', { name: 'Shadowed Category' })).toBeOnTheScreen();
+  expect(duplicateKeyErrors(error)).toEqual([]);
+  error.mockRestore();
+});
+
 test('brands with products, their counts, and "Find a brand" past 12', async () => {
   serveApi({ '/api/brands': [...Array.from({ length: 13 }, (_, i) => brand(i + 1)), brand(99, 0)] });
   await renderWithProviders(<BrandsScreen />);

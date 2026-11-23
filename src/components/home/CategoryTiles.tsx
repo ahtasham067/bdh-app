@@ -3,7 +3,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { Category } from '@/api/catalog';
+import { categoryKey, type Category } from '@/api/catalog';
 import { ChevronRightIcon } from '@/components/ink/icons';
 import { Button } from '@/components/ui/Button';
 import { SectionHead } from '@/components/ui/SectionHead';
@@ -46,10 +46,10 @@ export function CategoryTiles({ categories, loading }: { categories: Category[];
         </View>
       ) : (
         rows.map((row) => (
-          <View key={row[0]!.id} style={styles.row}>
+          <View key={categoryKey(row[0]!)} style={styles.row}>
             {row.map((category, index) =>
               category ? (
-                <View key={category.id} style={styles.cell}>
+                <View key={categoryKey(category)} style={styles.cell}>
                   <CategoryTile name={category.name} onPress={() => router.push(categoryPath(category.name) as `/categories/${string}`)} />
                 </View>
               ) : (

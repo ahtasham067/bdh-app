@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 
 import { colors } from '@/theme/tokens';
 
-export const unstable_settings = { initialRouteName: 'index' };
+export const unstable_settings = { anchor: 'index' };
 
 export default function HomeStack() {
   return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.sky } }} />;

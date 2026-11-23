@@ -13,7 +13,7 @@ import { CloudOff, RefreshCw } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { BrandDetail, Category, CatalogProduct } from '@/api/catalog';
+import { categoryKey, type BrandDetail, type Category, type CatalogProduct } from '@/api/catalog';
 import { userMessage } from '@/api/errors';
 import { SEARCH_DELAY_MS, useBrandSearch, useBrands, useCategories, useDebounced, useProductList } from '@/api/queries';
 import { CountBadge, ScreenHeader } from '@/components/AppHeader';
@@ -175,7 +175,7 @@ export function ProductList({ page }: { page: ListPage }) {
       : [
           { key: 'all', label: 'All', selected: category === null, onPress: () => goCategory(null) },
           ...(categories.data ?? []).map((entry) => ({
-            key: String(entry.id),
+            key: categoryKey(entry),
             label: entry.name,
             selected: category === entry.name,
             onPress: () => goCategory(entry.name),

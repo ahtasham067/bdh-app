@@ -33,6 +33,11 @@ export interface Category {
   image?: string;
 }
 
+/** A list key for a category: an imported category answers its legacy id, which another can share (the website's key). */
+export function categoryKey(category: Pick<Category, 'id' | 'name'>): string {
+  return `${category.id}-${category.name}`;
+}
+
 export interface BrandDetail extends BrandSummary {
   categories: BrandCategory[];
 }

@@ -22,8 +22,22 @@ the website's empty words, cards or rows), the Search tab (suggestions, "Search 
 screen (gallery with the large view and zoom, the picker, Add to cart, WhatsApp, call, share,
 description, store hours, related products), the options sheet, and the wishlist (today's prices,
 Undo, "No longer available"). The cart, wishlist and preferences live on the phone (MMKV); the
-catalog is kept by the offline cache rules (NON_FUNCTIONAL "What is cached"). The Cart screen is M3;
-the Account screens are M4.
+catalog is kept by the offline cache rules (NON_FUNCTIONAL "What is cached"). The Account screens are M4.
+
+**M3 Cart and checkout (COD)** is done (branch `milestone/m3-cart-checkout`; the website's M0b order
+integrity is live): the Cart (the server's quote on every change: lines with their problems and the
+stock limit, the bill with the rounding adjustment, the delivery rule, the minimum order, a changed
+price taken and said, the day off, offline with the saved prices), Checkout in the website's order
+(Shipping information with the phone required and the email optional; a customer's details and saved
+addresses: pick, Remove, "Save this address to my account" with at most 5; Delivery location by
+distance: place search, the map with the delivery area and its full-screen view, "Use my current
+location"; Normal or Urgent delivery with the times by day; cash on delivery; instructions up to 500;
+the order summary), Place order (the quote and the shop's hours asked again first; one
+`Idempotency-Key` per tap, sent with the same body on every retry of a lost answer; "We couldn't
+confirm your order" with Try again; the schedule, minimum, several-reasons, 401 and 429 refusals;
+offline it waits), and the Order confirmation (guest: read with the link's token from the secure store,
+Copy link; customer: with the session; the WhatsApp note; the charge to be confirmed). Nothing of a
+checkout is kept on the phone but the cart and a guest's order token (secure store).
 
 Known gaps:
 
@@ -32,6 +46,12 @@ Known gaps:
 - Right after Metro restarts, the development build can start before MMKV is ready. The app then keeps
   the cart and wishlist in memory, opens MMKV as soon as it can and merges them in (development menu,
   **Check saved data**). A reload fixes it at once.
+- The checkout's map needs a Google Maps SDK key and a new development build (see "The checkout's
+  map" below). Without it the map isn't drawn: place search and "Use my current location" still set
+  the pin, and with neither the order goes without one and the shop confirms the delivery charge.
+- A customer's checkout (their details, saved addresses, "View my orders") is tested with Jest; on the
+  phone it needs logging in, which is M4. "Have one? Log in", "My orders" and "View my orders" open the
+  Account tab until then. Links opening the app (a guest's Copy link) wait for the website's M0f.
 - Maestro is not used for now: the end-to-end checks below are to be written later.
 
 ## Requirements
@@ -172,17 +192,64 @@ wireless pairing. Other ways to run the flows:
 | iPhone against the test stack (later)     | The same LAN address and forwarder; the iPhone needs the Apple Developer Program |
 | Push and links that open the app (M4, M5) | Physical phones over Wi-Fi or mobile data; nothing needs a cable                 |
 
+### Check M3 on the phone
+
+The test stack must run on the website's `main` (with M0b). With it, `npm run api:lan` and
+`npm start` running, open BDH, then:
+
+1. **Cart**: add two products (one with a choice). The Cart tab shows the lines with their pictures
+   (or drawings), "₨X each", the stepper and the bin; the "Order summary" with Subtotal, Delivery
+   charges and Total from the server, the delivery rule and "Cash on delivery available"; Continue
+   shopping; the bar with the Total and **Proceed to checkout**. Change a quantity: the bill follows.
+   Remove every line: "Your cart is empty".
+2. **Checkout** (Proceed to checkout): Shipping information with "No account needed". Tap **Place
+   order** with the fields empty: each field says what is wrong. Fill in a name, `0300 1234567` and an
+   address of 10+ characters.
+3. **Delivery location** (only when the stack prices delivery by distance): without a Maps key there is
+   no map; type `Farid` in "Search your city or area" and pick a place: "Delivery ₨… (… km)". "Use my
+   current location" asks for the permission only now. Without a pin: "Delivery charges will be
+   discussed. The shopkeeper will tell you." and the Total reads "₨… + delivery".
+4. **Delivery**: Normal delivery "Within 7 days · ₨…"; Urgent delivery shows the times by day (Today,
+   Tomorrow); Place order without a time says "A delivery time slot is required to place your order."
+5. **Order instructions**: the counter "n / 500".
+6. **Place order**: the button says "Placing order..."; then **Order confirmation**: "Order
+   confirmed!", "Thank you for your order · Order #N", the items, the shipping address with "Delivery
+   time slot" and "Payment method", the bill, "Keep this page's link…" with **Copy link** ("Link
+   copied"), Continue shopping, "What happens next?". The Cart tab's count is gone.
+7. **Offline**: with items in the cart, turn on airplane mode. The Cart says "Prices will be checked
+   when you're online." and the bar "You're offline. Connect to the internet to check prices and place
+   your order." with Proceed to checkout off; on Checkout, Place order is off with the same words and
+   Try again. Turn airplane mode off: the prices are checked again.
+8. **Day off** (an admin day off for today on the stack): the cart shows "The shop is closed today" and
+   the dialog once; Proceed to checkout is off.
+
+### The checkout's map
+
+The map needs a Google Maps SDK key, which needs your Google Cloud account:
+
+1. Google Cloud console → a project → enable **Maps SDK for Android** → Credentials → **Create API
+   key**. Restrict it to Android apps: package `pk.bdh.app` and the SHA-1 of the development build
+   (`eas credentials -p android`, the development keystore's SHA-1); API restriction: Maps SDK for
+   Android. Set a daily quota.
+2. EAS: `eas env:create --name GOOGLE_MAPS_ANDROID_API_KEY --environment development --visibility sensitive`
+   (paste the key when asked; never into chat or git).
+3. Build and install a new development app: `eas build --profile development --platform android`.
+4. Only after the new app is installed, add `GOOGLE_MAPS_ANDROID_API_KEY=<the key>` to `.env.local`
+   and restart Metro with `npm start -- --clear` (the app draws the map only when this is set, and the
+   Android map stops the app if its build has no key).
+
 ## Environment
 
 Names only in git. Development values go in `.env.local`; build values in `eas.json` (per profile) or
 EAS environment variables (`eas env:create`, visibility "secret" for keys).
 
-| Name                                                | What                                                                                                                                   |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `EXPO_PUBLIC_APP_ENV`                               | `development`, `preview` or `production` (cleartext HTTP only in development)                                                          |
-| `EXPO_PUBLIC_API_BASE_URL`                          | The site; development: `http://<LAN IP>:3100` (`npm run lan:env`); https outside development (preview and production: not decided yet) |
-| `EXPO_PUBLIC_SENTRY_DSN`                            | The `bdh-app` Sentry project's DSN; empty turns reporting off                                                                          |
-| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Source-map upload at build (EAS env; the token as a secret)                                                                            |
+| Name                                                     | What                                                                                                                                   |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_APP_ENV`                                    | `development`, `preview` or `production` (cleartext HTTP only in development)                                                          |
+| `EXPO_PUBLIC_API_BASE_URL`                               | The site; development: `http://<LAN IP>:3100` (`npm run lan:env`); https outside development (preview and production: not decided yet) |
+| `EXPO_PUBLIC_SENTRY_DSN`                                 | The `bdh-app` Sentry project's DSN; empty turns reporting off                                                                          |
+| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`      | Source-map upload at build (EAS env; the token as a secret)                                                                            |
+| `GOOGLE_MAPS_ANDROID_API_KEY`, `GOOGLE_MAPS_IOS_API_KEY` | The Maps SDK keys for the checkout's map (EAS env, sensitive; `.env.local` only once the build has it); empty: no map                  |
 
 Build profiles (`eas.json`): `development` (dev client, APK), `preview` and `production` (store builds;
 they refuse to build until `EXPO_PUBLIC_API_BASE_URL` is an https address), and `e2e` (test only:
@@ -219,16 +286,20 @@ CI: `.github/workflows/ci.yml` (lint, format, types, tests, API types) and
 app/                  Expo Router screens (paths as on the website)
   _layout.tsx         providers: Sentry, query cache, session, splash, bottom sheets, options sheet
   (tabs)/             Home (with brands and the brand's page), Categories, Search (with the
-                      product list), Cart, Account (with the wishlist)
+                      product list), Cart (with the order confirmation), Account (with the wishlist)
   products/[slug].tsx the product screen, over the tabs
+  checkout.tsx        the checkout, over the tabs
   +not-found.tsx      unknown paths open on the website in the in-app browser
 src/
-  api/                schema.d.ts (generated), client.ts, errors.ts, catalog.ts (calls), queries.ts (hooks)
+  api/                schema.d.ts (generated), client.ts, errors.ts, catalog.ts and checkout.ts (calls),
+                      queries.ts (hooks)
   auth/               secure-store session, single-flight refresh, guest tokens
   cart/, wishlist/    the website's cart and wishlist on the phone (MMKV)
+  checkout/           the checkout's queries and Place order (one Idempotency-Key per tap, retries)
   components/         ui/ (the design kit), home/, catalog/ (lists, filters), product/ (cards,
-                      gallery, picker, options sheet), search/, wishlist/, headers, tab bar
-  config/             EXPO_PUBLIC_* settings
+                      gallery, picker, options sheet), search/, wishlist/, cart/ (cart, bill),
+                      checkout/ (checkout, location, confirmation), headers, tab bar
+  config/             EXPO_PUBLIC_* settings, whether the build can draw the map
   navigation/         the website's pages and the phone's apps (calls, WhatsApp, maps)
   offline/            NetInfo state, query client, cache rules and picture cache
   observability/      Sentry with scrubbing, development-menu tools
@@ -250,3 +321,16 @@ filters, the brand strip and Brands, cards and the list view, the options sheet 
 the cart count, the product gallery (5, 1 and no pictures; the large view and zoom), the product
 description, products that are gone, the wishlist with Undo, offline browsing, pictures loading lazily
 at their sizes, and small and large phone layouts.
+
+From M3: a COD order from the Home screen to the confirmation (smoke), the cart count across screens
+and restarts, the bill (paisa, the rounding adjustment only when it isn't ₨0), the minimum order (hint,
+checkout held, the server's refusal), delivery (fixed charge, free threshold, distance pricing, outside
+the area "to be confirmed", COD only, the map unavailable as `noDeliveryPin`), the schedule (normal and
+urgent, the times, `slot_unavailable` reload, the day-off notice and refusal), instructions (500 and the
+counter), the guest checkout (validation, the order, the confirmation through the guest token, Copy link
+opening the same order, no "View my orders"), errors (a session that ended at Place order, Try again),
+the WhatsApp note, visibility (a deleted product refused in the cart), offline checkout, the idempotent
+retry (a time-out after the server took the order: the same `orderId`, one order, stock taken once), a
+price change between the quote and the order, saved addresses (pick, Remove, a sixth refused), pictures
+in the cart, checkout and confirmation (the one saved with the line or order), large text at 200%, and a
+phone without Google Play services (place search and "to be confirmed").

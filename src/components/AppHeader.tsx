@@ -62,6 +62,8 @@ export interface ScreenHeaderProps {
   sub?: string;
   /** Back to the previous screen (every screen below a tab's root). */
   back?: boolean;
+  /** What Back does instead (a full-screen view over a screen: it closes). */
+  onBack?: () => void;
   /** A button on the right. */
   right?: ReactNode;
   /** Content under the title row (a list's search field). */
@@ -69,12 +71,12 @@ export interface ScreenHeaderProps {
 }
 
 /** A screen's title (app.js innerHeader): Back when not a tab's root, the title, optional extras. */
-export function ScreenHeader({ title, sub, back = false, right, below }: ScreenHeaderProps) {
+export function ScreenHeader({ title, sub, back = false, onBack, right, below }: ScreenHeaderProps) {
   return (
     <HeaderFrame testID="header-title">
       <View style={styles.titleRow}>
         {back ? (
-          <IconButton label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} testID="header-back">
+          <IconButton label="Back" onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))} testID="header-back">
             <ArrowLeft size={22} color={colors.navy} strokeWidth={2} />
           </IconButton>
         ) : null}

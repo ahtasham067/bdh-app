@@ -23,7 +23,7 @@ export const TABS: { route: string; label: string; Glyph: ComponentType<GlyphPro
   { route: '(home)', label: 'Home', Glyph: lucide(House) },
   { route: '(categories)', label: 'Categories', Glyph: lucide(LayoutGrid) },
   { route: '(search)', label: 'Search', Glyph: SearchIcon },
-  { route: 'cart', label: 'Cart', Glyph: CartIcon },
+  { route: '(cart)', label: 'Cart', Glyph: CartIcon },
   { route: '(account)', label: 'Account', Glyph: UserIcon },
 ];
 
@@ -48,13 +48,13 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
             style={styles.tab}
             accessibilityRole="tab"
             accessibilityState={{ selected: focused }}
-            accessibilityLabel={tab.route === 'cart' && cartCount > 0 ? `${tab.label}, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : tab.label}
+            accessibilityLabel={tab.route === '(cart)' && cartCount > 0 ? `${tab.label}, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : tab.label}
             testID={`tab-${tab.label.toLowerCase()}`}
           >
             <View style={[styles.pad, focused && styles.padOn]}>
               <tab.Glyph size={22} color={color} />
             </View>
-            {tab.route === 'cart' ? <CountBadge count={cartCount} style={styles.badge} /> : null}
+            {tab.route === '(cart)' ? <CountBadge count={cartCount} style={styles.badge} /> : null}
             <Text style={[styles.label, focused ? styles.labelOn : null]} numberOfLines={1} maxFontSizeMultiplier={1.4}>
               {tab.label}
             </Text>

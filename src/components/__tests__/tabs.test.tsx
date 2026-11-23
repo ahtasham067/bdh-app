@@ -7,7 +7,8 @@ import { serveApi, testQueryClient } from '@/test/render';
 
 import AccountScreen from '../../../app/(tabs)/(account)/account/index';
 import AccountStack from '../../../app/(tabs)/(account)/_layout';
-import CartScreen from '../../../app/(tabs)/cart';
+import CartScreen from '../../../app/(tabs)/(cart)/cart';
+import CartStack from '../../../app/(tabs)/(cart)/_layout';
 import CategoriesScreen from '../../../app/(tabs)/(categories)/categories/index';
 import CategoriesStack from '../../../app/(tabs)/(categories)/_layout';
 import HomeScreen from '../../../app/(tabs)/(home)/index';
@@ -25,7 +26,8 @@ const routes = {
   '(tabs)/(categories)/categories/index': CategoriesScreen,
   '(tabs)/(search)/_layout': SearchStack,
   '(tabs)/(search)/search': SearchScreen,
-  '(tabs)/cart': CartScreen,
+  '(tabs)/(cart)/_layout': CartStack,
+  '(tabs)/(cart)/cart': CartScreen,
   '(tabs)/(account)/_layout': AccountStack,
   '(tabs)/(account)/account/index': AccountScreen,
 };

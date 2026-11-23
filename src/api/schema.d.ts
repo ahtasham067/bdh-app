@@ -16,7 +16,7 @@ export interface paths {
             parameters: {
                 query?: {
                     page?: number;
-                    /** @description Default 10. No server maximum today; decided cap (proposed) 100 for requests without an admin token. The app sends 20. */
+                    /** @description Default 10. At most 100 without an admin token (a larger value answers 100). The app sends 20. */
                     perPage?: number;
                     /** @description Category name (exact). Unknown names are ignored. */
                     category?: string;
@@ -625,7 +625,7 @@ export interface paths {
             parameters: {
                 query?: {
                     page?: number;
-                    /** @description No server maximum today; decided cap (proposed) 100 for customers. The app sends 10. */
+                    /** @description At most 100 for customers (a larger value answers 100). The app sends 10. */
                     perPage?: number;
                 };
                 header?: never;
@@ -662,17 +662,23 @@ export interface paths {
          * Place an order (customer with a token, or a guest with guest true and no token)
          * @description The server prices everything again; `subtotal`, `deliveryCharges` and `total` from the app only
          *     detect a change (a changed delivery charge is refused with a message). Rate limits: 30 an hour per
-         *     IP, 20 an hour per session; guests 10 an hour per IP and 5 placed a day per phone number.
+         *     IP, 20 an hour per session; guests 10 an hour per IP and 5 placed a day per phone number. Every
+         *     order needs a name, a valid Pakistani mobile and an address (customers too); the email is optional.
+         *     With an `Idempotency-Key`, a retry of the same tap gets the first answer back (see the parameter).
          */
         post: {
             parameters: {
                 query?: never;
                 header?: {
                     /**
-                     * @description (proposed) A UUID v4 the app makes once per "Place order" (or "Pay") tap and reuses on every retry of
-                     *     that attempt. The server keeps the first answer for 24 hours: the same key with the same body
-                     *     replays it (same orderId, no second order, no second rate-limit hit); the same key with another body
-                     *     is 422 idempotency_mismatch; a key still being processed is 409 idempotency_in_progress.
+                     * @description A UUID v4 the app makes once per "Place order" (or "Pay") tap and reuses on every retry of that
+                     *     attempt, with the same body. It is scoped to the caller: a customer by id; a guest by phone for
+                     *     orders, by order-link token for payments. Ignored for staff orders. The server keeps the first
+                     *     answer for 24 hours: the same key with the same body replays it with `Idempotent-Replayed: true`
+                     *     (same orderId and, for a guest, the same guestToken; no second order, no second rate-limit hit);
+                     *     the same key with another body is 422 idempotency_mismatch; a key still being processed (or that
+                     *     failed with a server error less than a minute ago) is 409 idempotency_in_progress; a refusal (4xx
+                     *     or 429) frees the key. A key that is not a UUID v4 is 400 idempotency_key_invalid.
                      */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 };
@@ -685,9 +691,10 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Placed */
+                /** @description Placed (or the first answer replayed for the same Idempotency-Key and body) */
                 201: {
                     headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
                         [name: string]: unknown;
                     };
                     content: {
@@ -699,8 +706,17 @@ export interface paths {
                         };
                     };
                 };
+                /** @description idempotency_key_invalid (the Idempotency-Key header is not a UUID v4) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CodedError"];
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
-                /** @description (proposed) The same Idempotency-Key is still being processed */
+                /** @description idempotency_in_progress (the same Idempotency-Key is still being processed, or failed with a server error less than a minute ago) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -709,7 +725,11 @@ export interface paths {
                         "application/json": components["schemas"]["CodedError"];
                     };
                 };
-                /** @description Refused. `errors` lists every message; `code` is store_closed or slot_unavailable when the schedule refused it. */
+                /**
+                 * @description Refused. `errors` lists every message; `code` is store_closed or slot_unavailable when the schedule
+                 *     refused it, and idempotency_mismatch when the same Idempotency-Key came with another body. A
+                 *     missing or invalid phone answers "Please enter a valid Pakistani mobile number, like 0300 1234567."
+                 */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -1501,10 +1521,14 @@ export interface paths {
                 query?: never;
                 header?: {
                     /**
-                     * @description (proposed) A UUID v4 the app makes once per "Place order" (or "Pay") tap and reuses on every retry of
-                     *     that attempt. The server keeps the first answer for 24 hours: the same key with the same body
-                     *     replays it (same orderId, no second order, no second rate-limit hit); the same key with another body
-                     *     is 422 idempotency_mismatch; a key still being processed is 409 idempotency_in_progress.
+                     * @description A UUID v4 the app makes once per "Place order" (or "Pay") tap and reuses on every retry of that
+                     *     attempt, with the same body. It is scoped to the caller: a customer by id; a guest by phone for
+                     *     orders, by order-link token for payments. Ignored for staff orders. The server keeps the first
+                     *     answer for 24 hours: the same key with the same body replays it with `Idempotent-Replayed: true`
+                     *     (same orderId and, for a guest, the same guestToken; no second order, no second rate-limit hit);
+                     *     the same key with another body is 422 idempotency_mismatch; a key still being processed (or that
+                     *     failed with a server error less than a minute ago) is 409 idempotency_in_progress; a refusal (4xx
+                     *     or 429) frees the key. A key that is not a UUID v4 is 400 idempotency_key_invalid.
                      */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 };
@@ -1517,9 +1541,10 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The hosted form */
+                /** @description The hosted form (or the first answer replayed for the same Idempotency-Key and body) */
                 200: {
                     headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
                         [name: string]: unknown;
                     };
                     content: {
@@ -1533,14 +1558,32 @@ export interface paths {
                         };
                     };
                 };
+                /** @description idempotency_key_invalid (the Idempotency-Key header is not a UUID v4) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CodedError"];
+                    };
+                };
                 404: components["responses"]["NotFound"];
-                /** @description payments_off, already_paid, not_payable, method_off, too_many_attempts */
+                /** @description payments_off, already_paid, not_payable, method_off, too_many_attempts, idempotency_in_progress */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": components["schemas"]["CodedError"];
+                    };
+                };
+                /** @description idempotency_mismatch (the same Idempotency-Key came with another body) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderRefused"];
                     };
                 };
                 429: components["responses"]["TooManyRequests"];
@@ -1668,7 +1711,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** (proposed) The logged-in customer's profile, to restore a session at launch */
+        /** The logged-in customer's profile, to restore a session at launch */
         get: {
             parameters: {
                 query?: never;
@@ -1870,7 +1913,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** (proposed) What this app version may do, and whether it must update */
+        /** What this app version may do, and whether it must update */
         get: {
             parameters: {
                 query: {
@@ -1931,6 +1974,7 @@ export interface components {
         };
         CodedError: {
             message: string;
+            /** @description For example idempotency_in_progress, idempotency_key_invalid, payments_off, already_paid, not_payable, method_off, too_many_attempts, provider_unavailable */
             code: string;
         };
         OrderRefused: {
@@ -2230,13 +2274,13 @@ export interface components {
             guest?: true;
             items: components["schemas"]["QuoteItem"][];
             shippingAddress?: {
-                /** @description Guests: 2 to 100 characters */
+                /** @description Required for everyone. Guests: 2 to 100 characters */
                 name: string;
-                /** @description Optional for everyone (decided). Today a customer order without it stores no address; proposed fix in API_CONTRACT.md. */
+                /** @description Optional for everyone; blank is none. */
                 email?: string;
-                /** @description Required for everyone: a Pakistani mobile, normalised to 03XXXXXXXXX (guests today; customers proposed) */
+                /** @description Required for everyone: a Pakistani mobile, stored 03XXXXXXXXX; otherwise 422 "Please enter a valid Pakistani mobile number, like 0300 1234567." */
                 phone: string;
-                /** @description Guests: 10 to 500 characters */
+                /** @description Required for everyone. Guests: 10 to 500 characters */
                 address: string;
                 city?: string;
                 zipCode?: string;
@@ -2272,6 +2316,7 @@ export interface components {
             }[];
             shippingAddress?: null | {
                 name?: string;
+                /** @description Customer orders may have null here too (the email is optional) */
                 email?: string | null;
                 phone?: string;
                 address?: string;
@@ -2285,7 +2330,7 @@ export interface components {
             total?: number | null;
             /** Format: date-time */
             createdAt?: string;
-            /** @description pending, approved, on-the-way (older: on_the_way), delivered (final: never changes again, proposed enforcement). The API value cancelled appears only for an unpaid online order released after its payment time ran out (PayFast, later); the app shows it as Payment expired. Show an unknown value neutrally. */
+            /** @description pending, approved, on-the-way (older: on_the_way), delivered (final: never changes again). The API value cancelled appears only for an unpaid online order released after its payment time ran out (PayFast, later); the app shows it as Payment expired. Show an unknown value neutrally. */
             status?: string;
             /** @constant */
             guest?: true;
@@ -2364,7 +2409,7 @@ export interface components {
             };
         };
         /**
-         * @description (proposed) Read from the server's environment per platform: APP_IOS_LATEST_VERSION,
+         * @description Read from the server's environment per platform: APP_IOS_LATEST_VERSION,
          *     APP_IOS_MINIMUM_VERSION, APP_ANDROID_LATEST_VERSION, APP_ANDROID_MINIMUM_VERSION (semver; unset means
          *     no prompt), APP_UPDATE_MESSAGE (optional), APP_IOS_STORE_URL and APP_ANDROID_STORE_URL. flags.push is
          *     true while push sending is configured (EXPO_ACCESS_TOKEN, or PUSH_API_BASE on the test stack).
@@ -2457,15 +2502,22 @@ export interface components {
     };
     parameters: {
         /**
-         * @description (proposed) A UUID v4 the app makes once per "Place order" (or "Pay") tap and reuses on every retry of
-         *     that attempt. The server keeps the first answer for 24 hours: the same key with the same body
-         *     replays it (same orderId, no second order, no second rate-limit hit); the same key with another body
-         *     is 422 idempotency_mismatch; a key still being processed is 409 idempotency_in_progress.
+         * @description A UUID v4 the app makes once per "Place order" (or "Pay") tap and reuses on every retry of that
+         *     attempt, with the same body. It is scoped to the caller: a customer by id; a guest by phone for
+         *     orders, by order-link token for payments. Ignored for staff orders. The server keeps the first
+         *     answer for 24 hours: the same key with the same body replays it with `Idempotent-Replayed: true`
+         *     (same orderId and, for a guest, the same guestToken; no second order, no second rate-limit hit);
+         *     the same key with another body is 422 idempotency_mismatch; a key still being processed (or that
+         *     failed with a server error less than a minute ago) is 409 idempotency_in_progress; a refusal (4xx
+         *     or 429) frees the key. A key that is not a UUID v4 is 400 idempotency_key_invalid.
          */
         IdempotencyKey: string;
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description "true" when the answer is the stored first answer for this Idempotency-Key */
+        IdempotentReplayed: "true";
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;

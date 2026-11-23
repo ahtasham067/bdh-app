@@ -9,6 +9,7 @@ This folder is a read-only copy of the app specification. Do not edit it here: c
 | Taken on           | 21 November 2026                                                         |
 | How                | `git archive <commit> docs/APP`, then the files below removed            |
 | Website (baseline) | `bdh` `origin/main` at `d0cd952`: the vendored code in `src/shared/`     |
+| `openapi.yaml`     | Re-taken from source commit `a8de40c` on 23 November 2026 (M0a and M0b marked existing); the other files are still from `4877e90` |
 
 ## Left out (size)
 

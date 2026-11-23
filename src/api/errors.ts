@@ -47,6 +47,22 @@ export function userMessage(error: unknown, context: ErrorContext): string {
   return 'Something went wrong. Please try again.';
 }
 
+/** The server's list of messages (a 422's `errors`), for a refusal with several reasons; empty otherwise. */
+export function errorList(error: unknown): string[] {
+  if (!(error instanceof ApiError)) return [];
+  const body = bodies.get(error);
+  const errors = body && typeof body === 'object' ? (body as { errors?: unknown }).errors : undefined;
+  return Array.isArray(errors) ? errors.filter((entry): entry is string => typeof entry === 'string') : [];
+}
+
+/** The server's own `message`, when it sent one (schedule refusals). */
+export function serverMessage(error: unknown): string | null {
+  if (!(error instanceof ApiError)) return null;
+  const body = bodies.get(error);
+  const message = body && typeof body === 'object' ? (body as { message?: unknown }).message : undefined;
+  return typeof message === 'string' && message.trim() ? message : null;
+}
+
 /** Whether trying again could help: no connection, a time-out or a server error. Never a 4xx (429 included). */
 export function isRetryable(error: unknown): boolean {
   if (error instanceof NetworkError) return true;

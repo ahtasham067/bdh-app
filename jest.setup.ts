@@ -76,3 +76,34 @@ jest.mock('react-native-reanimated', () => {
     useReducedMotion: () => false,
   };
 });
+
+// expo's uuid.v4 calls the platform's generator (globalThis.expo.uuidv4): Node's under Jest.
+{
+  const holder = globalThis as unknown as { expo?: { uuidv4?: () => string } };
+  holder.expo = holder.expo ?? {};
+  holder.expo.uuidv4 = () => require('node:crypto').randomUUID();
+}
+
+// The map (react-native-maps): plain views, so a test can find the map, the pin and the area.
+jest.mock('react-native-maps', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  function MockMapView(props: Record<string, unknown>, ref: unknown) {
+    React.useImperativeHandle(ref, () => ({ animateToRegion: jest.fn(), animateCamera: jest.fn(), getCamera: jest.fn(async () => ({ zoom: 13 })) }));
+    return React.createElement(View, { testID: props.testID ?? 'map', accessibilityLabel: props.accessibilityLabel }, props.children);
+  }
+  const MapView = React.forwardRef(MockMapView);
+  const Marker = (props: Record<string, unknown>) => React.createElement(View, { testID: 'map-pin', accessibilityLabel: props.title });
+  const Circle = () => React.createElement(View, { testID: 'map-area' });
+  return { __esModule: true, default: MapView, Marker, Circle, PROVIDER_GOOGLE: 'google' };
+});
+
+// The device's location: granted, at the shop's pin, unless a test says otherwise.
+jest.mock('expo-location', () => ({
+  Accuracy: { Balanced: 3, High: 4 },
+  PermissionStatus: { GRANTED: 'granted', DENIED: 'denied', UNDETERMINED: 'undetermined' },
+  requestForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted', granted: true, canAskAgain: true })),
+  getCurrentPositionAsync: jest.fn(async () => ({ coords: { latitude: 30.6682, longitude: 73.1114, accuracy: 20 } })),
+}));
+
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));

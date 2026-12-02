@@ -10,7 +10,7 @@ import { CircleCheck, Copy, Package } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import type { OrderDetails } from '@/api/checkout';
+import type { OrderDetails, PickupOutlet } from '@/api/checkout';
 import { ApiError, userMessage } from '@/api/errors';
 import { useSettings } from '@/api/queries';
 import { getGuestToken } from '@/auth/session';
@@ -26,8 +26,11 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState, LoadError, OfflineNothing, Ring } from '@/components/ui/States';
 import { formatCurrency } from '@/lib/currency';
 import { formatDeliverySlot } from '@/lib/delivery-slots';
+import { NORMAL_DELIVERY_SLOT, PICKUP_SLOT } from '@/lib/delivery-type';
+import { PickupDetails } from '@/components/checkout/DeliveryChoice';
 import { ONLINE_METHODS } from '@/lib/payments';
 import { lineTotal } from '@/lib/money';
+import type { StoreHours } from '@/lib/store-hours';
 import { siteUrl } from '@/navigation/links';
 import { useOnline } from '@/offline/network';
 import { font } from '@/theme/fonts';
@@ -53,10 +56,23 @@ export function nextSteps(guest: boolean, method: string): string[] {
   ];
 }
 
-function OrderBody({ order, guestToken, whatsapp }: { order: OrderDetails; guestToken: string | null; whatsapp: boolean }) {
+function OrderBody({
+  order,
+  guestToken,
+  whatsapp,
+  pickupOutlet,
+  hours,
+}: {
+  order: OrderDetails;
+  guestToken: string | null;
+  whatsapp: boolean;
+  pickupOutlet?: PickupOutlet;
+  hours?: StoreHours | null;
+}) {
   const guest = Boolean(order.guest || guestToken);
   const [copied, setCopied] = useState(false);
   const pending = order.deliveryChargePending === true;
+  const pickup = order.deliveryType === 'pickup';
   const address = order.shippingAddress;
   const phone = address?.phone || order.userPhoneNumber || '';
   const where = [address?.address, address?.city, address?.zipCode].filter(Boolean).join(', ');
@@ -103,8 +119,9 @@ function OrderBody({ order, guestToken, whatsapp }: { order: OrderDetails; guest
       </View>
       <View style={styles.card}>
         <Text style={type.cardTitle} accessibilityRole="header">
-          Shipping address
+          {pickup ? 'Pickup from shop' : 'Shipping address'}
         </Text>
+        {pickup ? <PickupDetails pickup={pickupOutlet} hours={hours} /> : null}
         {address ? (
           <>
             <Text style={type.body}>{[address.name, phone].filter(Boolean).join(' · ')}</Text>
@@ -115,7 +132,9 @@ function OrderBody({ order, guestToken, whatsapp }: { order: OrderDetails; guest
             No shipping address was saved with this order. Please contact us if you need to change the delivery details.
           </Text>
         )}
-        <Text style={[styles.labelSm, styles.gap]}>Delivery time slot</Text>
+        <Text style={[styles.labelSm, styles.gap]}>
+          {order.deliverySlot === NORMAL_DELIVERY_SLOT || order.deliverySlot === PICKUP_SLOT ? 'Delivery' : 'Delivery time slot'}
+        </Text>
         <Text style={type.body}>{formatDeliverySlot(order.deliverySlot)}</Text>
         <Text style={[styles.labelSm, styles.gap]}>Payment method</Text>
         <Text style={type.body}>{paymentLabel(order.paymentMethod)}</Text>
@@ -132,7 +151,15 @@ function OrderBody({ order, guestToken, whatsapp }: { order: OrderDetails; guest
         </Text>
         <BillRows
           subtotal={order.subtotal}
-          delivery={pending ? 'To be confirmed' : order.deliveryCharges === 0 ? 'Free' : formatCurrency(order.deliveryCharges)}
+          delivery={
+            pickup && order.deliveryCharges === 0
+              ? 'Free (pickup)'
+              : pending
+                ? 'To be confirmed by the shop'
+                : order.deliveryCharges === 0
+                  ? 'Free'
+                  : formatCurrency(order.deliveryCharges)
+          }
           roundingAdjustment={order.roundingAdjustment}
           total={order.total ?? order.subtotal}
           plusDelivery={pending}
@@ -189,7 +216,8 @@ export function ConfirmationScreen() {
   const id = String(orderId ?? '');
   const online = useOnline();
   const signedIn = useSessionStatus() === 'signedIn';
-  const whatsapp = Boolean(useSettings().data?.whatsappConfirmation);
+  const settings = useSettings().data;
+  const whatsapp = Boolean(settings?.whatsappConfirmation);
   // The guest's token for this order, from the secure store (undefined while it is read).
   const [token, setToken] = useState<string | null | undefined>(undefined);
   useEffect(() => {
@@ -209,7 +237,7 @@ export function ConfirmationScreen() {
     <Screen header={<ScreenHeader title="Order confirmation" />} testID="screen-order-confirmation">
       <ScrollView contentContainerStyle={styles.content}>
         {order.data ? (
-          <OrderBody order={order.data} guestToken={token ?? null} whatsapp={whatsapp} />
+          <OrderBody order={order.data} guestToken={token ?? null} whatsapp={whatsapp} pickupOutlet={settings?.pickup} hours={settings?.storeHours} />
         ) : needsLogin ? (
           <EmptyState icon={<Package size={34} color={colors.navy} strokeWidth={2} />} title="Please log in to see this order." testID="confirmation-login">
             <Button label="Log in" tone="navy" size="lg" onPress={() => router.navigate('/account')} />

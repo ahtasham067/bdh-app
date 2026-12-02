@@ -24,7 +24,7 @@ import { Notice } from '@/components/ui/Notice';
 import { EmptyState } from '@/components/ui/States';
 import { unitName } from '@/lib/client/purchase';
 import { formatCurrency } from '@/lib/currency';
-import { distanceRuleText } from '@/lib/delivery-rule';
+import { NORMAL_DELIVERY_NOTE, PICKUP_OUTLET } from '@/lib/delivery-type';
 import { closedMessage } from '@/lib/delivery-slots';
 import { minimumOrderHint, minimumOrderShortfall } from '@/lib/minimum-order';
 import { lineTotal, sumMoney } from '@/lib/money';
@@ -36,22 +36,26 @@ import { type } from '@/theme/type';
 const CHECK_CART = { action: 'check the prices and stock of your cart' };
 export const OFFLINE_ORDER_MESSAGE = 'You’re offline. Connect to the internet to check prices and place your order.';
 
-/** The delivery charge as the cart shows it: "₨150", "Free", or "At checkout" (priced from the pin). */
+/** The delivery charge as the cart shows it: "At checkout" (priced from the city there), "Free", or the charge. */
 export function cartDelivery(quote: CartQuote | undefined, online: boolean): string {
   if (!quote) return online ? '…' : 'At checkout';
   if (quote.deliveryCharges === null) return 'At checkout';
   return quote.deliveryCharges === 0 ? 'Free' : formatCurrency(quote.deliveryCharges);
 }
 
-/** "Delivery ₨150; free on orders of ₨2,000 or more" (design 12), or how distance is charged. */
-export function deliveryRule(quote: CartQuote): string | null {
-  const threshold = quote.freeDeliveryThreshold ?? 0;
-  const free = threshold > 0 ? `; free on orders of ${formatCurrency(threshold)} or more` : '';
-  if (quote.deliveryPricing === 'distance') {
-    const rule = distanceRuleText(quote);
-    return `Delivery worked out at checkout from your location${rule ? `, ${rule}` : ''}${free}`;
+/** The website's notes under the cart's bill: how delivery is charged, the promise, pickup, the minimum, COD. */
+export function cartNotes(quote: CartQuote | undefined): string[] {
+  const notes: string[] = [];
+  if (quote) {
+    const threshold = quote.freeDeliveryThreshold;
+    notes.push(
+      `Delivery: worked out at checkout from your city and your parcel's weight${threshold > 0 ? `; free on orders of ${formatCurrency(threshold)} or more` : ''}`,
+    );
+    notes.push(NORMAL_DELIVERY_NOTE);
   }
-  return quote.deliveryCharge != null ? `Delivery ${formatCurrency(quote.deliveryCharge)}${free}` : null;
+  notes.push(`Or pick up from our shop (${PICKUP_OUTLET.area}, Sahiwal) for free`);
+  if (quote && quote.minimumOrderAmount > 0) notes.push(`Minimum order: ${formatCurrency(quote.minimumOrderAmount)} in items, before delivery`);
+  return notes;
 }
 
 /** The lines whose price changed since they went into the cart, with nothing else wrong. */
@@ -126,7 +130,7 @@ export function CartScreen() {
     );
   }
 
-  const rule = quote ? deliveryRule(quote) : null;
+  const threshold = quote?.freeDeliveryThreshold ?? 0;
   return (
     <Screen header={<ScreenHeader title="Your cart" />} testID="screen-cart">
       <ScrollView contentContainerStyle={styles.content}>
@@ -181,7 +185,14 @@ export function CartScreen() {
             total={total}
             plusDelivery={plusDelivery}
           />
-          {rule ? <Text style={[type.small, styles.muted]}>{rule}</Text> : null}
+          {quote && threshold > 0 && quote.subtotal < threshold ? (
+            <Text style={styles.free}>{`Add ${formatCurrency(threshold - quote.subtotal)} more for free delivery.`}</Text>
+          ) : null}
+          {cartNotes(quote).map((note) => (
+            <Text key={note} style={[type.small, styles.muted]}>
+              {note}
+            </Text>
+          ))}
           <View style={styles.cod}>
             <CashIcon size={18} color={colors.inkSoft} />
             <Text style={[type.small, styles.soft]}>Cash on delivery available</Text>
@@ -222,6 +233,16 @@ const styles = StyleSheet.create({
   bold: { ...font(700), color: colors.navy },
   grow: { flex: 1 },
   cod: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  free: {
+    ...font(600),
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.navy,
+    backgroundColor: colors.tintGreen,
+    borderRadius: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
   noticeText: { ...font(600), fontSize: 14, lineHeight: 20, color: colors.navy },
   link: { ...font(800), color: colors.cobalt, textDecorationLine: 'underline' },
   sticky: {

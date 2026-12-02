@@ -3,9 +3,6 @@
 // - EXPO_PUBLIC_APP_ENV: development | preview | production (cleartext HTTP only in development)
 // - EXPO_PUBLIC_API_BASE_URL: the site (the test stack in development); https outside development
 // - SENTRY_ORG, SENTRY_PROJECT (+ SENTRY_AUTH_TOKEN as an EAS secret): source maps at build time
-// - GOOGLE_MAPS_ANDROID_API_KEY, GOOGLE_MAPS_IOS_API_KEY (EAS env, sensitive; .env.local in development):
-//   the Maps SDK keys, restricted to the app. Without one the checkout's map isn't drawn (the Android
-//   SDK can't start without its key) and the order goes without a pin, for the shop to price.
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 /** The Expo project's id, printed by `eas init` (not a secret). Empty until the owner links the project. */
@@ -38,10 +35,6 @@ function checkApiBaseUrl(env: AppEnv): void {
     );
   }
 }
-
-/** The Maps SDK keys, from the build's environment (never in git); unset: no map. */
-const MAPS_ANDROID_KEY = process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim() || undefined;
-const MAPS_IOS_KEY = process.env.GOOGLE_MAPS_IOS_API_KEY?.trim() || undefined;
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   const env = appEnv();
@@ -81,16 +74,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       'expo-image',
       'expo-web-browser',
       ['expo-build-properties', { android: { usesCleartextTraffic: env === 'development' } }],
-      ['react-native-maps', { androidGoogleMapsApiKey: MAPS_ANDROID_KEY, iosGoogleMapsApiKey: MAPS_IOS_KEY }],
-      [
-        'expo-location',
-        {
-          locationWhenInUsePermission: 'BDH uses your location only when you tap “Use my current location”, to put the delivery pin where you are.',
-          locationAlwaysAndWhenInUsePermission: false,
-          locationAlwaysPermission: false,
-          isAndroidBackgroundLocationEnabled: false,
-        },
-      ],
       [
         '@sentry/react-native/expo',
         {
@@ -102,8 +85,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     experiments: { typedRoutes: true, reactCompiler: true },
     extra: {
       ...config.extra,
-      // Which builds carry a Maps key: the checkout draws the map only then.
-      maps: { android: Boolean(MAPS_ANDROID_KEY), ios: Boolean(MAPS_IOS_KEY) },
       ...(EAS_PROJECT_ID ? { eas: { projectId: EAS_PROJECT_ID } } : {}),
     },
   };

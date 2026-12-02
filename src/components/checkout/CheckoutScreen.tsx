@@ -1,46 +1,45 @@
-// Checkout (/checkout; SCREENS_AND_FLOWS "Checkout"; designs 13, 14, 14b, 16–19, 50, 50b, 50c, 53; the
-// website's app/checkout/client.tsx), in the website's order: Shipping information, Delivery location
-// (by distance only), Delivery, Payment method (cash on delivery), Order instructions, Order summary,
-// and a bar with the total and Place order. A guest needs no account; a logged-in customer's details
-// and saved addresses fill in. Every number is the server's (the quote, asked again before ordering).
-// One Place order tap is one order: its Idempotency-Key goes with every retry (src/checkout/placeOrder.ts).
-// Online only: offline, Place order waits with the cart's message.
+// Checkout (/checkout; SCREENS_AND_FLOWS "Checkout"; the website's app/checkout/client.tsx since courier
+// delivery; designs 13, 14, 14b, 19, 50, 50c, 53 for the look): Your details, Delivery or pickup
+// (Delivery by courier to a city of the list and the address, or Pickup from shop, free), Payment
+// method (cash on delivery), Order instructions, Order summary, and a bar with the total and Place
+// order. A guest needs no account; a logged-in customer's details and saved addresses fill in. Every
+// number is the server's (the quote, asked again before ordering). One Place order tap is one order: its
+// Idempotency-Key goes with every retry (src/checkout/placeOrder.ts). Online only: offline, Place order
+// waits with the cart's message.
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { RefreshCw, WifiOff } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { fetchQuote, removeAddress, saveAddress, type CartQuote, type LatLng, type OrderBody, type SavedAddress } from '@/api/checkout';
+import { fetchQuote, removeAddress, saveAddress, setAddressCity, type CartQuote, type OrderBody, type SavedAddress } from '@/api/checkout';
 import { errorList, serverMessage, userMessage } from '@/api/errors';
 import { useOrdering, useSettings } from '@/api/queries';
-import { useSessionStatus } from '@/auth/useSession';
 import { saveGuestToken } from '@/auth/session';
+import { useSessionStatus } from '@/auth/useSession';
 import { clearCart, orderItem, useCartLines } from '@/cart/cart';
-import { checkoutKeys, useAddresses, useCartQuote, useMe } from '@/checkout/hooks';
+import { checkoutKeys, useAddresses, useCartQuote, useCities, useMe } from '@/checkout/hooks';
 import { newAttempt, sendAttempt, UNCONFIRMED_MESSAGE, type OrderAttempt } from '@/checkout/placeOrder';
 import { ScreenHeader } from '@/components/AppHeader';
 import { BillRows, totalText } from '@/components/cart/BillRows';
 import { OFFLINE_ORDER_MESSAGE } from '@/components/cart/CartScreen';
-import { DeliveryCard, SLOT_REQUIRED } from '@/components/checkout/DeliveryCard';
-import { LocationCard, LocationResult } from '@/components/checkout/LocationCard';
-import { ShippingCard, type ContactForm, type FieldErrors } from '@/components/checkout/ShippingCard';
+import { DeliveryChoice } from '@/components/checkout/DeliveryChoice';
+import { DeliveryFields, DetailsCard, type ContactForm, type FieldErrors } from '@/components/checkout/ShippingCard';
 import { ProductImage } from '@/components/product/ProductImage';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
 import { RadioRow } from '@/components/ui/Choice';
 import { Notice } from '@/components/ui/Notice';
 import { TextField } from '@/components/ui/TextField';
-import { mapsAvailable } from '@/config/maps';
-import { formatKm } from '@/lib/client/delivery-location';
 import { formatCurrency } from '@/lib/currency';
-import type { DeliveryOption } from '@/lib/delivery-options';
-import { closedMessage, SLOT_MESSAGES } from '@/lib/delivery-slots';
+import { CITY_MESSAGES, listedCity, type DeliveryCity } from '@/lib/delivery-cities';
+import { closedMessage } from '@/lib/delivery-slots';
+import type { DeliveryType } from '@/lib/delivery-type';
 import { GUEST_MESSAGES, validateCustomerContact, validateGuestContact } from '@/lib/guest-checkout';
-import { instructionsLength, MAX_ORDER_INSTRUCTIONS, ORDER_INSTRUCTIONS_MESSAGES, parseOrderInstructions } from '@/lib/order-instructions';
 import { minimumOrderHint, minimumOrderMessage, minimumOrderShortfall } from '@/lib/minimum-order';
 import { lineTotal } from '@/lib/money';
+import { instructionsLength, MAX_ORDER_INSTRUCTIONS, ORDER_INSTRUCTIONS_MESSAGES, parseOrderInstructions } from '@/lib/order-instructions';
 import { useOnline } from '@/offline/network';
 import { font } from '@/theme/fonts';
 import { colors, shadowCard } from '@/theme/tokens';
@@ -51,27 +50,15 @@ const PLACE_GUEST_ORDER = {
   action: 'place your order',
   byStatus: { 429: 'Too many orders from this phone number or network. Please try again later, or call or WhatsApp us to order.' },
 };
-export const NEEDS_LOCATION = 'Please set your delivery location on the map so we can work out the delivery charge.';
 export const CART_CHANGED = 'Some items in your cart have changed. Please review your cart before placing the order.';
 export const LOGIN_TO_ORDER = 'Please log in to place your order.';
 
-/** What stops delivery being priced (no pin, urgent not offered…); null when it is, or the shop confirms it. */
-export function deliveryProblem(quote: CartQuote | undefined, location: LatLng | null): string | null {
-  if (!quote || quote.deliveryCharges !== null || quote.delivery.status === 'to_confirm') return null;
-  if (quote.delivery.status === 'needs_location' || (!location && quote.deliveryPricing !== 'flat')) return NEEDS_LOCATION;
-  return quote.delivery.message ?? NEEDS_LOCATION;
-}
-
-/** The bill's delivery row: "₨61.50 (4.1 km)", "Free", "To be confirmed", or what is missing. */
-export function deliveryText(quote: CartQuote | undefined, location: LatLng | null): string {
-  if (!quote) return '…';
-  if (quote.delivery.status === 'to_confirm') return 'To be confirmed';
-  if (quote.deliveryCharges === null) {
-    if (quote.delivery.problem === 'urgent_off' || quote.delivery.problem === 'urgent_outside') return 'Not offered';
-    return quote.delivery.status === 'unavailable' && location ? 'Not worked out yet' : 'Set your location';
-  }
-  const km = quote.delivery.distanceKm !== null ? ` (${formatKm(quote.delivery.distanceKm)} km)` : '';
-  return `${quote.deliveryCharges === 0 ? 'Free' : formatCurrency(quote.deliveryCharges)}${km}`;
+/** The bill's delivery row: "Free" for pickup, "…" before the quote, "Choose your city", "Free" or the charge. */
+export function deliveryText(pickup: boolean, charges: number | null | undefined): string {
+  if (pickup) return 'Free';
+  if (charges === undefined) return '…';
+  if (charges === null) return 'Choose your city';
+  return charges === 0 ? 'Free' : formatCurrency(charges);
 }
 
 /** The contact checks' messages, back on their fields (lib/guest-checkout.ts gives them in form order). */
@@ -80,10 +67,11 @@ function fieldErrorsOf(messages: string[]): FieldErrors {
   for (const [field, message] of Object.entries(GUEST_MESSAGES) as [keyof ContactForm, string][]) {
     if (messages.includes(message)) errors[field] = message;
   }
+  if (messages.includes(CITY_MESSAGES.unavailable)) errors.city = CITY_MESSAGES.unavailable;
   return errors;
 }
 
-const EMPTY_FORM: ContactForm = { name: '', email: '', phone: '', address: '' };
+const EMPTY_FORM: ContactForm = { name: '', email: '', phone: '', address: '', city: '' };
 
 export function CheckoutScreen() {
   const { bottom } = useSafeAreaInsets();
@@ -95,21 +83,17 @@ export function CheckoutScreen() {
   const addresses = useAddresses(customer);
   const settings = useSettings().data;
   const ordering = useOrdering({ pollMs: 60_000 });
+  const citiesQuery = useCities();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const placed = useRef(false);
 
   const [form, setForm] = useState<ContactForm>(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [chosenType, setChosenType] = useState<DeliveryType>('delivery');
   const [savedId, setSavedId] = useState<number | null>(null);
+  const [savedCity, setSavedCity] = useState<string | null>(null);
   const [saveThis, setSaveThis] = useState(false);
   const [label, setLabel] = useState('Home');
-  const [location, setLocation] = useState<LatLng | null>(null);
-  const [place, setPlace] = useState<string | null>(null);
-  const [mapFailed, setMapFailed] = useState(false);
-  const [locationError, setLocationError] = useState<string | null>(null);
-  const [option, setOption] = useState<DeliveryOption>('normal');
-  const [pickedSlot, setSlot] = useState('');
-  const [slotError, setSlotError] = useState<string | null>(null);
   const [instructions, setInstructions] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
@@ -122,7 +106,7 @@ export function CheckoutScreen() {
   const [filledFor, setFilledFor] = useState<number | null>(null);
   if (me.data && filledFor !== me.data.id) {
     setFilledFor(me.data.id);
-    setForm({ name: me.data.name ?? '', email: me.data.email ?? '', phone: me.data.phone_number ?? '', address: me.data.address ?? '' });
+    setForm({ name: me.data.name ?? '', email: me.data.email ?? '', phone: me.data.phone_number ?? '', address: me.data.address ?? '', city: '' });
   }
 
   // An empty cart has nothing to check out (after an order, the confirmation replaces this screen).
@@ -130,53 +114,39 @@ export function CheckoutScreen() {
     if (lines.length === 0 && !placed.current) router.replace('/cart');
   }, [lines.length]);
 
-  const showMap = mapsAvailable() && !mapFailed;
-  const onMapFailed = useCallback(() => setMapFailed(true), []);
-  const mapUnavailable = !showMap;
-  const urgentOffered = Boolean(settings?.urgentEnabled);
-  const [blockedOutside, setBlockedOutside] = useState(false);
-  const chosenOption: DeliveryOption = urgentOffered && !blockedOutside ? option : 'normal';
-  const quoteQuery = useCartQuote(lines, { deliveryLocation: location, deliveryOption: chosenOption, noDeliveryPin: mapUnavailable });
-  const quote = quoteQuery.data && quoteQuery.data.lines.length === lines.length ? quoteQuery.data : undefined;
+  // The courier's cities. None (or none could be loaded): delivery isn't available, pickup only.
+  const cityNames = citiesQuery.data ?? [];
+  const cityList: DeliveryCity[] = cityNames.map((name) => ({ name, id: null }));
+  const citiesLoaded = citiesQuery.isSuccess || citiesQuery.isError;
+  const deliveryAvailable = !(citiesLoaded && cityNames.length === 0);
+  const deliveryType: DeliveryType = deliveryAvailable ? chosenType : 'pickup';
+  const pickup = deliveryType === 'pickup';
+  // The city as the list names it; a delivery is priced only once there is one.
+  const city = listedCity(form.city, cityList)?.name ?? '';
+  const staleCity = citiesLoaded && !city && form.city.trim() ? form.city.trim() : null;
+  const savedNeedsCity = savedId !== null && citiesLoaded && !listedCity(savedCity, cityList);
+  const cityHint = staleCity
+    ? `${staleCity} isn't on our delivery list any more: please choose your city again${savedNeedsCity ? ' and we will save it with your address' : ''}.`
+    : savedNeedsCity && !city
+      ? 'This saved address has no city yet: choose it here and we will save it with your address.'
+      : null;
 
-  const pricing = quote?.deliveryPricing ?? settings?.deliveryPricing ?? 'flat';
-  const byDistance = pricing === 'distance';
-  const toConfirm = quote?.delivery.status === 'to_confirm';
-  // Urgent delivery is for the delivery area only: outside it the choice goes back to normal.
-  const outside = Boolean(toConfirm || quote?.delivery.problem === 'urgent_outside');
-  if (outside !== blockedOutside) setBlockedOutside(outside);
-  const urgent = chosenOption === 'urgent';
-  const slots = ordering.data?.options ?? [];
-  const slot = ordering.data && !slots.some((entry) => entry.id === pickedSlot) ? '' : pickedSlot;
+  const quoteQuery = useCartQuote(lines, { deliveryType, city: pickup ? null : city || null });
+  const quote: CartQuote | undefined = quoteQuery.data && quoteQuery.data.lines.length === lines.length ? quoteQuery.data : undefined;
+  const deliveryCharges = pickup ? 0 : quote?.deliveryCharges;
+  const unpriced = !pickup && (deliveryCharges === null || deliveryCharges === undefined);
+  const cityMissing = !pickup && !city;
   const closed = Boolean(ordering.data && !ordering.data.open);
-  const deliveryCharges = quote?.deliveryCharges;
-  const unpriced = deliveryCharges === null || (byDistance && deliveryCharges === undefined);
   const minimum = quote?.minimumOrderAmount ?? settings?.minimumOrderAmount ?? 0;
-  const shortfall = quote ? minimumOrderShortfall(quote.subtotal, minimum) : 0;
   const subtotal = quote?.subtotal ?? 0;
-  const plusDelivery = !quote || quote.deliveryCharges === null || toConfirm;
+  const shortfall = quote ? minimumOrderShortfall(subtotal, minimum) : 0;
+  const threshold = quote?.freeDeliveryThreshold ?? settings?.freeDeliveryThreshold ?? 0;
+  const plusDelivery = !pickup && (deliveryCharges === null || deliveryCharges === undefined);
   const total = quote ? (quote.total ?? quote.subtotal) : 0;
+  const deliveryPrice =
+    !pickup && quote && quote.deliveryCharges !== null ? (quote.deliveryCharges === 0 ? 'Free' : formatCurrency(quote.deliveryCharges)) : null;
   const instructionsCount = instructionsLength(instructions);
   const tooLong = instructionsCount > MAX_ORDER_INSTRUCTIONS;
-
-  const shop = quote?.storeLocation ?? settings?.storeLocation ?? null;
-  const radiusKm = quote?.deliveryMaxKm ?? settings?.deliveryMaxKm ?? null;
-  const placesEnabled = Boolean(settings?.placesEnabled);
-  const threshold = quote?.freeDeliveryThreshold ?? settings?.freeDeliveryThreshold ?? 0;
-  const flatCharge = quote?.deliveryCharge ?? settings?.deliveryCharge ?? null;
-  const normalCharge =
-    !urgent && quote && quote.deliveryCharges !== null && !toConfirm
-      ? quote.deliveryCharges === 0
-        ? 'Free'
-        : formatCurrency(quote.deliveryCharges)
-      : !byDistance && flatCharge != null
-        ? formatCurrency(flatCharge)
-        : null;
-  const urgentChargeValue = quote?.urgentCharge ?? settings?.urgentCharge ?? null;
-  const fixedLine =
-    !byDistance && flatCharge != null
-      ? `A fixed delivery charge of ${formatCurrency(flatCharge)}${threshold > 0 ? `; free on orders of ${formatCurrency(threshold)} or more` : ''}.`
-      : null;
 
   const showTop = (message: string, list: string[] = []) => {
     setError(message);
@@ -193,10 +163,9 @@ export function CheckoutScreen() {
 
   const pickAddress = (entry: SavedAddress) => {
     setSavedId(entry.id);
-    setForm((current) => ({ ...current, address: entry.address }));
-    setFieldErrors((current) => ({ ...current, address: undefined }));
-    if (entry.location) setLocation(entry.location);
-    setPlace(entry.place);
+    setSavedCity(entry.city);
+    setForm((current) => ({ ...current, address: entry.address, city: entry.city ?? '' }));
+    setFieldErrors((current) => ({ ...current, address: undefined, city: undefined }));
   };
 
   const forgetAddress = async (entry: SavedAddress) => {
@@ -217,9 +186,14 @@ export function CheckoutScreen() {
     if (result.kind === 'placed') {
       placed.current = true;
       if (result.guestToken) await saveGuestToken(result.orderId, result.guestToken);
-      // "Save this address to my account": after the order, and never in its way.
-      if (current.customer && saveThis && savedId === null && (addresses.data?.length ?? 0) < 5) {
-        await saveAddress({ label: label.trim() || 'Home', address: form.address, place, location }).catch(() => null);
+      // The customer's address: saved when asked, or given its city; after the order, never in its way.
+      const sentCity = current.body.shippingAddress.city;
+      if (current.customer && current.body.deliveryType === 'delivery' && sentCity) {
+        if (saveThis && savedId === null && (addresses.data?.length ?? 0) < 5) {
+          await saveAddress({ label: label.trim() || 'Home', address: current.body.shippingAddress.address ?? '', city: sentCity }).catch(() => null);
+        } else if (savedId !== null && savedNeedsCity) {
+          await setAddressCity(savedId, sentCity).catch(() => null);
+        }
       }
       clearCart();
       setAttempt(null);
@@ -235,9 +209,8 @@ export function CheckoutScreen() {
     // A refusal or a server error: the attempt is over (no order was made); a new tap makes a new key.
     setAttempt(null);
     const failure = result.error;
-    if (failure.code === 'store_closed' || failure.code === 'slot_unavailable') {
-      showTop(serverMessage(failure) ?? SLOT_MESSAGES.unavailable);
-      if (failure.code === 'slot_unavailable') setSlot('');
+    if (failure.code === 'store_closed') {
+      showTop(serverMessage(failure) ?? userMessage(failure, PLACE_ORDER));
       void ordering.refetch();
       return;
     }
@@ -256,40 +229,26 @@ export function CheckoutScreen() {
     setError(null);
     setProblems([]);
     setLoginRequired(false);
-    setLocationError(null);
-    setSlotError(null);
-    const contact = (customer ? validateCustomerContact(form) : validateGuestContact(form)).errors;
-    const fields = fieldErrorsOf(contact);
-    setFieldErrors(fields);
-    const missingSlot = urgent && !slot;
-    if (missingSlot) setSlotError(SLOT_REQUIRED);
-    if (contact.length > 0 || missingSlot || tooLong) {
+    const details = { ...form, city };
+    const rules = { pickup, cities: citiesLoaded ? cityList : null };
+    const checked = customer ? validateCustomerContact(details, rules) : validateGuestContact(details, rules);
+    setFieldErrors(fieldErrorsOf(checked.errors));
+    if (checked.errors.length > 0 || !checked.contact || tooLong) {
       scroll.current?.scrollTo({ y: 0, animated: true });
-      return;
-    }
-    // Without a map there may be no pin: the order then goes without one, for the shop to price.
-    if (byDistance && !location && !mapUnavailable) {
-      setLocationError(NEEDS_LOCATION);
       return;
     }
     const note = parseOrderInstructions(instructions);
     if (note.error) return;
     setSubmitting(true);
     try {
-      // The shop open today and the chosen time still on offer, asked again just before ordering.
+      // The shop open today, asked again just before ordering.
       const now = (await ordering.refetch()).data;
       if (now && !now.open) {
         showTop(closedMessage(now));
         return;
       }
-      if (urgent && now && !now.options.some((entry) => entry.id === slot)) {
-        setSlot('');
-        showTop(SLOT_MESSAGES.unavailable);
-        return;
-      }
-      // Prices and stock checked once more: the order sends exactly what this quote says.
-      const options = { deliveryLocation: location, deliveryOption: chosenOption, noDeliveryPin: mapUnavailable };
-      const latest = await fetchQuote(lines, options);
+      // Prices, stock and the delivery charge once more: the order sends exactly what this quote says.
+      const latest = await fetchQuote(lines, { deliveryType, city: pickup ? null : city });
       if (!latest.ok) {
         showTop(
           CART_CHANGED,
@@ -298,34 +257,25 @@ export function CheckoutScreen() {
         return;
       }
       if (minimumOrderShortfall(latest.subtotal, latest.minimumOrderAmount) > 0) {
-        showTop(minimumOrderMessage(latest.minimumOrderAmount ?? 0, latest.subtotal));
+        showTop(minimumOrderMessage(latest.minimumOrderAmount, latest.subtotal));
         return;
       }
-      const notDelivered = deliveryProblem(latest, location);
-      if (notDelivered) {
-        showTop(notDelivered);
+      if (latest.deliveryCharges === null) {
+        showTop(latest.delivery.message ?? CITY_MESSAGES.required);
         return;
       }
-      const contactOk = (customer ? validateCustomerContact(form) : validateGuestContact(form)).contact;
-      const pin: Partial<OrderBody> =
-        latest.deliveryPricing !== 'flat' && location
-          ? { deliveryLocation: location, ...(place && { deliveryPlace: place }) }
-          : latest.deliveryPricing !== 'flat' && mapUnavailable
-            ? { noDeliveryPin: true }
-            : {};
+      const contact = checked.contact;
       const body: OrderBody = {
         ...(!customer && { guest: true as const }),
         items: lines.map(orderItem),
         shippingAddress: {
-          name: contactOk?.name ?? form.name.trim(),
-          email: contactOk?.email ?? '',
-          phone: contactOk?.phone ?? form.phone,
-          address: contactOk?.address ?? form.address.trim(),
+          name: contact.name,
+          email: contact.email ?? '',
+          phone: contact.phone,
+          ...(!pickup && { address: contact.address ?? form.address.trim(), city: contact.city ?? city }),
         },
         paymentMethod: 'cod',
-        deliveryOption: chosenOption,
-        ...(urgent && { deliverySlot: slot }),
-        ...pin,
+        deliveryType,
         ...(note.instructions && { instructions: note.instructions }),
         subtotal: latest.subtotal,
         deliveryCharges: latest.deliveryCharges,
@@ -341,7 +291,7 @@ export function CheckoutScreen() {
     }
   };
 
-  const disabled = !online || submitting || closed || unpriced || shortfall > 0 || (urgent && slots.length === 0);
+  const disabled = !online || submitting || closed || shortfall > 0 || (unpriced && !cityMissing);
 
   return (
     <Screen header={<ScreenHeader title="Checkout" back />} testID="screen-checkout">
@@ -366,69 +316,54 @@ export function CheckoutScreen() {
             {closedMessage(ordering.data)}
           </Notice>
         ) : null}
-        <ShippingCard
-          guest={!customer}
-          form={form}
-          errors={fieldErrors}
-          onChange={change}
-          addresses={customer ? (addresses.data ?? []) : []}
-          savedId={savedId}
-          onPick={pickAddress}
-          onRemove={(entry) => void forgetAddress(entry)}
-          saveThis={saveThis}
-          onSaveThis={setSaveThis}
-          label={label}
-          onLabel={setLabel}
-        />
-        {byDistance ? (
-          <LocationCard
-            shop={shop}
-            radiusKm={radiusKm}
-            placesEnabled={placesEnabled}
-            location={location}
-            onPin={(point, picked) => {
-              setLocation(point);
-              setPlace(picked ?? null);
-              setLocationError(null);
-            }}
-            showMap={showMap}
-            onMapFailed={onMapFailed}
-            error={locationError}
-            result={
-              <LocationResult
-                charge={quote && !toConfirm ? quote.deliveryCharges : null}
-                distanceKm={quote?.delivery.distanceKm ?? null}
-                toConfirm={Boolean(toConfirm)}
-                problem={quote && location ? deliveryProblem(quote, location) : null}
-              />
-            }
+        <DetailsCard guest={!customer} form={form} errors={fieldErrors} onChange={change} />
+        <DeliveryChoice
+          value={deliveryType}
+          onChange={(next) => {
+            setChosenType(next);
+            setError(null);
+          }}
+          deliveryAvailable={deliveryAvailable}
+          deliveryPrice={deliveryPrice}
+          pickup={settings?.pickup}
+          hours={settings?.storeHours}
+        >
+          <DeliveryFields
+            customer={customer}
+            form={form}
+            errors={fieldErrors}
+            onChange={change}
+            cities={cityNames}
+            city={city}
+            cityHint={cityHint}
+            addresses={customer ? (addresses.data ?? []) : []}
+            savedId={savedId}
+            onPick={pickAddress}
+            onRemove={(entry) => void forgetAddress(entry)}
+            saveThis={saveThis}
+            onSaveThis={setSaveThis}
+            label={label}
+            onLabel={setLabel}
           />
-        ) : null}
-        <DeliveryCard
-          option={chosenOption}
-          onOption={(next) => {
-            setOption(next);
-            setSlotError(null);
-          }}
-          urgentOffered={urgentOffered}
-          urgentBlocked={outside}
-          normalCharge={normalCharge}
-          urgentCharge={urgentChargeValue != null ? formatCurrency(urgentChargeValue) : null}
-          fixedLine={fixedLine}
-          slots={slots}
-          slotsLoading={ordering.isPending && online}
-          slot={slot}
-          onSlot={(id) => {
-            setSlot(id);
-            setSlotError(null);
-          }}
-          slotError={slotError}
-        />
+          {quoteQuery.isError && online ? (
+            <Text style={styles.problem}>
+              {`${userMessage(quoteQuery.error, { action: 'check the prices and stock of your cart' })} `}
+              <Text style={styles.link} accessibilityRole="button" onPress={() => void quoteQuery.refetch()}>
+                Try again
+              </Text>
+            </Text>
+          ) : null}
+        </DeliveryChoice>
         <View style={styles.card}>
           <Text style={type.cardTitle} accessibilityRole="header">
             Payment method
           </Text>
-          <RadioRow label="Cash on delivery (COD)" hint="Pay when your order is delivered" selected onPress={() => {}} />
+          <RadioRow
+            label={pickup ? 'Cash at pickup' : 'Cash on delivery (COD)'}
+            hint={pickup ? 'Pay when you collect your order' : 'Pay when your order is delivered'}
+            selected
+            onPress={() => {}}
+          />
         </View>
         <View style={styles.card}>
           <TextField
@@ -444,8 +379,8 @@ export function CheckoutScreen() {
           />
         </View>
         {shortfall > 0 ? (
-          <Notice tone="warning" title={`Minimum order ${formatCurrency(minimum)}`}>
-            {minimumOrderHint(minimum, subtotal)}
+          <Notice tone="info" title={`Minimum order ${formatCurrency(minimum)}`}>
+            {`${minimumOrderHint(minimum, subtotal)} Delivery charges don't count toward it.`}
           </Notice>
         ) : null}
         <View style={styles.card} testID="checkout-summary">
@@ -468,7 +403,8 @@ export function CheckoutScreen() {
           {quote ? (
             <BillRows
               subtotal={quote.subtotal}
-              delivery={deliveryText(quote, location)}
+              delivery={deliveryText(pickup, deliveryCharges)}
+              deliveryNote={pickup ? 'Pickup from shop' : undefined}
               roundingAdjustment={quote.roundingAdjustment}
               total={total}
               plusDelivery={plusDelivery}
@@ -478,6 +414,9 @@ export function CheckoutScreen() {
             <Text style={[type.small, styles.muted]} accessibilityLiveRegion="polite">
               Checking prices and stock…
             </Text>
+          ) : null}
+          {quote && !pickup && threshold > 0 && quote.subtotal < threshold ? (
+            <Text style={styles.free}>{`Add ${formatCurrency(threshold - quote.subtotal)} more for free delivery.`}</Text>
           ) : null}
         </View>
       </ScrollView>
@@ -497,6 +436,7 @@ export function CheckoutScreen() {
                 onPress={() => {
                   void quoteQuery.refetch();
                   void ordering.refetch();
+                  void citiesQuery.refetch();
                 }}
               />
               <Button label="Place order" size="lg" disabled style={styles.grow} />
@@ -542,6 +482,7 @@ const styles = StyleSheet.create({
   card: { gap: 12, padding: 16, borderRadius: 24, backgroundColor: colors.surface, ...shadowCard },
   noticeText: { ...font(600), fontSize: 14, lineHeight: 20, color: colors.navy },
   link: { ...font(800), color: colors.cobalt, textDecorationLine: 'underline' },
+  problem: { ...font(700), fontSize: 13, lineHeight: 18, color: colors.sale },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   thumb: { width: 44, height: 44, borderRadius: 12 },
   lineName: { ...font(800) },
@@ -549,6 +490,16 @@ const styles = StyleSheet.create({
   muted: { color: colors.inkMuted },
   soft: { color: colors.inkSoft },
   bold: { ...font(700), color: colors.navy },
+  free: {
+    ...font(600),
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.navy,
+    backgroundColor: colors.tintGreen,
+    borderRadius: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
   sticky: { gap: 10, paddingHorizontal: 16, paddingTop: 12, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },

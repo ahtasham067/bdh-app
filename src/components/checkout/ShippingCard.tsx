@@ -1,12 +1,15 @@
-// "Shipping information" (designs 13, 14, 14b; the website's checkout): a guest's "No account needed",
-// the full name, the email (optional), the phone (a Pakistani mobile), and the address; a logged-in
-// customer also picks one of the addresses they saved (it fills the address and its pin), removes one,
-// or saves this one ("Name it", at most 5 saved). Each field says what is wrong with it under it.
+// Who orders and, for a delivery, where (the website's checkout since courier delivery; designs 13, 14,
+// 14b for the look): "Your details" (a guest's "No account needed", the full name, the email
+// (optional), the phone: a Pakistani mobile), and under Delivery the customer's saved addresses (pick,
+// Remove; an address without a listed city asks for one), "City *" from the courier's list, "Address *",
+// and "Save this address to my account" with "Name it" (at most 5). Each field says what is wrong under it.
 import { router } from 'expo-router';
 import { X } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { MAX_SAVED_ADDRESSES, type SavedAddress } from '@/api/checkout';
+import { CityPicker } from '@/components/checkout/CityPicker';
+import { savedAddressLine } from '@/components/checkout/DeliveryChoice';
 import { Checkbox, RadioCard } from '@/components/ui/Choice';
 import { IconButton } from '@/components/ui/IconButton';
 import { TextField } from '@/components/ui/TextField';
@@ -19,44 +22,31 @@ export interface ContactForm {
   email: string;
   phone: string;
   address: string;
+  /** What was chosen (or saved, or remembered); sent only when it is a city of the list. */
+  city: string;
 }
 
 export type FieldErrors = Partial<Record<keyof ContactForm, string>>;
 
 export const SAVE_LIMIT_MESSAGE = 'You can save at most 5 addresses. Remove one first.';
+export const NO_CITY_SAVED = 'No city saved: choose it below';
 
-export function ShippingCard({
+/** "Your details": the guest's note, the name, the email and the phone. */
+export function DetailsCard({
   guest,
   form,
   errors,
   onChange,
-  addresses,
-  savedId,
-  onPick,
-  onRemove,
-  saveThis,
-  onSaveThis,
-  label,
-  onLabel,
 }: {
   guest: boolean;
   form: ContactForm;
   errors: FieldErrors;
   onChange: (field: keyof ContactForm, value: string) => void;
-  addresses: SavedAddress[];
-  savedId: number | null;
-  onPick: (address: SavedAddress) => void;
-  onRemove: (address: SavedAddress) => void;
-  saveThis: boolean;
-  onSaveThis: (save: boolean) => void;
-  label: string;
-  onLabel: (label: string) => void;
 }) {
-  const full = addresses.length >= MAX_SAVED_ADDRESSES;
   return (
-    <View style={styles.card} testID="shipping-card">
+    <View style={styles.card} testID="details-card">
       <Text style={type.cardTitle} accessibilityRole="header">
-        Shipping information
+        Your details
       </Text>
       {guest ? (
         <Text style={[type.small, styles.soft]}>
@@ -90,30 +80,77 @@ export function ShippingCard({
         value={form.phone}
         onChangeText={(value) => onChange('phone', value)}
         error={errors.phone}
+        placeholder="0300 1234567"
         hint="A Pakistani mobile number, like 0300 1234567"
         keyboardType="phone-pad"
         autoComplete="tel"
         textContentType="telephoneNumber"
       />
-      {!guest && addresses.length > 0 ? (
+    </View>
+  );
+}
+
+/** Under Delivery: the saved addresses (customers), the city, the address, and saving this one. */
+export function DeliveryFields({
+  customer,
+  form,
+  errors,
+  onChange,
+  cities,
+  city,
+  cityHint,
+  addresses,
+  savedId,
+  onPick,
+  onRemove,
+  saveThis,
+  onSaveThis,
+  label,
+  onLabel,
+}: {
+  customer: boolean;
+  form: ContactForm;
+  errors: FieldErrors;
+  onChange: (field: keyof ContactForm, value: string) => void;
+  cities: readonly string[];
+  /** The chosen city as the list writes it; '' for none. */
+  city: string;
+  cityHint: string | null;
+  addresses: SavedAddress[];
+  savedId: number | null;
+  onPick: (address: SavedAddress) => void;
+  onRemove: (address: SavedAddress) => void;
+  saveThis: boolean;
+  onSaveThis: (save: boolean) => void;
+  label: string;
+  onLabel: (label: string) => void;
+}) {
+  const full = addresses.length >= MAX_SAVED_ADDRESSES;
+  return (
+    <>
+      {customer && addresses.length > 0 ? (
         <View style={styles.saved} accessibilityLabel="Saved addresses">
           <Text style={type.label}>Your saved addresses</Text>
           {addresses.map((entry) => (
-            <RadioCard
-              key={entry.id}
-              title={entry.label}
-              sub={entry.address}
-              selected={savedId === entry.id}
-              onPress={() => onPick(entry)}
-              right={
-                <IconButton label={`Remove saved address ${entry.label}`} background="transparent" onPress={() => onRemove(entry)}>
-                  <X size={18} color={colors.inkMuted} strokeWidth={2} />
-                </IconButton>
-              }
-            />
+            <View key={entry.id} style={styles.savedRow}>
+              <RadioCard
+                title={entry.label}
+                sub={savedAddressLine(entry.address, entry.city)}
+                selected={savedId === entry.id}
+                onPress={() => onPick(entry)}
+                style={styles.grow}
+                right={
+                  <IconButton label={`Remove saved address ${entry.label}`} background="transparent" onPress={() => onRemove(entry)}>
+                    <X size={18} color={colors.inkMuted} strokeWidth={2} />
+                  </IconButton>
+                }
+              />
+              {!entry.city ? <Text style={styles.error}>{NO_CITY_SAVED}</Text> : null}
+            </View>
           ))}
         </View>
       ) : null}
+      <CityPicker cities={cities} value={city} onChange={(value) => onChange('city', value)} error={errors.city} hint={cityHint} />
       <TextField
         label="Address *"
         value={form.address}
@@ -124,14 +161,14 @@ export function ShippingCard({
         autoComplete="street-address"
         textContentType="fullStreetAddress"
       />
-      {!guest && savedId === null ? (
+      {customer && savedId === null ? (
         <>
           <Checkbox label="Save this address to my account" checked={saveThis} onChange={onSaveThis} />
           {saveThis && full ? <Text style={styles.error}>{SAVE_LIMIT_MESSAGE}</Text> : null}
           {saveThis && !full ? <TextField label="Name it" hint="Like Home or Office" value={label} onChangeText={onLabel} maxLength={40} /> : null}
         </>
       ) : null}
-    </View>
+    </>
   );
 }
 
@@ -140,5 +177,7 @@ const styles = StyleSheet.create({
   soft: { color: colors.inkSoft },
   link: { ...font(800), color: colors.cobalt, textDecorationLine: 'underline' },
   saved: { gap: 8 },
+  savedRow: { gap: 4 },
+  grow: { flexGrow: 1 },
   error: { ...font(700), fontSize: 13, lineHeight: 18, color: colors.sale },
 });

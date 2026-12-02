@@ -11,8 +11,10 @@ import { colors } from '@/theme/tokens';
 
 export interface BillProps {
   subtotal: number;
-  /** "₨150", "Free", "₨61.50 (4.1 km)", "To be confirmed". */
+  /** "₨240.12", "Free", "Choose your city", "At checkout", "To be confirmed". */
   delivery: string;
+  /** A line under "Delivery charges" ("Pickup from shop"). */
+  deliveryNote?: string;
   roundingAdjustment?: number | null;
   /** The total to show: the server's, or the subtotal while delivery isn't priced (with `plusDelivery`). */
   total: number;
@@ -23,12 +25,12 @@ export interface BillProps {
 /** "₨1,110 + delivery" or "₨1,171". */
 export const totalText = (total: number, plusDelivery = false) => `${formatCurrency(total)}${plusDelivery ? ' + delivery' : ''}`;
 
-export function BillRows({ subtotal, delivery, roundingAdjustment, total, plusDelivery = false, testID }: BillProps) {
+export function BillRows({ subtotal, delivery, deliveryNote, roundingAdjustment, total, plusDelivery = false, testID }: BillProps) {
   const rounding = roundingAdjustment != null && toPaisa(roundingAdjustment) !== 0 ? roundingAdjustment : null;
   return (
     <View style={styles.bill} testID={testID}>
       <Row label="Subtotal" value={formatCurrency(subtotal)} />
-      <Row label="Delivery charges" value={delivery} />
+      <Row label="Delivery charges" value={delivery} note={deliveryNote} />
       {rounding !== null ? <Row label={ROUNDING_LABEL} value={formatAdjustment(rounding)} /> : null}
       <View style={[styles.row, styles.totalRow]} accessible accessibilityLabel={`Total, ${totalText(total, plusDelivery)}`}>
         <Text style={styles.total}>Total</Text>
@@ -38,10 +40,13 @@ export function BillRows({ subtotal, delivery, roundingAdjustment, total, plusDe
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <View style={styles.row} accessible accessibilityLabel={`${label}, ${value}`}>
-      <Text style={styles.label}>{label}</Text>
+    <View style={styles.row} accessible accessibilityLabel={`${label}${note ? `, ${note}` : ''}, ${value}`}>
+      <View style={styles.labels}>
+        <Text style={styles.label}>{label}</Text>
+        {note ? <Text style={styles.note}>{note}</Text> : null}
+      </View>
       <Text style={styles.value}>{value}</Text>
     </View>
   );
@@ -50,7 +55,9 @@ function Row({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   bill: { gap: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
-  label: { ...font(600), fontSize: 15, lineHeight: 20, color: colors.inkSoft, flexShrink: 1 },
+  labels: { flexShrink: 1 },
+  label: { ...font(600), fontSize: 15, lineHeight: 20, color: colors.inkSoft },
+  note: { ...font(600), fontSize: 13, lineHeight: 18, color: colors.inkMuted },
   value: { ...font(800), fontSize: 15, lineHeight: 20, color: colors.navy, textAlign: 'right' },
   totalRow: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10, marginTop: 2 },
   total: { ...font(900), fontSize: 18, lineHeight: 24, color: colors.navy },

@@ -31,12 +31,11 @@ const quote = (overrides: Record<string, unknown> = {}) => ({
   ok: true,
   lines: [quotedLine(4, 'Geometry Box', 100, 4), quotedLine(7, 'Red Notebook', 120, 4)],
   subtotal: 880,
-  deliveryCharges: 150,
-  roundingAdjustment: 0,
-  total: 1030,
-  delivery: { status: 'priced', distanceKm: null },
-  deliveryPricing: 'flat',
-  deliveryCharge: 150,
+  deliveryCharges: null,
+  roundingAdjustment: null,
+  total: null,
+  deliveryType: 'delivery',
+  delivery: { status: 'needs_city', city: null, free: false, message: 'Please choose your city from the list, so we can work out the delivery charge.' },
   freeDeliveryThreshold: 2000,
   minimumOrderAmount: 0,
   ...overrides,
@@ -66,14 +65,17 @@ test('an empty cart says so, with Continue shopping', async () => {
   expect(router.navigate).toHaveBeenCalledWith('/products');
 });
 
-test('the lines, the server’s bill, the delivery rule and Proceed to checkout', async () => {
+test('the lines, the server’s bill, the delivery notes and Proceed to checkout', async () => {
   fill();
   serveApi({ 'POST /api/cart/quote': quote(), '/api/ordering': open });
   await renderWithProviders(<CartScreen />);
-  expect(await screen.findByLabelText('Delivery charges, ₨150')).toBeOnTheScreen();
+  expect(await screen.findByLabelText('Delivery charges, At checkout')).toBeOnTheScreen();
   expect(screen.getByLabelText('Subtotal, ₨880')).toBeOnTheScreen();
-  expect(screen.getAllByLabelText('Total, ₨1,030').length).toBeGreaterThan(0);
-  expect(screen.getByText('Delivery ₨150; free on orders of ₨2,000 or more')).toBeOnTheScreen();
+  expect(screen.getAllByLabelText('Total, ₨880 + delivery').length).toBeGreaterThan(0);
+  expect(screen.getByText('Add ₨1,120 more for free delivery.')).toBeOnTheScreen();
+  expect(screen.getByText("Delivery: worked out at checkout from your city and your parcel's weight; free on orders of ₨2,000 or more")).toBeOnTheScreen();
+  expect(screen.getByText('Delivery will be available within 7 days')).toBeOnTheScreen();
+  expect(screen.getByText('Or pick up from our shop (Urdu Bazar, Sahiwal) for free')).toBeOnTheScreen();
   expect(screen.getByText('Cash on delivery available')).toBeOnTheScreen();
   expect(screen.queryByText('Rounding adjustment')).toBeNull();
   const line = within(screen.getByTestId('cart-line-1'));

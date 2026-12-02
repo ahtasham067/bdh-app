@@ -1,7 +1,7 @@
 // The catalog calls (API_CONTRACT "Endpoints the app uses"): products, categories, brands, the store's
 // hours and today's ordering status. Products are typed as the website's own client reads them
 // (lib/client/purchase.ts `ProductJson`, components/ink/product-card.tsx `InkProduct`).
-import type { DeliverySettings } from '@/api/checkout';
+import type { PickupOutlet } from '@/api/checkout';
 import { api, call } from '@/api/client';
 import type { BrandCategory, BrandMatch, BrandSummary } from '@/lib/brands';
 import type { ProductJson } from '@/lib/client/purchase';
@@ -184,10 +184,14 @@ export async function fetchRelated(id: number, { signal }: Options = {}): Promis
 }
 
 /** What the catalog screens read of the store settings (GET /api/settings). */
-/** The store's public settings (GET /api/settings): delivery, the minimum order, hours and the switches. */
-export interface StoreSettings extends DeliverySettings {
+/** The store's public settings (GET /api/settings): free delivery, the minimum order, hours, the pickup outlet and the switches. */
+export interface StoreSettings {
+  /** Items subtotal from which delivery is free; 0: never. */
+  freeDeliveryThreshold?: number;
+  /** 0: no minimum. */
+  minimumOrderAmount?: number;
   storeHours?: StoreHours;
-  placesEnabled?: boolean;
+  pickup?: PickupOutlet;
   whatsappConfirmation?: boolean;
 }
 

@@ -1,36 +1,30 @@
 // The checkout calls (API_CONTRACT "Endpoints the app uses"; openapi Cart, Orders, Checkout helpers):
-// the cart quote, placing an order (with its Idempotency-Key), reading an order back (a customer's with
-// the token, a guest's with the order's link token in the body), the customer's saved addresses and
-// profile, and the place search. The server prices everything: the app shows its numbers and never
-// works out a price, a delivery charge or a total (BUSINESS_RULES "Money").
+// the courier's cities, the cart quote (delivery to a city, or pickup from the shop), placing an order
+// (with its Idempotency-Key), reading an order back (a customer's with the token, a guest's with the
+// order's link token in the body), and the customer's saved addresses and profile. The server prices
+// everything: the app shows its numbers and never works out a price, a delivery charge or a total
+// (BUSINESS_RULES "Money", "Delivery or pickup").
 import { api, authApi, call } from '@/api/client';
 import type { CartLine } from '@/cart/cart';
 import { orderItem } from '@/cart/cart';
-import type { DeliveryOption } from '@/lib/delivery-options';
+import type { DeliveryType } from '@/lib/delivery-type';
 
 type Options = { signal?: AbortSignal };
 
-export interface LatLng {
-  lat: number;
-  lng: number;
+/** Where a pickup order is collected (GET /api/settings `pickup`). */
+export interface PickupOutlet {
+  name: string;
+  area: string;
+  address: string;
+  mapsUrl: string;
+  note: string;
 }
 
-/** How delivery is priced, as /api/settings and every quote send it. */
-export interface DeliverySettings {
-  deliveryCharge?: number | null;
-  /** 0: no free delivery. */
-  freeDeliveryThreshold?: number | null;
-  deliveryPricing?: 'flat' | 'distance';
-  storeLocation?: LatLng | null;
-  deliveryBaseCharge?: number | null;
-  deliveryRatePerKm?: number | null;
-  deliveryMinCharge?: number | null;
-  /** The delivery area's radius, km from the shop. */
-  deliveryMaxKm?: number | null;
-  /** 0: no minimum. */
-  minimumOrderAmount?: number | null;
-  urgentEnabled?: boolean;
-  urgentCharge?: number | null;
+/** The courier's cities (GET /api/cities, Leopards' names, alphabetical); empty: pickup only. */
+export async function fetchCities({ signal }: Options = {}): Promise<string[]> {
+  const data = (await call(api.GET('/api/cities', { signal }))) as { cities?: { name?: unknown }[] };
+  const names = (data?.cities ?? []).map((city) => (typeof city?.name === 'string' ? city.name.trim() : '')).filter(Boolean);
+  return names;
 }
 
 /** A cart line as the server prices it now. */
@@ -53,34 +47,39 @@ export interface QuotedLine {
   priceChanged: boolean;
 }
 
-export type DeliveryStatus = 'priced' | 'needs_location' | 'to_confirm' | 'unavailable';
+/** priced, pickup, needs_city (none yet), unknown_city (not on the list), unavailable (no cities: pickup only). */
+export type DeliveryStatus = 'priced' | 'pickup' | 'needs_city' | 'unknown_city' | 'unavailable';
 
-export interface CartQuote extends DeliverySettings {
+export interface CartQuote {
   /** Every line can be ordered. */
   ok: boolean;
   lines: QuotedLine[];
   subtotal: number;
-  /** Null until delivery is priced (no pin yet, urgent not offered); 0 while the shop is to confirm it. */
+  /** Null until a listed city is chosen; 0 for pickup or a free delivery. */
   deliveryCharges: number | null;
   /** Only the total is rounded; this row shows when it isn't 0. */
   roundingAdjustment: number;
   /** Null while delivery isn't priced. */
   total: number | null;
+  deliveryType: DeliveryType;
+  /** Items subtotal from which delivery is free; 0: never. */
+  freeDeliveryThreshold: number;
+  /** 0: no minimum. */
+  minimumOrderAmount: number;
   delivery: {
     status: DeliveryStatus;
-    distanceKm: number | null;
-    maxKm: number | null;
-    problem: 'not_configured' | 'urgent_off' | 'urgent_outside' | null;
-    option: DeliveryOption | null;
+    /** The city as the list writes it. */
+    city: string | null;
+    /** Delivered free (the free-delivery amount reached). */
+    free: boolean;
     message: string | null;
   };
 }
 
 export interface QuoteOptions {
-  deliveryLocation?: LatLng | null;
-  deliveryOption?: DeliveryOption;
-  /** The map couldn't load: the shop confirms the charge. */
-  noDeliveryPin?: boolean;
+  deliveryType?: DeliveryType;
+  /** Delivery: a city of the list; left out until one is chosen. */
+  city?: string | null;
 }
 
 const lineOf = (line: Partial<QuotedLine>): QuotedLine => ({
@@ -101,16 +100,15 @@ const lineOf = (line: Partial<QuotedLine>): QuotedLine => ({
 });
 
 /** The quote request: the cart's lines as the website sends them, and the delivery the customer chose. */
-export function quoteRequest(lines: CartLine[], { deliveryLocation, deliveryOption, noDeliveryPin }: QuoteOptions = {}) {
+export function quoteRequest(lines: CartLine[], { deliveryType, city }: QuoteOptions = {}) {
   return {
     items: lines.map(orderItem),
-    ...(deliveryLocation && { deliveryLocation }),
-    ...(deliveryOption && { deliveryOption }),
-    ...(noDeliveryPin && !deliveryLocation && { noDeliveryPin: true }),
+    ...(deliveryType && { deliveryType }),
+    ...(deliveryType !== 'pickup' && city && { city }),
   };
 }
 
-/** The cart at today's prices and stock, with the bill (POST /api/cart/quote; 429 only with a pin). */
+/** The cart at today's prices and stock, with the bill (POST /api/cart/quote). */
 export async function fetchQuote(lines: CartLine[], options: QuoteOptions = {}, { signal }: Options = {}): Promise<CartQuote> {
   const body = quoteRequest(lines, options) as never;
   const data = (await call(api.POST('/api/cart/quote', { body, signal }))) as unknown as Partial<CartQuote> & { lines?: Partial<QuotedLine>[] };
@@ -123,22 +121,25 @@ export async function fetchQuote(lines: CartLine[], options: QuoteOptions = {}, 
     deliveryCharges: data.deliveryCharges ?? null,
     roundingAdjustment: Number(data.roundingAdjustment ?? 0),
     total: data.total ?? null,
+    deliveryType: data.deliveryType === 'pickup' ? 'pickup' : 'delivery',
+    freeDeliveryThreshold: Number(data.freeDeliveryThreshold ?? 0),
+    minimumOrderAmount: Number(data.minimumOrderAmount ?? 0),
     delivery: {
       status: delivery.status ?? 'priced',
-      distanceKm: delivery.distanceKm ?? null,
-      maxKm: delivery.maxKm ?? null,
-      problem: delivery.problem ?? null,
-      option: delivery.option ?? null,
+      city: delivery.city ?? null,
+      free: delivery.free === true,
       message: delivery.message ?? null,
     },
   };
 }
 
+/** Who receives it; a delivery also where (the address and a city of the list), a pickup neither. */
 export interface ShippingAddress {
   name: string;
   email?: string;
   phone: string;
-  address: string;
+  address?: string;
+  city?: string;
 }
 
 /** POST /api/orders's body (openapi OrderRequest), cash on delivery. */
@@ -147,11 +148,7 @@ export interface OrderBody {
   items: ReturnType<typeof orderItem>[];
   shippingAddress: ShippingAddress;
   paymentMethod: 'cod';
-  deliveryOption: DeliveryOption;
-  deliverySlot?: string;
-  deliveryLocation?: LatLng;
-  deliveryPlace?: string;
-  noDeliveryPin?: true;
+  deliveryType: DeliveryType;
   instructions?: string;
   /** The quote's numbers: they only let the server notice a change; it prices the order again. */
   subtotal: number;
@@ -191,8 +188,10 @@ export interface OrderDetails {
   id: string;
   userPhoneNumber?: string | null;
   items: OrderItem[];
-  shippingAddress: { name?: string; email?: string | null; phone?: string; address?: string; city?: string | null; zipCode?: string | null } | null;
+  shippingAddress: { name?: string; email?: string | null; phone?: string; address?: string | null; city?: string | null; zipCode?: string | null } | null;
   paymentMethod: string;
+  /** Orders placed since courier delivery; older ones leave it out. */
+  deliveryType?: DeliveryType;
   deliverySlot: string;
   subtotal: number;
   deliveryCharges: number;
@@ -243,13 +242,12 @@ export async function fetchMe({ signal }: Options = {}): Promise<Customer> {
   return data.user;
 }
 
-/** An address the customer saved at checkout (at most 5). */
+/** An address the customer saved at checkout (at most 5); null city: saved before cities. */
 export interface SavedAddress {
   id: number;
   label: string;
   address: string;
-  place: string | null;
-  location: LatLng | null;
+  city: string | null;
 }
 
 export const MAX_SAVED_ADDRESSES = 5;
@@ -259,40 +257,15 @@ export async function fetchAddresses({ signal }: Options = {}): Promise<SavedAdd
   return (Array.isArray(data) ? data : []) as SavedAddress[];
 }
 
-export async function saveAddress(entry: { label: string; address: string; place?: string | null; location?: LatLng | null }): Promise<SavedAddress> {
-  const body = { label: entry.label, address: entry.address, ...(entry.place && { place: entry.place }), ...(entry.location && { location: entry.location }) };
-  return (await call(authApi.POST('/api/addresses', { body }))) as unknown as SavedAddress;
+export async function saveAddress(entry: { label: string; address: string; city: string }): Promise<SavedAddress> {
+  return (await call(authApi.POST('/api/addresses', { body: entry }))) as unknown as SavedAddress;
+}
+
+/** Gives a saved address its city (one saved before cities, or whose city left the list). */
+export async function setAddressCity(id: number, city: string): Promise<SavedAddress> {
+  return (await call(authApi.PATCH('/api/addresses/{id}', { params: { path: { id } }, body: { city } }))) as unknown as SavedAddress;
 }
 
 export async function removeAddress(id: number): Promise<void> {
   await call(authApi.DELETE('/api/addresses/{id}', { params: { path: { id } } }));
-}
-
-/** A place search suggestion ("Farid Town" / "Sahiwal, Pakistan"). */
-export interface PlaceSuggestion {
-  placeId: string;
-  label: string;
-  main: string;
-  secondary: string;
-}
-
-export interface PlaceDetails {
-  placeId: string;
-  address: string;
-  city: string | null;
-  lat: number;
-  lng: number;
-}
-
-/** Suggestions for a typed place (Pakistan); `enabled` false when the shop has no place search. */
-export async function searchPlaces(q: string, session: string, { signal }: Options = {}): Promise<{ enabled: boolean; suggestions: PlaceSuggestion[] }> {
-  const data = (await call(api.GET('/api/places/autocomplete', { params: { query: { q, session } }, signal }))) as {
-    enabled?: boolean;
-    suggestions?: PlaceSuggestion[];
-  };
-  return { enabled: data?.enabled !== false, suggestions: Array.isArray(data?.suggestions) ? data.suggestions : [] };
-}
-
-export async function fetchPlace(id: string, session: string, { signal }: Options = {}): Promise<PlaceDetails> {
-  return (await call(api.GET('/api/places/{id}', { params: { path: { id }, query: { session } }, signal }))) as unknown as PlaceDetails;
 }

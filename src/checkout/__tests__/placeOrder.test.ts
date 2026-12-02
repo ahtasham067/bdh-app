@@ -24,7 +24,7 @@ const body: OrderBody = {
   items: [notebook].map((line) => quoteRequest([line]).items[0]),
   shippingAddress: { name: 'Sara Ahmed', email: '', phone: '03001234567', address: 'House 12, Street 4, Farid Town, Sahiwal' },
   paymentMethod: 'cod',
-  deliveryOption: 'normal',
+  deliveryType: 'delivery',
   subtotal: 240,
   deliveryCharges: 150,
   total: 390,
@@ -33,8 +33,8 @@ const body: OrderBody = {
 const noWait = jest.fn(async (_ms: number) => {});
 beforeEach(() => noWait.mockClear());
 
-test('the quote request: the lines as the website sends them, the pin only when there is one', () => {
-  expect(quoteRequest([notebook, pencil], { deliveryOption: 'normal', noDeliveryPin: true })).toEqual({
+test('the quote request: the lines as the website sends them, the city only for a delivery', () => {
+  expect(quoteRequest([notebook, pencil], { deliveryType: 'delivery', city: 'Lahore' })).toEqual({
     items: [
       { id: 7, product_id: 7, name: 'Red Notebook', price: '120.0', image: undefined, quantity: 2 },
       {
@@ -50,11 +50,12 @@ test('the quote request: the lines as the website sends them, the pin only when 
         packSize: 10,
       },
     ],
-    deliveryOption: 'normal',
-    noDeliveryPin: true,
+    deliveryType: 'delivery',
+    city: 'Lahore',
   });
-  const pinned = quoteRequest([notebook], { deliveryLocation: { lat: 30.67, lng: 73.11 }, noDeliveryPin: true });
-  expect(pinned).toEqual({ items: expect.any(Array), deliveryLocation: { lat: 30.67, lng: 73.11 } });
+  // A pickup sends no city; no city yet sends none either.
+  expect(quoteRequest([notebook], { deliveryType: 'pickup', city: 'Lahore' })).toEqual({ items: expect.any(Array), deliveryType: 'pickup' });
+  expect(quoteRequest([notebook], { deliveryType: 'delivery', city: null })).toEqual({ items: expect.any(Array), deliveryType: 'delivery' });
 });
 
 test('a quote is read with safe defaults, the server numbers as they come', async () => {
@@ -66,13 +67,19 @@ test('a quote is read with safe defaults, the server numbers as they come', asyn
       deliveryCharges: 0,
       roundingAdjustment: -0.5,
       total: 599.5,
-      delivery: { status: 'to_confirm', distanceKm: null },
+      delivery: { status: 'needs_city', message: 'Please choose your city from the list, so we can work out the delivery charge.' },
       minimumOrderAmount: 1000,
     },
   });
   const quote = await fetchQuote([notebook]);
   expect(quote).toMatchObject({ ok: false, subtotal: 600, deliveryCharges: 0, roundingAdjustment: -0.5, total: 599.5, minimumOrderAmount: 1000 });
-  expect(quote.delivery).toEqual({ status: 'to_confirm', distanceKm: null, maxKm: null, problem: null, option: null, message: null });
+  expect(quote.delivery).toEqual({
+    status: 'needs_city',
+    city: null,
+    free: false,
+    message: 'Please choose your city from the list, so we can work out the delivery charge.',
+  });
+  expect(quote.deliveryType).toBe('delivery');
   expect(quote.lines[0]).toMatchObject({ available: 3, priceChanged: false, problems: ['Only 3 pieces of "Red Notebook" are available.'] });
   expect(servedRequests()[0].body).toEqual(quoteRequest([notebook]));
 });

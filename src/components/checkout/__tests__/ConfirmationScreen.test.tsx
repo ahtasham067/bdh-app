@@ -64,7 +64,7 @@ test('a guest’s order, read with its link’s token in the body, and Copy link
   expect(router.navigate).toHaveBeenCalledWith('/products');
 });
 
-test('a customer’s order with their session; the charge still to be confirmed', async () => {
+test('a customer’s older order with their session; its charge still to be confirmed', async () => {
   await saveSession({ token: 'customer-token', expiresAt: Math.floor(Date.now() / 1000) + 3600 });
   serveApi({
     'GET /api/orders/128': order({ guest: undefined, deliveryCharges: '0.0', deliveryChargePending: true, roundingAdjustment: undefined, total: 880 }),
@@ -77,7 +77,7 @@ test('a customer’s order with their session; the charge still to be confirmed'
       .find((entry) => entry.url.pathname === '/api/orders/128')!
       .headers.get('Authorization'),
   ).toBe('Bearer customer-token');
-  expect(screen.getByLabelText('Delivery charges, To be confirmed')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Delivery charges, To be confirmed by the shop')).toBeOnTheScreen();
   expect(screen.getByLabelText('Total, ₨880 + delivery')).toBeOnTheScreen();
   expect(screen.getByText('Delivery charges will be discussed. The shopkeeper will tell you.')).toBeOnTheScreen();
   expect(screen.queryByText(/WhatsApp message/)).toBeNull();
@@ -99,4 +99,27 @@ test('no guest token and no session: log in to see it', async () => {
   serveApi({});
   await renderWithProviders(<ConfirmationScreen />);
   expect(await screen.findByText('Please log in to see this order.')).toBeOnTheScreen();
+});
+
+test('a pickup order: the outlet instead of an address, and a free pickup', async () => {
+  await saveGuestToken('128', TOKEN);
+  serveApi({
+    'POST /api/orders/128/guest': order({
+      deliveryType: 'pickup',
+      deliverySlot: 'Pickup from shop',
+      deliveryCharges: '0.0',
+      roundingAdjustment: undefined,
+      total: 880,
+      shippingAddress: { name: 'Sara Ahmed', email: null, phone: '03001234567', address: null, city: null, zipCode: null },
+    }),
+    '/api/settings': { whatsappConfirmation: false },
+  });
+  await renderWithProviders(<ConfirmationScreen />);
+  expect(await screen.findByText('Order confirmed!')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Pickup from shop' })).toBeOnTheScreen();
+  expect(screen.getByTestId('pickup-details')).toBeOnTheScreen();
+  expect(screen.getByText('Delivery')).toBeOnTheScreen();
+  expect(screen.getAllByText('Pickup from shop').length).toBeGreaterThan(1);
+  expect(screen.getByLabelText('Delivery charges, Free (pickup)')).toBeOnTheScreen();
+  expect(screen.getByText('Sara Ahmed · 03001234567')).toBeOnTheScreen();
 });

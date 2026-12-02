@@ -1,5 +1,5 @@
 // The shop's four promises (components/home/trust-row.tsx; design trustRow()): two across in one white
-// box. Delivery and free delivery follow the store settings, as on the website.
+// box. Free delivery follows the store settings, as on the website.
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { StoreSettings } from '@/api/catalog';
@@ -14,7 +14,7 @@ export function trustItems(settings: StoreSettings | undefined) {
   const freeFrom = settings?.freeDeliveryThreshold ?? 0;
   return [
     { icon: CashIcon, title: 'Cash on delivery', text: 'Pay when it arrives' },
-    { icon: TruckIcon, title: 'Home delivery', text: settings?.urgentEnabled ? 'Urgent in Sahiwal, at your time' : 'Within 7 days' },
+    { icon: TruckIcon, title: 'Home delivery', text: 'All over Pakistan, within 7 days' },
     freeFrom > 0
       ? { icon: TagIcon, title: 'Free delivery', text: `On orders of ${formatCurrency(freeFrom)} or more` }
       : { icon: TagIcon, title: 'Fair prices', text: 'Discounts on everyday items' },

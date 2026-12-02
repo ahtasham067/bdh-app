@@ -25,19 +25,27 @@ Undo, "No longer available"). The cart, wishlist and preferences live on the pho
 catalog is kept by the offline cache rules (NON_FUNCTIONAL "What is cached"). The Account screens are M4.
 
 **M3 Cart and checkout (COD)** is done (branch `milestone/m3-cart-checkout`; the website's M0b order
-integrity is live): the Cart (the server's quote on every change: lines with their problems and the
-stock limit, the bill with the rounding adjustment, the delivery rule, the minimum order, a changed
-price taken and said, the day off, offline with the saved prices), Checkout in the website's order
-(Shipping information with the phone required and the email optional; a customer's details and saved
-addresses: pick, Remove, "Save this address to my account" with at most 5; Delivery location by
-distance: place search, the map with the delivery area and its full-screen view, "Use my current
-location"; Normal or Urgent delivery with the times by day; cash on delivery; instructions up to 500;
-the order summary), Place order (the quote and the shop's hours asked again first; one
-`Idempotency-Key` per tap, sent with the same body on every retry of a lost answer; "We couldn't
-confirm your order" with Try again; the schedule, minimum, several-reasons, 401 and 429 refusals;
-offline it waits), and the Order confirmation (guest: read with the link's token from the secure store,
-Copy link; customer: with the session; the WhatsApp note; the charge to be confirmed). Nothing of a
-checkout is kept on the phone but the cart and a guest's order token (secure store).
+integrity is live). It follows the website's checkout since courier delivery (December 2026):
+
+- **Cart:** the server's quote on every change, with each line's problems and stock limit, and the bill
+  with the rounding adjustment. Delivery reads "At checkout", or "Free" from the free-delivery amount.
+  Also: the delivery and pickup notes, the minimum order, a changed price taken and said, the day off,
+  and offline the saved prices.
+- **Checkout:**
+  - Your details: phone required, email optional; a customer's are filled in.
+  - Delivery or pickup: Delivery by courier to a city from the courier's list (searchable) and the
+    address, with a customer's saved addresses (pick, Remove, a city asked for when missing, "Save this
+    address to my account", at most 5). Or Pickup from shop, free, with the outlet, its Google Maps
+    link, the hours and the note.
+  - Cash on delivery, instructions up to 500, and the order summary.
+- **Place order:** the shop's hours and the quote are asked again first. One `Idempotency-Key` per tap,
+  sent with the same body on every retry of a lost answer; "We couldn't confirm your order" with Try
+  again. The closed-day, minimum, changed-charge, several-reasons, 401 and 429 refusals each show their
+  message. Offline it waits.
+- **Order confirmation:** a guest's is read with the link's token from the secure store, with Copy link;
+  a customer's with the session. A pickup shows the outlet; also the WhatsApp note.
+
+Nothing of a checkout is kept on the phone but the cart and a guest's order token (secure store).
 
 Known gaps:
 
@@ -46,9 +54,6 @@ Known gaps:
 - Right after Metro restarts, the development build can start before MMKV is ready. The app then keeps
   the cart and wishlist in memory, opens MMKV as soon as it can and merges them in (development menu,
   **Check saved data**). A reload fixes it at once.
-- The checkout's map needs a Google Maps SDK key and a new development build (see "The checkout's
-  map" below). Without it the map isn't drawn: place search and "Use my current location" still set
-  the pin, and with neither the order goes without one and the shop confirms the delivery charge.
 - A customer's checkout (their details, saved addresses, "View my orders") is tested with Jest; on the
   phone it needs logging in, which is M4. "Have one? Log in", "My orders" and "View my orders" open the
   Account tab until then. Links opening the app (a guest's Copy link) wait for the website's M0f.
@@ -194,62 +199,68 @@ wireless pairing. Other ways to run the flows:
 
 ### Check M3 on the phone
 
-The test stack must run on the website's `main` (with M0b). With it, `npm run api:lan` and
-`npm start` running, open BDH, then:
+The test stack must run on the website's `main` (with M0b and courier delivery). Its city list starts
+empty (then only Pickup works); give it some cities through its control server:
 
-1. **Cart**: add two products (one with a choice). The Cart tab shows the lines with their pictures
-   (or drawings), "₨X each", the stepper and the bin; the "Order summary" with Subtotal, Delivery
-   charges and Total from the server, the delivery rule and "Cash on delivery available"; Continue
-   shopping; the bar with the Total and **Proceed to checkout**. Change a quantity: the bill follows.
-   Remove every line: "Your cart is empty".
-2. **Checkout** (Proceed to checkout): Shipping information with "No account needed". Tap **Place
-   order** with the fields empty: each field says what is wrong. Fill in a name, `0300 1234567` and an
-   address of 10+ characters.
-3. **Delivery location** (only when the stack prices delivery by distance): without a Maps key there is
-   no map; type `Farid` in "Search your city or area" and pick a place: "Delivery ₨… (… km)". "Use my
-   current location" asks for the permission only now. Without a pin: "Delivery charges will be
-   discussed. The shopkeeper will tell you." and the Total reads "₨… + delivery".
-4. **Delivery**: Normal delivery "Within 7 days · ₨…"; Urgent delivery shows the times by day (Today,
-   Tomorrow); Place order without a time says "A delivery time slot is required to place your order."
+```bash
+curl -X POST http://127.0.0.1:4012/courier-cities -H 'Content-Type: application/json' \
+  -d '{"cities":[{"id":"1","name":"Sahiwal"},{"id":"2","name":"Lahore"},{"id":"7","name":"Okara"},{"id":"9","name":"Karachi"}]}'
+```
+
+With it, `npm run api:lan` and `npm start` running, open BDH, then:
+
+1. **Cart**: add two products (one with a choice). The Cart tab shows:
+   - the lines with their pictures (or drawings), "₨X each", the stepper and the bin;
+   - the "Order summary": Subtotal, "Delivery charges: At checkout", "Total ₨… + delivery";
+   - "Add ₨… more for free delivery." and the notes ("Delivery: worked out at checkout from your city and
+     your parcel's weight…", "Or pick up from our shop (Urdu Bazar, Sahiwal) for free", "Cash on
+     delivery available");
+   - Continue shopping, and the bar with **Proceed to checkout**.
+
+   Change a quantity: the bill follows. Remove every line: "Your cart is empty".
+
+2. **Checkout**: "Your details" with "No account needed". Tap **Place order** with everything empty: each
+   field says what is wrong, the city too. Fill in a name and `0300 1234567`.
+3. **Delivery**: tap "City *", type `lah` and pick Lahore. "Delivery charges" shows the server's charge
+   (e.g. ₨240.12), with the rounding adjustment and a whole-rupee Total. Type an address of 10+
+   characters.
+4. **Pickup from shop**: the outlet "Outlet 1, Urdu Bazar" with **Open in Google Maps**, the hours and
+   "We will call you when your order is ready to collect…"; no address or city; Delivery charges
+   "Free"; payment "Cash at pickup".
 5. **Order instructions**: the counter "n / 500".
-6. **Place order**: the button says "Placing order..."; then **Order confirmation**: "Order
-   confirmed!", "Thank you for your order · Order #N", the items, the shipping address with "Delivery
-   time slot" and "Payment method", the bill, "Keep this page's link…" with **Copy link** ("Link
-   copied"), Continue shopping, "What happens next?". The Cart tab's count is gone.
-7. **Offline**: with items in the cart, turn on airplane mode. The Cart says "Prices will be checked
-   when you're online." and the bar "You're offline. Connect to the internet to check prices and place
-   your order." with Proceed to checkout off; on Checkout, Place order is off with the same words and
-   Try again. Turn airplane mode off: the prices are checked again.
-8. **Day off** (an admin day off for today on the stack): the cart shows "The shop is closed today" and
+6. **Place order**: the button says "Placing order..."; then **Order confirmation**:
+   - "Order confirmed!" and "Thank you for your order · Order #N";
+   - the items; "Shipping address" with the address and city (a pickup: "Pickup from shop" with the
+     outlet); "Delivery" and "Payment method";
+   - the bill, then "Keep this page's link…" with **Copy link** ("Link copied"), Continue shopping, and
+     "What happens next?".
+
+   The Cart tab's count is gone.
+
+7. **No cities** (`curl -X POST http://127.0.0.1:4012/reset` brings the stack back to its seed): Delivery
+   says "Delivery is not available right now, please choose Pickup." and Pickup is chosen.
+8. **Offline**: with items in the cart, turn on airplane mode.
+   - The Cart says "Prices will be checked when you're online."
+   - The bar says "You're offline. Connect to the internet to check prices and place your order.", with
+     Proceed to checkout off.
+   - On Checkout, Place order is off with the same words and Try again.
+
+   Turn airplane mode off: the prices are checked again.
+
+9. **Day off** (an admin day off for today on the stack): the cart shows "The shop is closed today" and
    the dialog once; Proceed to checkout is off.
-
-### The checkout's map
-
-The map needs a Google Maps SDK key, which needs your Google Cloud account:
-
-1. Google Cloud console → a project → enable **Maps SDK for Android** → Credentials → **Create API
-   key**. Restrict it to Android apps: package `pk.bdh.app` and the SHA-1 of the development build
-   (`eas credentials -p android`, the development keystore's SHA-1); API restriction: Maps SDK for
-   Android. Set a daily quota.
-2. EAS: `eas env:create --name GOOGLE_MAPS_ANDROID_API_KEY --environment development --visibility sensitive`
-   (paste the key when asked; never into chat or git).
-3. Build and install a new development app: `eas build --profile development --platform android`.
-4. Only after the new app is installed, add `GOOGLE_MAPS_ANDROID_API_KEY=<the key>` to `.env.local`
-   and restart Metro with `npm start -- --clear` (the app draws the map only when this is set, and the
-   Android map stops the app if its build has no key).
 
 ## Environment
 
 Names only in git. Development values go in `.env.local`; build values in `eas.json` (per profile) or
 EAS environment variables (`eas env:create`, visibility "secret" for keys).
 
-| Name                                                     | What                                                                                                                                   |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `EXPO_PUBLIC_APP_ENV`                                    | `development`, `preview` or `production` (cleartext HTTP only in development)                                                          |
-| `EXPO_PUBLIC_API_BASE_URL`                               | The site; development: `http://<LAN IP>:3100` (`npm run lan:env`); https outside development (preview and production: not decided yet) |
-| `EXPO_PUBLIC_SENTRY_DSN`                                 | The `bdh-app` Sentry project's DSN; empty turns reporting off                                                                          |
-| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`      | Source-map upload at build (EAS env; the token as a secret)                                                                            |
-| `GOOGLE_MAPS_ANDROID_API_KEY`, `GOOGLE_MAPS_IOS_API_KEY` | The Maps SDK keys for the checkout's map (EAS env, sensitive; `.env.local` only once the build has it); empty: no map                  |
+| Name                                                | What                                                                                                                                   |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_APP_ENV`                               | `development`, `preview` or `production` (cleartext HTTP only in development)                                                          |
+| `EXPO_PUBLIC_API_BASE_URL`                          | The site; development: `http://<LAN IP>:3100` (`npm run lan:env`); https outside development (preview and production: not decided yet) |
+| `EXPO_PUBLIC_SENTRY_DSN`                            | The `bdh-app` Sentry project's DSN; empty turns reporting off                                                                          |
+| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Source-map upload at build (EAS env; the token as a secret)                                                                            |
 
 Build profiles (`eas.json`): `development` (dev client, APK), `preview` and `production` (store builds;
 they refuse to build until `EXPO_PUBLIC_API_BASE_URL` is an https address), and `e2e` (test only:
@@ -298,8 +309,8 @@ src/
   checkout/           the checkout's queries and Place order (one Idempotency-Key per tap, retries)
   components/         ui/ (the design kit), home/, catalog/ (lists, filters), product/ (cards,
                       gallery, picker, options sheet), search/, wishlist/, cart/ (cart, bill),
-                      checkout/ (checkout, location, confirmation), headers, tab bar
-  config/             EXPO_PUBLIC_* settings, whether the build can draw the map
+                      checkout/ (checkout, city picker, delivery or pickup, confirmation), headers, tab bar
+  config/             EXPO_PUBLIC_* settings
   navigation/         the website's pages and the phone's apps (calls, WhatsApp, maps)
   offline/            NetInfo state, query client, cache rules and picture cache
   observability/      Sentry with scrubbing, development-menu tools
@@ -322,15 +333,20 @@ the cart count, the product gallery (5, 1 and no pictures; the large view and zo
 description, products that are gone, the wishlist with Undo, offline browsing, pictures loading lazily
 at their sizes, and small and large phone layouts.
 
-From M3: a COD order from the Home screen to the confirmation (smoke), the cart count across screens
-and restarts, the bill (paisa, the rounding adjustment only when it isn't ₨0), the minimum order (hint,
-checkout held, the server's refusal), delivery (fixed charge, free threshold, distance pricing, outside
-the area "to be confirmed", COD only, the map unavailable as `noDeliveryPin`), the schedule (normal and
-urgent, the times, `slot_unavailable` reload, the day-off notice and refusal), instructions (500 and the
-counter), the guest checkout (validation, the order, the confirmation through the guest token, Copy link
-opening the same order, no "View my orders"), errors (a session that ended at Place order, Try again),
-the WhatsApp note, visibility (a deleted product refused in the cart), offline checkout, the idempotent
-retry (a time-out after the server took the order: the same `orderId`, one order, stock taken once), a
-price change between the quote and the order, saved addresses (pick, Remove, a sixth refused), pictures
-in the cart, checkout and confirmation (the one saved with the line or order), large text at 200%, and a
-phone without Google Play services (place search and "to be confirmed").
+From M3:
+
+- **Ordering:** a COD order from the Home screen to the confirmation (smoke); the cart count across
+  screens and restarts; the bill (paisa, the rounding adjustment only when it isn't ₨0); the minimum
+  order (hint, checkout held, the server's refusal).
+- **Delivery and pickup:** no city means "Choose your city"; a city gives the server's charge; the free
+  amount makes it Free; a city not on the list is refused; no cities means pickup only; pickup is free
+  with the outlet; a changed charge is refused and re-quoted. Also the day-off notice and refusal.
+- **Checkout details:** instructions (500 and the counter); the guest checkout (validation, the order,
+  the confirmation through the guest token, Copy link opening the same order, no "View my orders");
+  errors (a session that ended at Place order, Try again); the WhatsApp note; visibility (a deleted
+  product refused in the cart); offline checkout.
+- **Robustness:** the idempotent retry (a time-out after the server took the order: the same `orderId`,
+  one order, stock taken once); a price change between the quote and the order; saved addresses (pick,
+  Remove, a sixth refused, a missing city added after the order).
+- **Display:** pictures in the cart, checkout and confirmation (the one saved with the line or order),
+  and large text at 200%.

@@ -37,7 +37,6 @@ This list covers the accounts, keys, decisions and store material that need the 
 | **Expo account + EAS**      | Builds, store submission, over-the-air updates, CI                                                        | The free plan is enough to start. Invite the developer to the Expo organisation.                                                                                       |
 | **Firebase project**        | **Android push delivery only (FCM)**                                                                      | Add the Android app `pk.bdh.app` and upload the **service-account JSON** to EAS (`eas credentials`). Don't turn on Analytics, Crashlytics, Firestore or Firebase Auth. |
 | **APNs key (.p8)**          | iOS push                                                                                                  | Created in the Apple Developer account (Keys), or by EAS during the first iOS build. Stored in EAS only.                                                               |
-| **Google Cloud (Maps)**     | The in-app map                                                                                            | Two **new** keys: Maps SDK for Android (restricted to `pk.bdh.app` and the SHA-1 fingerprints) and Maps SDK for iOS (restricted to the bundle ID). Set daily quotas.   |
 | **Sentry** (free plan)      | Crash and error emails                                                                                    | **You create it**; the developer asks first ([section 6](#6-sentry-and-error-emails)).                                                                                 |
 | **Expo push access token**  | The server's push sender (NEW)                                                                            | Created in the Expo account; goes to Vercel as `EXPO_ACCESS_TOKEN` (production only).                                                                                  |
 
@@ -64,7 +63,6 @@ This list covers the accounts, keys, decisions and store material that need the 
 - New apps always use **Play App Signing**: Google holds the app signing key, and EAS creates the upload key. Keep a backup ([section 8](#8-signing-keys)).
 - After the first upload:
   - copy the **app signing key SHA-256** (Test and release → App integrity → App signing) into `public/.well-known/assetlinks.json`
-  - copy the **SHA-1** into the Android Maps key's restriction
 
 **What you must do** (Google's current rules for **new personal accounts**, read on 20 November 2026 in the Play Console Help pages listed below; the Console itself is the final word):
 
@@ -128,7 +126,6 @@ Decided: sign-up stays exactly as on the website, and no production Supabase set
 - **Your to-do: the real map pin and the street addresses.**
   - The shop pin `STORE_PIN` (30.6682, 73.1114) is a placeholder in the centre of Sahiwal.
   - The three outlet pins above are stored but unconfirmed: they are within about 70 m of each other.
-  - The delivery area's centre is set separately, in **Admin → Settings**, once the pin is known.
 
 <a id="sentry-and-error-emails"></a>
 

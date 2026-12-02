@@ -413,7 +413,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Delivery settings, opening hours and feature flags */
+        /** Free delivery and minimum order, opening hours, the pickup outlet and feature flags */
         get: {
             parameters: {
                 query?: never;
@@ -449,7 +449,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether the shop takes orders today, and the delivery times on offer (shop clock, Asia/Karachi) */
+        /**
+         * Whether the shop takes orders today (shop clock, Asia/Karachi)
+         * @description Checkout reads only `open`, `message`, `nextOpenDate` and `nextOpenLabel`: customers no longer choose a
+         *     delivery time (`options` are for staff's phone orders). A closed day refuses every customer order
+         *     with 422 `code: store_closed`.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -579,8 +584,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * The cart priced now by the server (lines, stock, delivery, rounded bill)
-         * @description Anyone may ask. With `deliveryLocation` it may ask Google Routes, so it is rate-limited per IP (120 an hour).
+         * The cart priced now by the server (lines, stock, delivery to a city or pickup, rounded bill)
+         * @description Anyone may ask; priced from the database alone, so not rate-limited. Delivery is by courier to a city from
+         *     `GET /api/cities`, priced from the courier's rate card by the parcel's weight and the city (the cheapest
+         *     service, with fuel surcharge and GST), and free from `freeDeliveryThreshold`; pickup from the shop is
+         *     free. The quote never names the courier service, the weight or a delivery time.
          */
         post: {
             parameters: {
@@ -604,9 +612,51 @@ export interface paths {
                         "application/json": components["schemas"]["Quote"];
                     };
                 };
-                429: components["responses"]["TooManyRequests"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cities the courier delivers to (Leopards' own names, alphabetical)
+         * @description An empty list means delivery isn't available: only pickup ("Delivery is not available right now, please
+         *     choose Pickup."). The answer may be cached for 5 minutes (not when empty). Send the city as the list
+         *     writes it; the server matches names ignoring case, dots and punctuation.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The cities */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            cities?: components["schemas"]["DeliveryCity"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -663,7 +713,8 @@ export interface paths {
          * @description The server prices everything again; `subtotal`, `deliveryCharges` and `total` from the app only
          *     detect a change (a changed delivery charge is refused with a message). Rate limits: 30 an hour per
          *     IP, 20 an hour per session; guests 10 an hour per IP and 5 placed a day per phone number. Every
-         *     order needs a name, a valid Pakistani mobile and an address (customers too); the email is optional.
+         *     order needs a name and a valid Pakistani mobile (customers too), and a delivery also an address and a
+         *     city from the list; the email is optional. Send `deliveryType`.
          *     With an `Idempotency-Key`, a retry of the same tap gets the first answer back (see the parameter).
          */
         post: {
@@ -1271,8 +1322,8 @@ export interface paths {
                         /** @example Home */
                         label: string;
                         address: string;
-                        place?: string;
-                        location?: components["schemas"]["LatLng"];
+                        /** @description A city from GET /api/cities (saved as the list writes it) */
+                        city: string;
                     };
                 };
             };
@@ -1333,117 +1384,39 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/places/autocomplete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Places in Pakistan for the checkout's search (Google Places, server key; 300 an hour per IP) */
-        get: {
+        /** Give a saved address its city (one saved before cities, or whose city left the list); checkout sends it after the order */
+        patch: {
             parameters: {
-                query: {
-                    q: string;
-                    /** @description A session token (one per search session */
-                    session?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Suggestions, or enabled false when place search isn't set up */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            enabled?: boolean;
-                            suggestions?: components["schemas"]["PlaceSuggestion"][];
-                        };
-                    };
-                };
-                429: components["responses"]["TooManyRequests"];
-                /** @description "Place search isn't working right now. Please set your location on the map." */
-                502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MessageError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/places/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** A suggested place's location, address and city */
-        get: {
-            parameters: {
-                query?: {
-                    session?: string;
-                };
+                query?: never;
                 header?: never;
                 path: {
-                    id: string;
+                    id: number;
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        city: string;
+                    };
+                };
+            };
             responses: {
-                /** @description The place */
+                /** @description The address */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["PlaceDetails"];
+                        "application/json": components["schemas"]["SavedAddress"];
                     };
                 };
-                /** @description Not found, or place search not set up (enabled false) */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["Invalid"];
                 429: components["responses"]["TooManyRequests"];
-                /** @description Place search failed */
-                502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MessageError"];
-                    };
-                };
             };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/contact": {
@@ -1989,10 +1962,6 @@ export interface components {
             totalCount?: number;
             perPage?: number;
         };
-        LatLng: {
-            lat: number;
-            lng: number;
-        };
         Category: {
             id?: number;
             name?: string;
@@ -2137,36 +2106,40 @@ export interface components {
             ranges?: components["schemas"]["TimeRange"][];
         }[];
         Settings: {
-            /** @description The fixed charge in effect */
-            deliveryCharge?: number;
-            /** @description 0 means no free delivery */
+            /** @description Items subtotal from which delivery is free; 0 means never */
             freeDeliveryThreshold?: number;
-            /** @enum {string} */
-            deliveryPricing?: "flat" | "distance";
-            storeLocation?: components["schemas"]["LatLng"] | null;
-            deliveryBaseCharge?: number | null;
-            deliveryRatePerKm?: number | null;
-            deliveryMinCharge?: number | null;
-            /** @description Radius in km (straight line from the shop) */
-            deliveryMaxKm?: number | null;
             /** @description 0 means none */
             minimumOrderAmount?: number;
-            urgentEnabled?: boolean;
-            urgentCharge?: number | null;
             storeHours?: components["schemas"]["StoreHours"];
-            placesEnabled?: boolean;
-            roadDistance?: boolean;
+            pickup?: components["schemas"]["PickupOutlet"];
             whatsappConfirmation?: boolean;
             onlinePayments?: {
                 enabled?: boolean;
                 provider?: string;
                 mode?: string;
-                methods?: ("card" | "easypaisa" | "jazzcash")[];
+                methods?: ("payfast_card" | "payfast_easypaisa" | "payfast_jazzcash")[];
                 timeoutMinutes?: number;
             };
         };
+        /** @description Where a pickup order is collected (Outlet 1), free */
+        PickupOutlet: {
+            /** @example Outlet 1 */
+            name?: string;
+            /** @example Urdu Bazar */
+            area?: string;
+            address?: string;
+            /** Format: uri */
+            mapsUrl?: string;
+            /** @example We will call you when your order is ready to collect. Please bring your order number. */
+            note?: string;
+        };
+        DeliveryCity: {
+            /** @example Lahore */
+            name: string;
+        };
+        /** @description Staff's phone orders only; customers don't choose a delivery time */
         DeliverySlot: {
-            /** @description The value to send as deliverySlot */
+            /** @description 'YYYY-MM-DD HH:MM-HH:MM' */
             id?: string;
             /** Format: date */
             date?: string;
@@ -2187,6 +2160,7 @@ export interface components {
             nextOpenDate?: string | null;
             nextOpenLabel?: string | null;
             leadMinutes?: number;
+            /** @description Staff only; not used by the app */
             options?: components["schemas"]["DeliverySlot"][];
         };
         QuoteItem: {
@@ -2211,11 +2185,13 @@ export interface components {
         };
         QuoteRequest: {
             items: components["schemas"]["QuoteItem"][];
-            deliveryLocation?: components["schemas"]["LatLng"];
-            /** @enum {string} */
-            deliveryOption?: "normal" | "urgent";
-            /** @description The map could not load; the charge becomes to be confirmed */
-            noDeliveryPin?: boolean;
+            /**
+             * @description Absent means delivery
+             * @enum {string}
+             */
+            deliveryType?: "delivery" | "pickup";
+            /** @description Delivery: a city from GET /api/cities; left out until one is chosen */
+            city?: string;
         };
         QuotedLine: {
             productId?: number | null;
@@ -2247,25 +2223,29 @@ export interface components {
             ok?: boolean;
             lines?: components["schemas"]["QuotedLine"][];
             subtotal?: number;
-            /** @description 0 while to be confirmed */
+            /** @description Null until a listed city is chosen; 0 for pickup or a free delivery (from freeDeliveryThreshold) */
             deliveryCharges?: number | null;
             roundingAdjustment?: number | null;
             /** @description Whole rupees; null while the delivery charge isn't known */
             total?: number | null;
+            /** @enum {string} */
+            deliveryType?: "delivery" | "pickup";
+            freeDeliveryThreshold?: number;
+            minimumOrderAmount?: number;
             delivery?: {
-                /** @enum {string} */
-                status?: "priced" | "needs_location" | "to_confirm" | "unavailable";
-                distanceKm?: number | null;
-                /** @enum {string|null} */
-                distanceSource?: "road" | "straight" | null;
-                maxKm?: number | null;
-                /** @enum {string|null} */
-                problem?: "not_configured" | "urgent_off" | "urgent_outside" | null;
-                /** @enum {string|null} */
-                option?: "normal" | "urgent" | null;
+                /**
+                 * @description needs_city: no city yet; unknown_city: not on the list; unavailable: no cities at all (pickup only)
+                 * @enum {string}
+                 */
+                status?: "priced" | "pickup" | "needs_city" | "unknown_city" | "unavailable";
+                /** @description The city as the list writes it */
+                city?: string | null;
+                /** @description Delivered free (freeDeliveryThreshold reached) */
+                free?: boolean;
+                /** @description "Please choose your city from the list, so we can work out the delivery charge.", "Please choose your city from the list." or "Delivery is not available right now, please choose Pickup." */
                 message?: string | null;
             };
-        } & components["schemas"]["Settings"];
+        };
         OrderRequest: {
             /**
              * @description Guests only
@@ -2273,31 +2253,30 @@ export interface components {
              */
             guest?: true;
             items: components["schemas"]["QuoteItem"][];
-            shippingAddress?: {
+            /**
+             * @description Delivery by courier to `shippingAddress.city` and `.address`, or pickup from Outlet 1 (free; no address or
+             *     city). "Please choose delivery or pickup from the shop." for another value. Without it the request is
+             *     an older page's and needs a delivery time: always send it.
+             * @enum {string}
+             */
+            deliveryType: "delivery" | "pickup";
+            shippingAddress: {
                 /** @description Required for everyone. Guests: 2 to 100 characters */
                 name: string;
                 /** @description Optional for everyone; blank is none. */
                 email?: string;
                 /** @description Required for everyone: a Pakistani mobile, stored 03XXXXXXXXX; otherwise 422 "Please enter a valid Pakistani mobile number, like 0300 1234567." */
                 phone: string;
-                /** @description Required for everyone. Guests: 10 to 500 characters */
-                address: string;
+                /** @description Delivery only (left out for pickup). Guests: 10 to 500 characters */
+                address?: string;
+                /** @description Delivery only: a city from GET /api/cities (stored as the list writes it); otherwise "Please choose your city from the list." */
                 city?: string;
-                zipCode?: string;
             };
             /** @enum {string} */
             paymentMethod: "cod" | "payfast_card" | "payfast_easypaisa" | "payfast_jazzcash";
-            /** @enum {string} */
-            deliveryOption?: "normal" | "urgent";
-            /** @description Urgent only: a DeliverySlot id */
-            deliverySlot?: string;
-            deliveryLocation?: components["schemas"]["LatLng"];
-            /** @description The place picked in search */
-            deliveryPlace?: string;
-            noDeliveryPin?: boolean;
             instructions?: string;
             subtotal?: number;
-            /** @description The charge the app showed; a different server charge is refused with its message */
+            /** @description The charge of the latest quote (0 for pickup); a different server charge is refused: "The delivery charge to Lahore is now ₨240.12. Please check your order and place it again." */
             deliveryCharges?: number;
             total?: number;
         };
@@ -2319,11 +2298,19 @@ export interface components {
                 /** @description Customer orders may have null here too (the email is optional) */
                 email?: string | null;
                 phone?: string;
-                address?: string;
+                /** @description Null for pickup */
+                address?: string | null;
+                /** @description The delivery city; null for pickup */
                 city?: string | null;
                 zipCode?: string | null;
             };
             paymentMethod?: string;
+            /**
+             * @description Orders placed since courier delivery; older orders leave it out
+             * @enum {string}
+             */
+            deliveryType?: "delivery" | "pickup";
+            /** @description "Normal delivery (within 7 days)" or "Pickup from shop" for new orders; older orders keep their time slot */
             deliverySlot?: string;
             subtotal?: components["schemas"]["Decimal"];
             deliveryCharges?: components["schemas"]["Decimal"];
@@ -2339,9 +2326,12 @@ export interface components {
             roundingAdjustment?: number;
             /** @enum {string} */
             paymentStatus?: "pending_payment" | "paid" | "failed" | "cancelled" | "expired";
-            /** @constant */
+            /**
+             * @description Older distance-priced orders only
+             * @constant
+             */
             deliveryChargePending?: true;
-            /** @description Only once a courier parcel is booked (later) */
+            /** @description Only once the courier parcel is booked (the shop books delivery orders when they are approved) */
             shipment?: {
                 courier?: string;
                 trackingNumber?: string;
@@ -2374,21 +2364,8 @@ export interface components {
             id?: number;
             label?: string;
             address?: string;
-            place?: string | null;
-            location?: components["schemas"]["LatLng"] | null;
-        };
-        PlaceSuggestion: {
-            placeId?: string;
-            label?: string;
-            main?: string;
-            secondary?: string;
-        };
-        PlaceDetails: {
-            placeId?: string;
-            address?: string;
+            /** @description Null for an address saved before cities (checkout asks for it) */
             city?: string | null;
-            lat?: number;
-            lng?: number;
         };
         PayerRef: {
             orderId: string;

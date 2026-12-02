@@ -5,11 +5,10 @@ This folder is a read-only copy of the app specification. Do not edit it here: c
 | What               | Value                                                                    |
 | ------------------ | ------------------------------------------------------------------------ |
 | Source             | `/media/ahtasham/Partion C6/projects/bdh-app-design/docs/APP`            |
-| Source commit      | `4877e90f88300f8246ab9a3dca6d90242357883b` ("docs: app readiness audit") |
-| Taken on           | 21 November 2026                                                         |
+| Source commit      | `c026245` ("docs: app checkout delivers to a city or is picked up, as the website"); `design/` unchanged since `4877e90` |
+| Taken on           | 21 November 2026; the text files and `openapi.yaml` again on 2 December 2026 |
 | How                | `git archive <commit> docs/APP`, then the files below removed            |
-| Website (baseline) | `bdh` `origin/main` at `d0cd952`, and `e455423` for the checkout helpers (M3): the vendored code in `src/shared/` |
-| `openapi.yaml`     | Re-taken from source commit `a8de40c` on 23 November 2026 (M0a and M0b marked existing); the other files are still from `4877e90` |
+| Website (baseline) | `bdh` `origin/main`: `d0cd952` (M2), `e455423` and `faebcba` (M3, courier delivery) for the vendored code in `src/shared/` (each file names its commit) |
 
 ## Left out (size)
 

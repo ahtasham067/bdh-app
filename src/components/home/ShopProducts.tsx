@@ -1,5 +1,7 @@
 // "Shop our products" (app/page-client.tsx; design homeBody()): newest first, 20 at a time, with the
-// count, cards or list, a name search, the category chips and "Show more products".
+// count, cards or list, a name search, the category chips and "Show more products". Products already
+// on the phone stay shown when a refresh fails; with none, offline says the list isn't saved, and a
+// failure says what failed (no server answer, a server error, an answer the app can't read), with Retry.
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -48,7 +50,7 @@ export function ShopProducts({ categories }: { categories: Category[] }) {
       {!list.data && !online ? (
         <Text style={[type.body, styles.empty]}>{NOT_SAVED}</Text>
       ) : list.isPending ? (
-        <View style={styles.skeletons}>
+        <View style={styles.skeletons} testID="products-loading" accessibilityLabel="Loading products">
           <SkeletonCard style={styles.cell} />
           <SkeletonCard style={styles.cell} />
         </View>

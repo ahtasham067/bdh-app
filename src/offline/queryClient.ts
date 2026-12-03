@@ -6,12 +6,13 @@
 // - The saved cache stays under 5 MB (lists give way first, then products), is forgotten after 30
 //   days unused and when CACHE_SCHEMA_VERSION changes; then the picture cache is emptied too.
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
-import { QueryClient, type Query } from '@tanstack/react-query';
+import { QueryCache, QueryClient, type Query } from '@tanstack/react-query';
 import type { PersistedClient, PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
 
 import { isRetryable } from '@/api/errors';
 import { familyOf, FAMILIES, serializeWithinCap } from '@/offline/cachePolicy';
 import { clearPictureCache } from '@/offline/pictureCache';
+import { reportLoadFailure } from '@/observability/sentry';
 import { createStore } from '@/storage/kv';
 
 export const CACHE_SCHEMA_VERSION = '1';
@@ -33,6 +34,8 @@ export function retryDelay(attempt: number): number {
 
 export function createQueryClient(): QueryClient {
   const client = new QueryClient({
+    // Every load that fails (after its retries) goes to the Metro console and, the server's faults only, to Sentry.
+    queryCache: new QueryCache({ onError: (error, query) => reportLoadFailure(error, String(query.queryKey[0])) }),
     defaultOptions: {
       queries: {
         retry: (failureCount, error) => failureCount < 2 && isRetryable(error),

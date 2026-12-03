@@ -3,6 +3,7 @@
 // (lib/client/purchase.ts `ProductJson`, components/ink/product-card.tsx `InkProduct`).
 import type { PickupOutlet } from '@/api/checkout';
 import { api, call } from '@/api/client';
+import { UnexpectedResponseError } from '@/api/errors';
 import type { BrandCategory, BrandMatch, BrandSummary } from '@/lib/brands';
 import type { ProductJson } from '@/lib/client/purchase';
 import type { OrderingStatus } from '@/lib/delivery-slots';
@@ -116,6 +117,17 @@ export async function fetchBrand(slug: string, { signal }: Options = {}): Promis
 }
 
 /** One page of products; sizes come with them, as the website's lists ask (they price the cards). */
+/**
+ * A page's products as the contract gives them (openapi Product: an id and a name at least); anything else
+ * is an answer the app can't read, never an empty list (an empty list is a real "No products found").
+ */
+function productsOf(data: Partial<ProductPage> | null, path: string): CatalogProduct[] {
+  if (!data || typeof data !== 'object' || !Array.isArray(data.products)) throw new UnexpectedResponseError(path, 'no products list');
+  const bad = data.products.find((product) => !product || typeof product !== 'object' || typeof product.id !== 'number' || typeof product.name !== 'string');
+  if (bad !== undefined) throw new UnexpectedResponseError(path, 'a product without an id or a name');
+  return data.products;
+}
+
 export async function fetchProducts(query: ProductQuery & { page?: number; perPage?: number }, { signal }: Options = {}): Promise<ProductPage> {
   const { page = 1, perPage = PER_PAGE, featured, ...filters } = query;
   const params = {
@@ -130,15 +142,15 @@ export async function fetchProducts(query: ProductQuery & { page?: number; perPa
     ...(filters.maxPrice !== undefined && { maxPrice: filters.maxPrice }),
     ...(featured && { featured: 'true' as const }),
   };
-  const data = (await call(api.GET('/api/products', { params: { query: params }, signal }))) as unknown as Partial<ProductPage>;
-  const products = Array.isArray(data.products) ? data.products : [];
+  const data = (await call(api.GET('/api/products', { params: { query: params }, signal }))) as unknown as Partial<ProductPage> | null;
+  const products = productsOf(data, '/api/products');
   return {
     products,
     pagination: {
-      currentPage: data.pagination?.currentPage || page,
-      totalPages: data.pagination?.totalPages || 1,
-      totalCount: data.pagination?.totalCount ?? products.length,
-      perPage: data.pagination?.perPage ?? perPage,
+      currentPage: data?.pagination?.currentPage || page,
+      totalPages: data?.pagination?.totalPages || 1,
+      totalCount: data?.pagination?.totalCount ?? products.length,
+      perPage: data?.pagination?.perPage ?? perPage,
     },
   };
 }

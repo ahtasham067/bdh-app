@@ -63,7 +63,7 @@ export async function resetPassword(token: string, newPassword: string): Promise
 export async function changePassword(currentPassword: string, newPassword: string): Promise<string> {
   return messageOf(
     await call(passwordApi.POST('/api/auth/change-password', { body: { current_password: currentPassword, new_password: newPassword } })),
-    'Password updated successfully',
+    'Password changed successfully.',
   );
 }
 

@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchQuote, removeAddress, saveAddress, setAddressCity, type CartQuote, type OrderBody, type SavedAddress } from '@/api/checkout';
 import { errorList, serverMessage, userMessage } from '@/api/errors';
 import { useOrdering, useSettings } from '@/api/queries';
+import { loginHref } from '@/auth/redirect';
 import { saveGuestToken } from '@/auth/session';
 import { useSessionStatus } from '@/auth/useSession';
 import { clearCart, orderItem, useCartLines } from '@/cart/cart';
@@ -453,7 +454,7 @@ export function CheckoutScreen() {
         ) : loginRequired ? (
           <>
             <Notice tone="error">{LOGIN_TO_ORDER}</Notice>
-            <Button label="Log in" tone="navy" size="lg" block onPress={() => router.navigate('/account')} />
+            <Button label="Log in" tone="navy" size="lg" block onPress={() => router.navigate(loginHref('/checkout'))} />
           </>
         ) : (
           <>

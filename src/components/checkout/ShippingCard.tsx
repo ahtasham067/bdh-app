@@ -8,6 +8,7 @@ import { X } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { MAX_SAVED_ADDRESSES, type SavedAddress } from '@/api/checkout';
+import { loginHref } from '@/auth/redirect';
 import { CityPicker } from '@/components/checkout/CityPicker';
 import { savedAddressLine } from '@/components/checkout/DeliveryChoice';
 import { Checkbox, RadioCard } from '@/components/ui/Choice';
@@ -51,7 +52,7 @@ export function DetailsCard({
       {guest ? (
         <Text style={[type.small, styles.soft]}>
           No account needed.{' '}
-          <Text style={styles.link} accessibilityRole="link" onPress={() => router.navigate('/account')}>
+          <Text style={styles.link} accessibilityRole="link" onPress={() => router.navigate(loginHref('/checkout'))}>
             Have one? Log in
           </Text>
         </Text>

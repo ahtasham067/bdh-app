@@ -13,6 +13,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { OrderDetails, PickupOutlet } from '@/api/checkout';
 import { ApiError, userMessage } from '@/api/errors';
 import { useSettings } from '@/api/queries';
+import { loginHref } from '@/auth/redirect';
 import { getGuestToken } from '@/auth/session';
 import { useSessionStatus } from '@/auth/useSession';
 import { useOrder } from '@/checkout/hooks';
@@ -240,7 +241,7 @@ export function ConfirmationScreen() {
           <OrderBody order={order.data} guestToken={token ?? null} whatsapp={whatsapp} pickupOutlet={settings?.pickup} hours={settings?.storeHours} />
         ) : needsLogin ? (
           <EmptyState icon={<Package size={34} color={colors.navy} strokeWidth={2} />} title="Please log in to see this order." testID="confirmation-login">
-            <Button label="Log in" tone="navy" size="lg" onPress={() => router.navigate('/account')} />
+            <Button label="Log in" tone="navy" size="lg" onPress={() => router.navigate(loginHref(`/order-confirmation/${id}`))} />
           </EmptyState>
         ) : notFound ? (
           <EmptyState icon={<Package size={34} color={colors.navy} strokeWidth={2} />} title="Order not found" testID="confirmation-not-found">

@@ -14,11 +14,18 @@ import { markClosureSeen, useClosureSeen } from '@/storage/prefs';
 import { type } from '@/theme/type';
 import { colors } from '@/theme/tokens';
 
-export function ClosureDialog() {
+/** Whether today's day-off notice is still to be seen (other dialogs wait for it). */
+export function useClosurePending(): boolean {
   const { data: status } = useOrdering();
   const seen = useClosureSeen();
+  return Boolean(status && !status.open && seen !== status.today);
+}
+
+export function ClosureDialog() {
+  const { data: status } = useOrdering();
+  const pending = useClosurePending();
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const visible = Boolean(status && !status.open && seen !== status.today && dismissed !== status.today);
+  const visible = Boolean(status && pending && dismissed !== status.today);
   const dismiss = () => {
     if (!status) return;
     markClosureSeen(status.today);

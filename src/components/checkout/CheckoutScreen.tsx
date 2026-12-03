@@ -41,10 +41,12 @@ import { GUEST_MESSAGES, validateCustomerContact, validateGuestContact } from '@
 import { minimumOrderHint, minimumOrderMessage, minimumOrderShortfall } from '@/lib/minimum-order';
 import { lineTotal } from '@/lib/money';
 import { instructionsLength, MAX_ORDER_INSTRUCTIONS, ORDER_INSTRUCTIONS_MESSAGES, parseOrderInstructions } from '@/lib/order-instructions';
+import { openExternal } from '@/navigation/links';
 import { useOnline } from '@/offline/network';
 import { font } from '@/theme/fonts';
 import { colors, shadowCard } from '@/theme/tokens';
 import { type } from '@/theme/type';
+import { useUpdateState } from '@/update/appConfig';
 
 const PLACE_ORDER = { action: 'place your order' };
 const PLACE_GUEST_ORDER = {
@@ -52,7 +54,8 @@ const PLACE_GUEST_ORDER = {
   byStatus: { 429: 'Too many orders from this phone number or network. Please try again later, or call or WhatsApp us to order.' },
 };
 export const CART_CHANGED = 'Some items in your cart have changed. Please review your cart before placing the order.';
-export const LOGIN_TO_ORDER = 'Please log in to place your order.';
+export const UPDATE_TO_ORDER = 'Please update the app to place an order.';
+const LOGIN_TO_ORDER = 'Please log in to place your order.';
 
 /** The bill's delivery row: "Free" for pickup, "…" before the quote, "Choose your city", "Free" or the charge. */
 export function deliveryText(pickup: boolean, charges: number | null | undefined): string {
@@ -85,6 +88,8 @@ export function CheckoutScreen() {
   const settings = useSettings().data;
   const ordering = useOrdering({ pollMs: 60_000 });
   const citiesQuery = useCities();
+  // Below the minimum version (design 55): no ordering from this build, browsing and My orders still work.
+  const update = useUpdateState();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const placed = useRef(false);
 
@@ -223,6 +228,7 @@ export function CheckoutScreen() {
   };
 
   const placeOrder = async () => {
+    if (update.required) return;
     if (attempt) {
       await send(attempt);
       return;
@@ -297,6 +303,7 @@ export function CheckoutScreen() {
   return (
     <Screen header={<ScreenHeader title="Checkout" back />} testID="screen-checkout">
       <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {update.required ? <Notice tone="warning">{update.message ? `${UPDATE_TO_ORDER} ${update.message}` : UPDATE_TO_ORDER}</Notice> : null}
         {error ? (
           <Notice tone="error">
             <Text style={styles.noticeText}>{error}</Text>
@@ -451,6 +458,11 @@ export function CheckoutScreen() {
               <Button label="Try again" size="lg" style={styles.grow} busy={submitting} onPress={() => void send(attempt)} testID="try-again" />
             </View>
           </>
+        ) : update.required ? (
+          <>
+            <Button label="Update the app" size="xl" block disabled={!update.storeUrl} onPress={() => update.storeUrl && openExternal(update.storeUrl)} />
+            <Text style={[type.small, styles.muted, styles.center]}>You can still browse and see your orders.</Text>
+          </>
         ) : loginRequired ? (
           <>
             <Notice tone="error">{LOGIN_TO_ORDER}</Notice>
@@ -489,6 +501,7 @@ const styles = StyleSheet.create({
   lineName: { ...font(800) },
   grow: { flex: 1 },
   muted: { color: colors.inkMuted },
+  center: { textAlign: 'center' },
   soft: { color: colors.inkSoft },
   bold: { ...font(700), color: colors.navy },
   free: {

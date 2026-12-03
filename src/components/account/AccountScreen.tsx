@@ -4,7 +4,7 @@
 // Logged out: "Log in to see your orders" with Log in and Create account, then Wishlist, Shop and Help.
 // (Notifications is M5: its row comes with its screen.)
 import { router } from 'expo-router';
-import { CircleHelp, Heart, Info, Lock, LogOut, Package, RotateCcw, ShieldCheck, Star, UserRoundX } from 'lucide-react-native';
+import { BookOpen, CircleHelp, Heart, Info, Lock, LogOut, Package, Phone, RotateCcw, ShieldCheck, Star, Store, UserRoundX } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -72,7 +72,10 @@ export function AccountScreen() {
         )}
         <MenuLabel>Shop</MenuLabel>
         <MenuList>
+          <MenuRow icon={<Store {...ICON} />} label="Stores and hours" onPress={() => router.push('/stores')} />
+          <MenuRow icon={<Phone {...ICON} />} label="Contact us" onPress={() => router.push('/contact')} />
           <MenuRow icon={<Star {...ICON} />} label="Rate us on Google" right="external" onPress={() => openExternal(STORE_CONTACT.reviewUrl)} />
+          <MenuRow icon={<BookOpen {...ICON} />} label="About BDH" onPress={() => router.push('/about')} />
         </MenuList>
         <MenuLabel>Help</MenuLabel>
         <MenuList>

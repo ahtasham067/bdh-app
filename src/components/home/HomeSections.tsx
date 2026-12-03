@@ -153,7 +153,7 @@ export function HomeFooter() {
           <FooterLink label="FAQ" onPress={() => openSitePage(SITE_PAGES.faq)} />
           <FooterLink label="Return policy" onPress={() => openSitePage(SITE_PAGES.returnPolicy)} />
           <FooterLink label="Privacy policy" onPress={() => openSitePage(SITE_PAGES.privacyPolicy)} />
-          <FooterLink label="Contact us" onPress={() => openSitePage(SITE_PAGES.contact)} />
+          <FooterLink label="Contact us" onPress={() => router.push('/contact')} />
         </View>
       </View>
       <View style={styles.footerGroup}>

@@ -74,14 +74,22 @@ Known gaps:
    ```bash
    eas build --profile development --platform android
    ```
-2. Start the test stack in the website repo (`supabase start`, then `PARITY_NEXT_PORT=3100 npm run parity:serve`).
-3. In this repo, write the API address with this computer's Wi-Fi address, and make the test stack
-   answer on it. The stack listens on `127.0.0.1` only (until the website's M0a adds `PARITY_NEXT_HOST`),
-   so `api:lan` forwards `http://<LAN IP>:3100` to it; leave it running.
+2. Start the test stack in the website repo, and keep it running (its own terminal). The app shows
+   nothing from the shop without it.
+   ```bash
+   cd ../bdh
+   supabase start
+   PARITY_NEXT_PORT=3100 npm run parity:serve     # wait for it to be ready (it builds first)
+   ```
+3. In this repo, write the API address with this computer's current Wi-Fi address, and make the test
+   stack answer on it. The stack listens on `127.0.0.1` by default, so `api:lan` forwards
+   `http://<LAN IP>:3100` to it; leave it running. (With `PARITY_NEXT_HOST=0.0.0.0` in the website's
+   command the stack answers on the network itself and `api:lan` isn't needed.)
    ```bash
    npm ci
    npm run lan:env      # prints the LAN IP and writes EXPO_PUBLIC_API_BASE_URL=http://<LAN IP>:3100 to .env.local
    npm run api:lan      # keep running (its own terminal)
+   npm run lan          # checks everything below: each line must say [yes]
    ```
 4. Start Metro (its own terminal) and connect the phone:
    ```bash
@@ -93,7 +101,36 @@ Known gaps:
    `REACT_NATIVE_PACKAGER_HOSTNAME=<LAN IP> npm start`.
 
 After changing `.env.local`, restart Metro with `npm start -- --clear` (the values are built into the
-JavaScript). `npm run lan` prints the addresses and checks the ports at any time.
+JavaScript). The Wi-Fi address changes with the network (another router, a hotspot, a new lease): run
+`npm run lan:env` again and restart Metro with `npm start -- --clear`.
+
+`npm run lan` checks, over HTTP, what the phone needs and says how to fix what fails:
+
+| Line                                 | `NO` means                                                                                                                                |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| test stack answers on 127.0.0.1:3100 | The website's test stack isn't running: start it (step 2)                                                                                 |
+| the phone's API address answers      | `npm run api:lan` isn't running, or it runs but the stack behind it doesn't                                                               |
+| products: GET …/api/products         | What Home asks for; an empty catalog is "0 on the first page" (Home: "No products found")                                                 |
+| Metro on <LAN IP>:8081               | `npm start` isn't running                                                                                                                 |
+| .env.local EXPO_PUBLIC_API_BASE_URL  | The app is built with an old Wi-Fi address or `localhost` (which is the phone itself): run `npm run lan:env`, then `npm start -- --clear` |
+
+In development the Metro terminal shows the API address the app uses (`[api] base URL: …`) and every
+failed request (`[api] GET http://…/api/products?page=1&perPage=20 -> no answer (offline)` or
+`-> HTTP 500 …`), and each failed screen load (`[load] list failed: unreachable`). Bodies of account
+and order calls are never printed.
+
+What the app says when a load fails:
+
+| Cause                                                                 | Message (for the products: "load the products")                                       |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| The phone is offline (NetInfo)                                        | The offline banner; a list never opened says "This list isn't saved for offline use." |
+| Online, but no server answers (the stack or `api:lan` stopped; a 502) | "We couldn't reach the shop to … Please try again in a moment."                       |
+| No answer within 15 s                                                 | "The shop took too long to answer while trying to … Please try again in a moment."    |
+| The server failed (500)                                               | "Something went wrong on our end while trying to … Please try again in a moment."     |
+| An answer the app can't read (not the contract's shape)               | "We got an answer we didn't expect while trying to … Please try again in a moment."   |
+
+Each comes with **Try again**. Products already on the phone stay shown instead of an error. When the
+stack is down, `api:lan` answers the phone with a 502 and prints in its terminal what to start.
 
 In the development build's menu (shake the phone): **Check API connection** (`GET /api/health` at
 `EXPO_PUBLIC_API_BASE_URL`), **Check saved data** (whether MMKV is open) and **Send Sentry test error**.

@@ -2,7 +2,7 @@
 
 The app calls the website's own route handlers (`/api/*`, `app/api/**/route.ts`). These run the same server logic (`lib/server/backend/`) on the same Supabase database. The app never talks to Supabase directly and ships no Supabase key ([DATA_AND_SECURITY.md](DATA_AND_SECURITY.md)).
 
-The machine-readable contract is [openapi.yaml](openapi.yaml) (OpenAPI 3.1). It covers 39 operations: 36 that exist and 3 marked `x-status: proposed`. Delivery follows the website's courier delivery (December 2026): a city from `GET /api/cities`, or pickup from the shop; the place search, the delivery pin and urgent delivery are gone. The `bdh-app` repo generates its types from it ([STACK_AND_PLAN.md](STACK_AND_PLAN.md)).
+The machine-readable contract is [openapi.yaml](openapi.yaml) (OpenAPI 3.1). It covers 39 operations: 37 that exist and 2 marked `x-status: proposed` (push, M0d). M0c (account closing) and M0f (app links) are live: links open the app once the domain, `APPLE_TEAM_ID` and the Play SHA-256 are set. Delivery follows the website's courier delivery (December 2026): a city from `GET /api/cities`, or pickup from the shop; the place search, the delivery pin and urgent delivery are gone. The `bdh-app` repo generates its types from it ([STACK_AND_PLAN.md](STACK_AND_PLAN.md)).
 
 ## Server actions
 

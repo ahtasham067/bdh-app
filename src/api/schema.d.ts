@@ -1727,7 +1727,7 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * (proposed) "Delete my account" - disables the customer's account
+         * "Delete my account": disables the customer's account
          * @description Password confirmed. Disables the account (owner's decision): sets users.disabled_at, frees the email
          *     and phone (the email becomes a unique placeholder, the phone null, in users and in Supabase Auth) so
          *     they can register a new account, bans the Auth login, ends every session (the token stops working at
@@ -1760,7 +1760,7 @@ export interface paths {
                         "application/json": components["schemas"]["Message"];
                     };
                 };
-                /** @description Not logged in, or the password is wrong */
+                /** @description The password is wrong ({"message": "Password is incorrect"}), or not logged in ({"error": "Unauthorized"}). A wrong password is not a dead session: send it without refreshing and logging out. */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -2331,11 +2331,20 @@ export interface components {
              * @constant
              */
             deliveryChargePending?: true;
-            /** @description Only once the courier parcel is booked (the shop books delivery orders when they are approved) */
+            /**
+             * @description Only once the courier parcel is booked (the shop books delivery orders when they are approved; pickup
+             *     orders never). The order's status follows the parcel: picked up, in transit or out for delivery is On
+             *     the way, delivered is Delivered; a returned parcel leaves the status as it is. Tracking: the website's
+             *     public /track page (/track?cn=<trackingNumber>).
+             */
             shipment?: {
+                /** @example Leopards Courier */
                 courier?: string;
                 trackingNumber?: string;
+                /** @description The courier's own words */
                 status?: string | null;
+                /** Format: date-time */
+                updatedAt?: string | null;
                 events?: {
                     status?: string;
                     at?: string | null;
@@ -2406,7 +2415,9 @@ export interface components {
                 courierTracking?: boolean;
             };
             contact?: {
+                /** @example 0324 7888 628 */
                 phone?: string;
+                /** @example https://wa.me/923247888628 */
                 whatsapp?: string;
             };
             /** @description Website pages opened in the in-app browser */

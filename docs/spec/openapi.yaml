@@ -833,9 +833,8 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/account:
     delete:
-      x-status: proposed
       tags: [Account]
-      summary: (proposed) "Delete my account" - disables the customer's account
+      summary: '"Delete my account": disables the customer''s account'
       description: |
         Password confirmed. Disables the account (owner's decision): sets users.disabled_at, frees the email
         and phone (the email becomes a unique placeholder, the phone null, in users and in Supabase Auth) so
@@ -861,7 +860,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Message' }
         '401':
-          description: Not logged in, or the password is wrong
+          description: 'The password is wrong ({"message": "Password is incorrect"}), or not logged in ({"error": "Unauthorized"}). A wrong password is not a dead session: send it without refreshing and logging out.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MessageError' }
@@ -1430,11 +1429,16 @@ components:
         deliveryChargePending: { type: boolean, const: true, description: Older distance-priced orders only }
         shipment:
           type: object
-          description: Only once the courier parcel is booked (the shop books delivery orders when they are approved)
+          description: |
+            Only once the courier parcel is booked (the shop books delivery orders when they are approved; pickup
+            orders never). The order's status follows the parcel: picked up, in transit or out for delivery is On
+            the way, delivered is Delivered; a returned parcel leaves the status as it is. Tracking: the website's
+            public /track page (/track?cn=<trackingNumber>).
           properties:
-            courier: { type: string }
+            courier: { type: string, example: Leopards Courier }
             trackingNumber: { type: string }
-            status: { type: [string, 'null'] }
+            status: { type: [string, 'null'], description: "The courier's own words" }
+            updatedAt: { type: [string, 'null'], format: date-time }
             events:
               type: array
               items:
@@ -1514,8 +1518,8 @@ components:
         contact:
           type: object
           properties:
-            phone: { type: string }
-            whatsapp: { type: string }
+            phone: { type: string, example: 0324 7888 628 }
+            whatsapp: { type: string, example: 'https://wa.me/923247888628' }
         pages:
           type: object
           description: Website pages opened in the in-app browser

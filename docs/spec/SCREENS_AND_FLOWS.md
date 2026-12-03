@@ -283,11 +283,13 @@ Checkout is online only. If the connection drops on this screen, **Place order**
 - **Data:**
   - Logged in: `GET /api/orders?page=&perPage=10`, newest first. Guest orders are not listed (the website has no such list).
 - **Pictures:** the list shows **no product pictures**, as on the website (decided). Order details show one small image per item, an **app-only presentation addition**: the item's `image` from the order answer (the cover when the order was placed), or the placeholder when it is null or the file is gone. No extra API call.
-- **Each order:** number, date, item count, total (or "₨X + delivery"), and a status pill: Pending, Approved, On the way or Delivered. An unpaid online order whose payment time ran out (PayFast, later) shows "Payment expired".
-- **Details:**
-  - items, bill, address, delivery time, instructions
+- **Each order:** number, date, item count, total (or "₨X + delivery"), and a status pill: Pending, Approved, On the way or Delivered (the status follows the courier's parcel once it is booked). An unpaid online order whose payment time ran out (PayFast, later) shows "Payment expired". A pickup order has a "Pickup" pill. A booked parcel adds a line "Leopards Courier · CN 123 · In transit · **Track**", as on the website.
+- **Details** (the website's order page, `/order-confirmation/<id>`, as design 23 draws it):
+  - items, bill, address (or "Pickup from shop" with the outlet), delivery, payment method, instructions
   - payment status (later)
-  - "Your parcel": courier, tracking number (copy) and events, once booked (**later**)
+  - "Your parcel", once booked: "Sent with Leopards Courier. Consignment number 123." (the number with **Copy**), the courier's events oldest first, and **Track your parcel**
+  - **Track your order** on every delivery order (not pickup)
+  - **Track**, **Track your parcel** and **Track your order** open the website's public tracking page (`/track?cn=<number>`, or `/track`) in the in-app browser: the app has no tracking screen of its own
 - **States:**
   - **Empty:** "No orders yet" and **Start shopping**.
   - **Logged out:** opens Log in, then My orders (the website's `/login?redirect=/orders`).
@@ -337,13 +339,13 @@ The tab gathers the website header's Account menu and its footer's links (`28-ac
 
 - **Contact form:** name, email, subject, message, all required (`POST /api/contact`; at most 100, 254, 150 and 5,000 characters; a valid email). **Call** and **WhatsApp** buttons, and the three outlets with "Open in Google Maps".
   - **Sent:** the server's message, else "Your message has been sent successfully!", and the form clears.
-  - **Not sent** (500, 502, 503): "Your message couldn't be sent right now. Please try again later, or call or WhatsApp us on 0326 7888 628." Other errors: the server's message (`lib/client/errors.ts`). 429: "Too many attempts. Please wait a few minutes and try again."
+  - **Not sent** (500, 502, 503): "Your message couldn't be sent right now. Please try again later, or call or WhatsApp us on {the shop's number, `lib/store-contact.ts`: 0324 7888 628}." Other errors: the server's message (`lib/client/errors.ts`). 429: "Too many attempts. Please wait a few minutes and try again."
   - **Offline:** **Send message** disabled with the offline message; Call and WhatsApp still work.
 - **Help:** FAQ, How to order, Return policy and Privacy policy open in the in-app browser (the website pages).
 
 ### Stores and hours
 
-- `35-stores-hours.png`: the website's **Visit us** block and footer **Our locations** on one screen: the three outlets exactly as stored (`lib/store-contact.ts`: "Outlet 1, Urdu Bazar" and so on), each with **Open in Google Maps**; the opening hours from `GET /api/settings` (`storeHours`, the website's `lib/store-hours.ts` wording); **Call** and **Chat on WhatsApp** (0326 7888 628).
+- `35-stores-hours.png`: the website's **Visit us** block and footer **Our locations** on one screen: the three outlets exactly as stored (`lib/store-contact.ts`: "Outlet 1, Urdu Bazar" and so on), each with **Open in Google Maps**; the opening hours from `GET /api/settings` (`storeHours`, the website's `lib/store-hours.ts` wording); **Call** and **Chat on WhatsApp** (the shop's number, `lib/store-contact.ts`: 0324 7888 628).
 - Street addresses and exact pins: not stored on the website yet (owner's to-do); the screen shows only what is stored.
 - **Offline:** the hours last fetched (cached 3 days), the outlets and the phone (fixed in the app).
 

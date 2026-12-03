@@ -57,16 +57,19 @@ async function codeOf(response: Response): Promise<string | undefined> {
   }
 }
 
-async function send(request: Request, auth: boolean): Promise<Response> {
+/** none: public; session: the customer's token, a 401 refreshes once and then logs out; password: the token, but a 401 is the answer (a wrong password, not a dead session). */
+type Auth = 'none' | 'session' | 'password';
+
+async function send(request: Request, auth: Auth): Promise<Response> {
   apiBaseUrl(); // throws ConfigError when the build has no API address
   const path = pathOf(request.url);
-  const token = auth ? await getAccessToken() : null;
+  const token = auth === 'none' ? null : await getAccessToken();
   const spare = token ? request.clone() : null; // the body can be sent only once
 
   let response: Response;
   try {
     response = await timedFetch(withHeaders(request, token));
-    if (response.status === 401 && token && spare) {
+    if (response.status === 401 && token && spare && auth === 'session') {
       const fresh = await refreshSession(token);
       if (fresh === null) {
         await clearSession(); // no refresh token, or the refresh was refused
@@ -91,10 +94,17 @@ async function send(request: Request, auth: boolean): Promise<Response> {
 const baseUrl = env.apiBaseUrl ?? 'http://api-address-not-set.invalid';
 
 /** Public calls. */
-export const api = createClient<paths>({ baseUrl, fetch: (request) => send(request, false) });
+export const api = createClient<paths>({ baseUrl, fetch: (request) => send(request, 'none') });
 
 /** The logged-in customer's calls. */
-export const authApi = createClient<paths>({ baseUrl, fetch: (request) => send(request, true) });
+export const authApi = createClient<paths>({ baseUrl, fetch: (request) => send(request, 'session') });
+
+/**
+ * The calls that check the customer's password (change password, delete account): with the token, but a
+ * 401 is returned as it is, since it means the password is wrong; refreshing and logging out would end
+ * the session over a typing mistake (the website sends these with a plain fetch too).
+ */
+export const passwordApi = createClient<paths>({ baseUrl, fetch: (request) => send(request, 'password') });
 
 /** The data of a 2xx answer; otherwise an ApiError (status, path, code, Retry-After). */
 export async function call<T>(pending: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {

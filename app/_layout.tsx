@@ -11,6 +11,7 @@ import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { watchSession } from '@/auth/accountData';
 import { loadSession } from '@/auth/session';
 import { useSessionStatus } from '@/auth/useSession';
 import { BrandSplash } from '@/components/BrandSplash';
@@ -30,6 +31,8 @@ configurePictureCache();
 void registerDevTools();
 
 const queryClient = createQueryClient();
+// Logging out forgets the customer's data; a session at launch is checked with GET /api/me.
+watchSession(queryClient);
 
 function RootLayout() {
   const fontsReady = useAppFonts();

@@ -447,7 +447,7 @@ export function CheckoutScreen() {
           <>
             <Notice tone="warning">{UNCONFIRMED_MESSAGE}</Notice>
             <View style={styles.row}>
-              {customer ? <Button label="My orders" tone="outline" size="lg" style={styles.grow} onPress={() => router.navigate('/account')} /> : null}
+              {customer ? <Button label="My orders" tone="outline" size="lg" style={styles.grow} onPress={() => router.navigate('/orders')} /> : null}
               <Button label="Try again" size="lg" style={styles.grow} busy={submitting} onPress={() => void send(attempt)} testID="try-again" />
             </View>
           </>

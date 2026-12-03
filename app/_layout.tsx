@@ -11,8 +11,8 @@ import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { watchSession } from '@/auth/accountData';
-import { loadSession } from '@/auth/session';
+import { forgetAccountData, watchSession } from '@/auth/accountData';
+import { loadSession, sessionStatus } from '@/auth/session';
 import { useSessionStatus } from '@/auth/useSession';
 import { BrandSplash } from '@/components/BrandSplash';
 import { OptionsSheetProvider } from '@/components/product/OptionsSheet';
@@ -33,6 +33,10 @@ void registerDevTools();
 const queryClient = createQueryClient();
 // Logging out forgets the customer's data; a session at launch is checked with GET /api/me.
 watchSession(queryClient);
+// Saved orders restored after the session was found gone are dropped too.
+const forgetIfSignedOut = () => {
+  if (sessionStatus() === 'signedOut') forgetAccountData(queryClient);
+};
 
 function RootLayout() {
   const fontsReady = useAppFonts();
@@ -52,7 +56,7 @@ function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
-        <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
+        <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions} onSuccess={forgetIfSignedOut}>
           <StatusBar style="dark" />
           <BottomSheetModalProvider>
             <View style={styles.frame} onLayout={hideNativeSplash}>

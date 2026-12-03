@@ -83,7 +83,7 @@ test('a customer’s older order with their session; its charge still to be conf
   expect(screen.queryByText(/WhatsApp message/)).toBeNull();
   expect(screen.getByText('You will receive a confirmation email shortly')).toBeOnTheScreen();
   await userEvent.press(screen.getByRole('button', { name: 'View my orders' }));
-  expect(router.navigate).toHaveBeenCalledWith('/account');
+  expect(router.navigate).toHaveBeenCalledWith('/orders');
 });
 
 test('an order that isn’t there, and one that needs the customer to log in', async () => {

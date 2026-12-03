@@ -10,6 +10,9 @@
 // | related       | 10 min    | 3 days   | with the products (200)      |
 // | settings,     | 1 min     | 3 days   | one (display only)           |
 // | store-hours   |           |          |                              |
+// | orders        | 1 min     | 3 days   | the last 20 (two pages)      |
+// | my-order      | 1 min     | 3 days   | 20 newest order details      |
+// The customer's orders are saved only while logged in: logging out removes them (src/auth/accountData.ts).
 // Ordering status, quotes, places and payments are never saved. The saved cache stays under 5 MB:
 // lists go first (oldest first), then products. Pages 2+ of a list are memory only.
 import type { PersistedClient } from '@tanstack/react-query-persist-client';
@@ -36,12 +39,14 @@ export const FAMILIES = {
   related: { staleTime: 10 * MINUTE, keep: 3 * DAY, cap: 200 },
   settings: { staleTime: MINUTE, keep: 3 * DAY },
   'store-hours': { staleTime: MINUTE, keep: 3 * DAY },
+  orders: { staleTime: MINUTE, keep: 3 * DAY, cap: 1 },
+  'my-order': { staleTime: MINUTE, keep: 3 * DAY, cap: 20 },
 } as const satisfies Record<string, FamilyPolicy>;
 
 export type Family = keyof typeof FAMILIES;
 
 /** Saved families, in the order they give way when the 5 MB cap is reached. */
-const EVICTION_ORDER: Family[] = ['list', 'product', 'related', 'featured', 'brand', 'brands', 'store-hours', 'settings', 'categories'];
+const EVICTION_ORDER: Family[] = ['list', 'product', 'related', 'featured', 'brand', 'brands', 'store-hours', 'settings', 'categories', 'my-order', 'orders'];
 
 export function familyOf(queryKey: readonly unknown[]): Family | null {
   const [first] = queryKey;
@@ -50,15 +55,18 @@ export function familyOf(queryKey: readonly unknown[]): Family | null {
 
 type DehydratedQuery = PersistedClient['clientState']['queries'][number];
 
-/** An infinite list keeps its first page only. */
-function firstPageOnly(query: DehydratedQuery): DehydratedQuery {
+/** An infinite list keeps its first `count` pages only. */
+function firstPages(query: DehydratedQuery, count: number): DehydratedQuery {
   const data = query.state.data as { pages?: unknown[]; pageParams?: unknown[] } | undefined;
-  if (!data || !Array.isArray(data.pages) || data.pages.length <= 1) return query;
+  if (!data || !Array.isArray(data.pages) || data.pages.length <= count) return query;
   return {
     ...query,
-    state: { ...query.state, data: { pages: data.pages.slice(0, 1), pageParams: (data.pageParams ?? []).slice(0, 1) } },
+    state: { ...query.state, data: { pages: data.pages.slice(0, count), pageParams: (data.pageParams ?? []).slice(0, count) } },
   };
 }
+
+/** Pages saved of an infinite list: a product list's first (20 products), My orders' first two (20 orders). */
+const SAVED_PAGES: Partial<Record<Family, number>> = { list: 1, orders: 2 };
 
 /** The size of a string once stored (UTF-8 bytes). */
 export function byteLength(text: string): number {
@@ -77,7 +85,7 @@ export function byteLength(text: string): number {
 
 /**
  * The queries to save: only saved families, none older than their family keeps them, lists cut to
- * their first page, each family within its cap (newest first).
+ * their saved pages, each family within its cap (newest first).
  */
 export function prune(queries: readonly DehydratedQuery[], now = Date.now()): DehydratedQuery[] {
   const kept: DehydratedQuery[] = [];
@@ -91,7 +99,8 @@ export function prune(queries: readonly DehydratedQuery[], now = Date.now()): De
     const count = counts.get(family) ?? 0;
     if (policy.cap !== undefined && count >= policy.cap) continue;
     counts.set(family, count + 1);
-    kept.push(family === 'list' ? firstPageOnly(query) : query);
+    const pages = SAVED_PAGES[family];
+    kept.push(pages ? firstPages(query, pages) : query);
   }
   return kept;
 }

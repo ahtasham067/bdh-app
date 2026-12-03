@@ -184,6 +184,16 @@ export interface OrderItem {
 }
 
 /** An order as the confirmation shows it (openapi Order). */
+/** The courier parcel of a delivery order, once the shop has booked it (the website's ParcelShipment). */
+export interface Shipment {
+  courier: string;
+  trackingNumber: string;
+  /** The courier's own words for where it is. */
+  status: string | null;
+  updatedAt?: string | null;
+  events: { status: string; at: string | null }[];
+}
+
 export interface OrderDetails {
   id: string;
   userPhoneNumber?: string | null;
@@ -202,9 +212,12 @@ export interface OrderDetails {
   roundingAdjustment?: number;
   paymentStatus?: string;
   deliveryChargePending?: boolean;
+  createdAt?: string;
+  /** Only once the parcel is booked. */
+  shipment?: Shipment | null;
 }
 
-const orderOf = (data: Record<string, unknown>): OrderDetails => {
+export const orderOf = (data: Record<string, unknown>): OrderDetails => {
   const order = data as unknown as OrderDetails & { subtotal: unknown; deliveryCharges: unknown };
   return {
     ...order,
@@ -214,6 +227,7 @@ const orderOf = (data: Record<string, unknown>): OrderDetails => {
     subtotal: Number(order.subtotal ?? 0),
     deliveryCharges: Number(order.deliveryCharges ?? 0),
     total: order.total ?? null,
+    shipment: order.shipment?.trackingNumber ? { ...order.shipment, events: Array.isArray(order.shipment.events) ? order.shipment.events : [] } : null,
   };
 };
 

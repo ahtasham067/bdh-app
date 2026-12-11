@@ -22,8 +22,30 @@ the website's empty words, cards or rows), the Search tab (suggestions, "Search 
 screen (gallery with the large view and zoom, the picker, Add to cart, WhatsApp, call, share,
 description, store hours, related products), the options sheet, and the wishlist (today's prices,
 Undo, "No longer available"). The cart, wishlist and preferences live on the phone (MMKV); the
-catalog is kept by the offline cache rules (NON_FUNCTIONAL "What is cached"). The Cart screen is M3;
-the Account screens are M4.
+catalog is kept by the offline cache rules (NON_FUNCTIONAL "What is cached"). The Account screens are M4.
+
+**M3 Cart and checkout (COD)** is done (branch `milestone/m3-cart-checkout`; the website's M0b order
+integrity is live). It follows the website's checkout since courier delivery (December 2026):
+
+- **Cart:** the server's quote on every change, with each line's problems and stock limit, and the bill
+  with the rounding adjustment. Delivery reads "At checkout", or "Free" from the free-delivery amount.
+  Also: the delivery and pickup notes, the minimum order, a changed price taken and said, the day off,
+  and offline the saved prices.
+- **Checkout:**
+  - Your details: phone required, email optional; a customer's are filled in.
+  - Delivery or pickup: Delivery by courier to a city from the courier's list (searchable) and the
+    address, with a customer's saved addresses (pick, Remove, a city asked for when missing, "Save this
+    address to my account", at most 5). Or Pickup from shop, free, with the outlet, its Google Maps
+    link, the hours and the note.
+  - Cash on delivery, instructions up to 500, and the order summary.
+- **Place order:** the shop's hours and the quote are asked again first. One `Idempotency-Key` per tap,
+  sent with the same body on every retry of a lost answer; "We couldn't confirm your order" with Try
+  again. The closed-day, minimum, changed-charge, several-reasons, 401 and 429 refusals each show their
+  message. Offline it waits.
+- **Order confirmation:** a guest's is read with the link's token from the secure store, with Copy link;
+  a customer's with the session. A pickup shows the outlet; also the WhatsApp note.
+
+Nothing of a checkout is kept on the phone but the cart and a guest's order token (secure store).
 
 Known gaps:
 
@@ -32,6 +54,8 @@ Known gaps:
 - Right after Metro restarts, the development build can start before MMKV is ready. The app then keeps
   the cart and wishlist in memory, opens MMKV as soon as it can and merges them in (development menu,
   **Check saved data**). A reload fixes it at once.
+- Links opening the app from the website's addresses (a guest's Copy link, the reset email) need the
+  app links below.
 - Maestro is not used for now: the end-to-end checks below are to be written later.
 
 ## Requirements
@@ -49,14 +73,22 @@ Known gaps:
    ```bash
    eas build --profile development --platform android
    ```
-2. Start the test stack in the website repo (`supabase start`, then `PARITY_NEXT_PORT=3100 npm run parity:serve`).
-3. In this repo, write the API address with this computer's Wi-Fi address, and make the test stack
-   answer on it. The stack listens on `127.0.0.1` only (until the website's M0a adds `PARITY_NEXT_HOST`),
-   so `api:lan` forwards `http://<LAN IP>:3100` to it; leave it running.
+2. Start the test stack in the website repo, and keep it running (its own terminal). The app shows
+   nothing from the shop without it.
+   ```bash
+   cd ../bdh
+   supabase start
+   PARITY_NEXT_PORT=3100 npm run parity:serve     # wait for it to be ready (it builds first)
+   ```
+3. In this repo, write the API address with this computer's current Wi-Fi address, and make the test
+   stack answer on it. The stack listens on `127.0.0.1` by default, so `api:lan` forwards
+   `http://<LAN IP>:3100` to it; leave it running. (With `PARITY_NEXT_HOST=0.0.0.0` in the website's
+   command the stack answers on the network itself and `api:lan` isn't needed.)
    ```bash
    npm ci
    npm run lan:env      # prints the LAN IP and writes EXPO_PUBLIC_API_BASE_URL=http://<LAN IP>:3100 to .env.local
    npm run api:lan      # keep running (its own terminal)
+   npm run lan          # checks everything below: each line must say [yes]
    ```
 4. Start Metro (its own terminal) and connect the phone:
    ```bash
@@ -68,7 +100,36 @@ Known gaps:
    `REACT_NATIVE_PACKAGER_HOSTNAME=<LAN IP> npm start`.
 
 After changing `.env.local`, restart Metro with `npm start -- --clear` (the values are built into the
-JavaScript). `npm run lan` prints the addresses and checks the ports at any time.
+JavaScript). The Wi-Fi address changes with the network (another router, a hotspot, a new lease): run
+`npm run lan:env` again and restart Metro with `npm start -- --clear`.
+
+`npm run lan` checks, over HTTP, what the phone needs and says how to fix what fails:
+
+| Line                                 | `NO` means                                                                                                                                |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| test stack answers on 127.0.0.1:3100 | The website's test stack isn't running: start it (step 2)                                                                                 |
+| the phone's API address answers      | `npm run api:lan` isn't running, or it runs but the stack behind it doesn't                                                               |
+| products: GET …/api/products         | What Home asks for; an empty catalog is "0 on the first page" (Home: "No products found")                                                 |
+| Metro on <LAN IP>:8081               | `npm start` isn't running                                                                                                                 |
+| .env.local EXPO_PUBLIC_API_BASE_URL  | The app is built with an old Wi-Fi address or `localhost` (which is the phone itself): run `npm run lan:env`, then `npm start -- --clear` |
+
+In development the Metro terminal shows the API address the app uses (`[api] base URL: …`) and every
+failed request (`[api] GET http://…/api/products?page=1&perPage=20 -> no answer (offline)` or
+`-> HTTP 500 …`), and each failed screen load (`[load] list failed: unreachable`). Bodies of account
+and order calls are never printed.
+
+What the app says when a load fails:
+
+| Cause                                                                 | Message (for the products: "load the products")                                       |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| The phone is offline (NetInfo)                                        | The offline banner; a list never opened says "This list isn't saved for offline use." |
+| Online, but no server answers (the stack or `api:lan` stopped; a 502) | "We couldn't reach the shop to … Please try again in a moment."                       |
+| No answer within 15 s                                                 | "The shop took too long to answer while trying to … Please try again in a moment."    |
+| The server failed (500)                                               | "Something went wrong on our end while trying to … Please try again in a moment."     |
+| An answer the app can't read (not the contract's shape)               | "We got an answer we didn't expect while trying to … Please try again in a moment."   |
+
+Each comes with **Try again**. Products already on the phone stay shown instead of an error. When the
+stack is down, `api:lan` answers the phone with a 502 and prints in its terminal what to start.
 
 In the development build's menu (shake the phone): **Check API connection** (`GET /api/health` at
 `EXPO_PUBLIC_API_BASE_URL`), **Check saved data** (whether MMKV is open) and **Send Sentry test error**.
@@ -172,6 +233,145 @@ wireless pairing. Other ways to run the flows:
 | iPhone against the test stack (later)     | The same LAN address and forwarder; the iPhone needs the Apple Developer Program |
 | Push and links that open the app (M4, M5) | Physical phones over Wi-Fi or mobile data; nothing needs a cable                 |
 
+**M4 Account and orders** is done (same branch; the website's M0c account closing and M0f app-link
+routes are live):
+
+- **Account tab** (designs 28, 28b): logged in, the name and contact details, My orders, Wishlist,
+  Change password, Log out, Stores and hours, Contact us, Rate us on Google, About BDH, the Help pages
+  and Delete account; logged out, "Log in to see your orders" with Log in and Create account.
+- **Log in, Create account, Forgot password, Reset password, Change password** (designs 24 to 30, 52)
+  inside the Account tab, with the website's checks and words. A page that needs a login sends the
+  customer there with its reason ("Please log in to see your orders.") and back after.
+- **Session:** tokens in the secure store only; a session at launch is checked with `GET /api/me`;
+  logging out (or a session the server ended) forgets the profile, addresses and orders, in memory and
+  saved, and keeps the cart, wishlist and catalog. A wrong password while changing it or closing the
+  account is only a wrong password: it never logs out.
+- **Delete account** (design 32): the closing text, the password, then the website's "Account closed".
+- **My orders** (designs 22, 41): 10 at a time with Show more orders; the status and Pickup pills, the
+  day, items, payment and phone, the charge still to be set, and the parcel line with Track.
+- **Order details** (design 23), sharing one view with the order confirmation: "Your parcel" once the
+  courier has it (the consignment number with Copy, the courier's events, Track your parcel) and
+  Track your order on delivery orders. Track opens the website's `/track` page in the in-app browser.
+  The last 20 orders and 20 order details are saved 3 days for offline.
+- **Stores and hours, Contact us, About BDH** (designs 34 to 36): the outlets, the hours, Call and
+  WhatsApp; the contact form (`POST /api/contact`); only the website's own words on About.
+- **Update prompts** (designs 54, 55): `GET /api/app/config` (never saved). A newer version shows
+  "Update available" on Home once per version; below the minimum, checkout shows "Please update the
+  app to place an order." with Update the app, and browsing and My orders still work.
+
+Known gaps in M4:
+
+- **App links** (the website's `https://…/reset-password?token=…`, `/orders/…` opening the app) are not
+  set up: they need the production domain, `APPLE_TEAM_ID` (website env, for its
+  `/.well-known/apple-app-site-association`), the Play app-signing SHA-256 in the website's
+  `public/.well-known/assetlinks.json` (now `[]`), then `intentFilters` (Android) and
+  `associatedDomains` (iOS) in `app.config.ts` and a **new development build**. Until then the app's
+  own scheme works: `bdh://reset-password?token=…`, `bdh://orders`.
+- Contact us leaves out design 34's embedded map (a map module and a new build; Open in Google Maps
+  covers it) and the FAQ answers (worded by the website with its own address): Help > FAQ opens them.
+- The Notifications row and screen come with push (M5).
+- The forced update needs `APP_ANDROID_STORE_URL` / `APP_IOS_STORE_URL` on the server for its Update
+  button; without them the button is off.
+
+### Check M3 on the phone
+
+The test stack must run on the website's `main` (with M0b and courier delivery). Its city list starts
+empty (then only Pickup works); give it some cities through its control server:
+
+```bash
+curl -X POST http://127.0.0.1:4012/courier-cities -H 'Content-Type: application/json' \
+  -d '{"cities":[{"id":"1","name":"Sahiwal"},{"id":"2","name":"Lahore"},{"id":"7","name":"Okara"},{"id":"9","name":"Karachi"}]}'
+```
+
+With it, `npm run api:lan` and `npm start` running, open BDH, then:
+
+1. **Cart**: add two products (one with a choice). The Cart tab shows:
+   - the lines with their pictures (or drawings), "₨X each", the stepper and the bin;
+   - the "Order summary": Subtotal, "Delivery charges: At checkout", "Total ₨… + delivery";
+   - "Add ₨… more for free delivery." and the notes ("Delivery: worked out at checkout from your city and
+     your parcel's weight…", "Or pick up from our shop (Urdu Bazar, Sahiwal) for free", "Cash on
+     delivery available");
+   - Continue shopping, and the bar with **Proceed to checkout**.
+
+   Change a quantity: the bill follows. Remove every line: "Your cart is empty".
+
+2. **Checkout**: "Your details" with "No account needed". Tap **Place order** with everything empty: each
+   field says what is wrong, the city too. Fill in a name and `0300 1234567`.
+3. **Delivery**: tap "City *", type `lah` and pick Lahore. "Delivery charges" shows the server's charge
+   (e.g. ₨240.12), with the rounding adjustment and a whole-rupee Total. Type an address of 10+
+   characters.
+4. **Pickup from shop**: the outlet "Outlet 1, Urdu Bazar" with **Open in Google Maps**, the hours and
+   "We will call you when your order is ready to collect…"; no address or city; Delivery charges
+   "Free"; payment "Cash at pickup".
+5. **Order instructions**: the counter "n / 500".
+6. **Place order**: the button says "Placing order..."; then **Order confirmation**:
+   - "Order confirmed!" and "Thank you for your order · Order #N";
+   - the items; "Shipping address" with the address and city (a pickup: "Pickup from shop" with the
+     outlet); "Delivery" and "Payment method";
+   - the bill, then "Keep this page's link…" with **Copy link** ("Link copied"), Continue shopping, and
+     "What happens next?".
+
+   The Cart tab's count is gone.
+
+7. **No cities** (`curl -X POST http://127.0.0.1:4012/reset` brings the stack back to its seed): Delivery
+   says "Delivery is not available right now, please choose Pickup." and Pickup is chosen.
+8. **Offline**: with items in the cart, turn on airplane mode.
+   - The Cart says "Prices will be checked when you're online."
+   - The bar says "You're offline. Connect to the internet to check prices and place your order.", with
+     Proceed to checkout off.
+   - On Checkout, Place order is off with the same words and Try again.
+
+   Turn airplane mode off: the prices are checked again.
+
+9. **Day off** (an admin day off for today on the stack): the cart shows "The shop is closed today" and
+   the dialog once; Proceed to checkout is off.
+
+### Check M4 on the phone
+
+Same set-up as M3 (test stack, `npm run api:lan`, `npm start`). No new native module: the current
+development build is enough. The seeded customer is `ali@example.com` (or `03001234567`) with
+`password123`.
+
+1. **Account tab, logged out**: "Log in to see your orders" with Log in and Create account, then
+   Wishlist (with its count), Shop (Stores and hours, Contact us, Rate us on Google, About BDH) and Help.
+2. **Log in**: tap Log in. "Log in to your account". Wrong password: "Invalid email/phone number or
+   password." Then `ali@example.com` / `password123`: back on Account with "Ali Customer" and
+   "email · phone". The eye shows the password. Log in again with the phone number `03001234567`.
+3. **My orders**: the orders newest first, each with its pill (Pending amber, Approved violet, On the way
+   blue, Delivered green), "day · n items · COD · phone", and View details. More than 10: Show more
+   orders. A pickup order shows "Pickup".
+4. **Order details**: "Thank you for your order", "Order #N · day", the pill, the items, the address (or
+   the outlet), the bill, View my orders, Continue shopping, and Track your order on a delivery order
+   (opens the website's `/track` in the in-app browser). An order the shop booked with the courier
+   shows "Your parcel" with Copy and the events.
+5. **Checkout logged in**: your details filled in, the saved addresses; after Place order, "View my
+   orders" opens My orders. Logged out, checkout's "Have one? Log in" opens Log in with "Please log in
+   to place your order." and comes back to checkout.
+6. **Change password**: a short one: "New password must be at least 8 characters long."; different
+   ones: "New password and confirm password do not match."; a wrong current one: "Current password is
+   incorrect." (still logged in); then the change: "Password updated successfully". Change it back.
+7. **Log out**: back to the logged-out Account; My orders now asks to log in ("Please log in to see your
+   orders."). The cart and wishlist are still there.
+8. **Create account and delete it** (a new email, e.g. `app+1@example.com`, and a new phone number):
+   different passwords say "The passwords don't match…"; an email already used shows under the field and
+   on top. Created: logged in at once. Then Delete account: a wrong password says "Password is
+   incorrect."; the right one shows "Account closed". Log in with it again: refused.
+9. **Forgot password**: any email: "If an account exists with that email, a reset link has been sent."
+10. **Reset password link**: in the phone's browser open `bdh://reset-password?token=x`: Reset password
+    opens in the Account tab. Short or different passwords give their messages; the token `x` gives
+    "This password reset link is invalid or has expired. Please request a new one."
+11. **Stores and hours, Contact us, About BDH**: the outlets with Open in Google Maps, the hours, Call
+    and WhatsApp. Contact: Send message stays off until every field is filled; sent: "Your message has
+    been sent successfully!" and the form clears; offline, Send message is off but Call and WhatsApp
+    work.
+12. **Update prompts**: the test stack sets them for iOS only (newest 1.3.0, oldest allowed 1.0.0) and
+    keeps Android unset whatever the shell holds, so on an Android phone neither shows: Home has no
+    "Update available" and checkout is as usual. The dialog (once per version, Not now) and the blocked
+    checkout are covered by Jest. The server's answer can be seen with
+    `curl 'http://127.0.0.1:3100/api/app/config?platform=ios&version=1.0.0'`.
+13. **Offline**: with My orders opened once, turn on airplane mode: the list and the opened orders still
+    show, with "Saved … ago".
+
 ## Environment
 
 Names only in git. Development values go in `.env.local`; build values in `eas.json` (per profile) or
@@ -219,21 +419,31 @@ CI: `.github/workflows/ci.yml` (lint, format, types, tests, API types) and
 app/                  Expo Router screens (paths as on the website)
   _layout.tsx         providers: Sentry, query cache, session, splash, bottom sheets, options sheet
   (tabs)/             Home (with brands and the brand's page), Categories, Search (with the
-                      product list), Cart, Account (with the wishlist)
+                      product list), Cart (with the order confirmation), Account (with the wishlist,
+                      log in and password pages, My orders and order details, stores, contact, about)
   products/[slug].tsx the product screen, over the tabs
+  checkout.tsx        the checkout, over the tabs
   +not-found.tsx      unknown paths open on the website in the in-app browser
 src/
-  api/                schema.d.ts (generated), client.ts, errors.ts, catalog.ts (calls), queries.ts (hooks)
-  auth/               secure-store session, single-flight refresh, guest tokens
+  api/                schema.d.ts (generated), client.ts, errors.ts, catalog.ts, checkout.ts, orders.ts
+                      and contact.ts (calls), queries.ts (hooks)
+  auth/               secure-store session, single-flight refresh, guest tokens, the account calls,
+                      the redirect after logging in, forgetting the customer's data on logout
   cart/, wishlist/    the website's cart and wishlist on the phone (MMKV)
+  checkout/           the checkout's queries and Place order (one Idempotency-Key per tap, retries)
   components/         ui/ (the design kit), home/, catalog/ (lists, filters), product/ (cards,
-                      gallery, picker, options sheet), search/, wishlist/, headers, tab bar
+                      gallery, picker, options sheet), search/, wishlist/, cart/ (cart, bill),
+                      checkout/ (checkout, city picker, delivery or pickup, confirmation), account/ (Account
+                      tab, log in and password pages, delete account), orders/ (My orders, order view),
+                      shop/ (stores, contact, about), headers, tab bar
   config/             EXPO_PUBLIC_* settings
   navigation/         the website's pages and the phone's apps (calls, WhatsApp, maps)
   offline/            NetInfo state, query client, cache rules and picture cache
+  orders/             how an order reads (statuses, pills, the shop's clock), its queries, app versions
   observability/      Sentry with scrubbing, development-menu tools
   shared/             byte-identical copies of the website's helpers (imported as @/lib/...)
   storage/            MMKV stores with the in-memory fallback, preferences
+  update/             the update prompts (GET /api/app/config)
   test/               Jest fixtures and render helpers
   theme/              tokens, Nunito, type scale
 assets/               icon, adaptive and monochrome icon, splash (npm run assets:icons)
@@ -250,3 +460,36 @@ filters, the brand strip and Brands, cards and the list view, the options sheet 
 the cart count, the product gallery (5, 1 and no pictures; the large view and zoom), the product
 description, products that are gone, the wishlist with Undo, offline browsing, pictures loading lazily
 at their sizes, and small and large phone layouts.
+
+From M3:
+
+- **Ordering:** a COD order from the Home screen to the confirmation (smoke); the cart count across
+  screens and restarts; the bill (paisa, the rounding adjustment only when it isn't ₨0); the minimum
+  order (hint, checkout held, the server's refusal).
+- **Delivery and pickup:** no city means "Choose your city"; a city gives the server's charge; the free
+  amount makes it Free; a city not on the list is refused; no cities means pickup only; pickup is free
+  with the outlet; a changed charge is refused and re-quoted. Also the day-off notice and refusal.
+- **Checkout details:** instructions (500 and the counter); the guest checkout (validation, the order,
+  the confirmation through the guest token, Copy link opening the same order, no "View my orders");
+  errors (a session that ended at Place order, Try again); the WhatsApp note; visibility (a deleted
+  product refused in the cart); offline checkout.
+- **Robustness:** the idempotent retry (a time-out after the server took the order: the same `orderId`,
+  one order, stock taken once); a price change between the quote and the order; saved addresses (pick,
+  Remove, a sixth refused, a missing city added after the order).
+- **Display:** pictures in the cart, checkout and confirmation (the one saved with the line or order),
+  and large text at 200%.
+
+From M4:
+
+- **Account:** register (and a duplicate email or phone), log in with the email and with the phone, a
+  wrong password, 429 after too many tries, change password (wrong current one keeps the session), log
+  out (the cart stays, My orders asks to log in), forgot and reset password by the email's link.
+- **Session:** a refresh before the token expires; a session the server refused goes to Log in; a
+  session ended at Place order, Log in, then back to checkout.
+- **Deep links:** `reset-password` and `orders/<id>` from a cold start (the scheme now; app links once set
+  up).
+- **Account deletion:** the closed account can't log in, its email and phone register again.
+- **Orders:** My orders lists no guest orders; paging; order details offline; the courier parcel and
+  Track.
+- **Shop:** stores and hours, the contact form's states (sent, 503, 429, offline), the version gate (soft
+  prompt once per version, checkout blocked below the minimum).

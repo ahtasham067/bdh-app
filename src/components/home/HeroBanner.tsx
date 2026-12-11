@@ -17,6 +17,10 @@ import { type } from '@/theme/type';
 import { colors, shadowCard } from '@/theme/tokens';
 
 /** The collage: featured products with photos first, then the first page's (app/page-client.tsx). */
+/** The hero's paragraph (the website's home hero), also on About BDH. */
+export const HERO_TEXT =
+  'Everything on your school and office list, in one place: pens, paper, files, art supplies and everyday essentials from your neighbourhood store. Get delivered to your door, or send us your list on WhatsApp.';
+
 export function showcaseOf(featured: CatalogProduct[], firstPage: CatalogProduct[]): CatalogProduct[] {
   const pool = [...featured, ...firstPage.filter((product) => !featured.some((item) => item.id === product.id))];
   return [...pool.filter((product) => !isPlaceholderImage(product.image)), ...pool.filter((product) => isPlaceholderImage(product.image))].slice(0, 3);
@@ -46,10 +50,7 @@ export function HeroBanner({ showcase, onShopProducts }: { showcase: CatalogProd
       <Text style={[type.hero, styles.title]} accessibilityRole="header">
         Your stationery shop <Text style={styles.highlight}>in Sahiwal</Text>
       </Text>
-      <Text style={[type.body, styles.soft]}>
-        Everything on your school and office list, in one place: pens, paper, files, art supplies and everyday essentials from your neighbourhood store. Get
-        delivered to your door, or send us your list on WhatsApp.
-      </Text>
+      <Text style={[type.body, styles.soft]}>{HERO_TEXT}</Text>
       <View style={styles.buttons}>
         <Button label="Shop products" size="lg" block onPress={onShopProducts} iconAfter={<ArrowRightIcon size={18} />} />
         <Button

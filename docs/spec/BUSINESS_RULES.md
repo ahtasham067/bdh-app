@@ -66,50 +66,33 @@ Source: `lib/minimum-order.ts`.
 - **Cart hint:** "Add ₨200 more to reach the minimum order of ₨1,000." Checkout is held until the minimum is reached.
 - **Server refusal:** "The minimum order is ₨1,000 (items, before delivery). Add ₨200 more to place your order."
 
-## Delivery charge
+## Delivery or pickup
 
-Sources: `lib/server/backend/delivery.ts`, `lib/delivery-pricing.ts`, `docs/DELIVERY_AND_GUEST_CHECKOUT.md`.
+Sources: `lib/delivery-type.ts`, `lib/delivery-cities.ts`, `lib/server/backend/delivery.ts`, `lib/server/courier-tariff.ts`, the website's `docs/DELIVERY_AND_GUEST_CHECKOUT.md` (courier delivery, December 2026; it replaced the fixed, distance and urgent delivery and the delivery times).
 
-The admin picks one mode (`deliveryPricing`).
+An order is **delivered by courier** or **picked up from the shop** (`deliveryType`: `delivery` or `pickup`).
 
-| Mode           | Rule                                                                                                                                                                                                                                |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `flat` (fixed) | `deliveryCharge` on every order. No pin needed.                                                                                                                                                                                     |
-| `distance`     | Inside the radius: `deliveryBaseCharge` + `deliveryRatePerKm` × road km (to 0.01 km), to the paisa, never below `deliveryMinCharge`. The road km come from Google Routes; when they can't be worked out, the straight line is used. |
+- **Delivery** (Leopards, cash on delivery):
+  - only to a city of the courier's list (`GET /api/cities`, Leopards' own names, refreshed by the shop); the customer chooses the **City** from the list and types the **address**: both required, by the app and the server
+  - priced by the server from the courier's rate card by the parcel's **weight** (each product's catalog weight, or the admin's default per piece) and the **city** (the shop's own city gets the local prices): every courier service is priced and the cheapest charged, with its fuel surcharge and GST, to the paisa
+  - customers never see the courier service, the weight or its time: one "Delivery charges" amount and the shop's promise "Delivery will be available within 7 days"; the order stores "Normal delivery (within 7 days)"
+  - **free** when the items' subtotal reaches `freeDeliveryThreshold` (0 = never); the cart and checkout say "Add ₨X more for free delivery."
+  - no city chosen yet: no charge (`deliveryCharges: null`, "Please choose your city from the list, so we can work out the delivery charge."); a city not on the list: "Please choose your city from the list."
+  - **no cities at all:** "Delivery is not available right now, please choose Pickup." (pickup only)
+- **Pickup from shop:** collected from Outlet 1 (Urdu Bazar, Sahiwal), **free**; only the name and phone are needed. The order stores "Pickup from shop". The checkout and the order show the outlet, its Google Maps link, the opening hours and "We will call you when your order is ready to collect. Please bring your order number." (`GET /api/settings` `pickup`).
+- **Changed charge:** the app sends the charge of its latest quote (`deliveryCharges`; 0 for pickup). If the server's differs, the order is refused with "The delivery charge to Lahore is now ₨240.12. Please check your order and place it again." The app then re-quotes.
+- **Refusals:** "Please choose delivery or pickup from the shop."; "Urgent delivery isn't offered any more. Please choose delivery or pickup from the shop." (an older request).
+- **Older orders** keep their fixed or distance charge, pin, urgent option, time slot and "to be confirmed" state (`deliveryChargePending`); the app only shows them.
 
-- **The delivery area** is a circle: `deliveryMaxKm` in a straight line from the shop's pin (`storeLocation`).
-- **Outside the radius, or no pin because the map couldn't load** (`noDeliveryPin: true`):
-  - `delivery.status: "to_confirm"`, with the message **"Delivery charges will be discussed. The shopkeeper will tell you."**
-  - The bill counts delivery as 0, shows it as "To be confirmed", and the total reads "₨X + delivery".
-  - The order is still placed, with **cash on delivery and normal delivery only**.
-  - The order carries `deliveryChargePending: true` until staff set the charge.
-- **No pin yet** (by distance): "Please set your delivery location on the map so we can work out the delivery charge."
-- **Distance not set up:** "Delivery by distance isn't available right now. Please call or WhatsApp us to place your order."
-- **Free delivery:** when `freeDeliveryThreshold` > 0 and the subtotal reaches it, normal delivery is ₨0. It does not apply to urgent delivery.
-- **Changed charge:** the app sends the charge it showed (`deliveryCharges`). If the server's differs, the order is refused with "The delivery charge for your location is now ₨150. Please check your order and place it again." The app then re-quotes.
+## Days off
 
-## Delivery options and times
+Sources: `lib/delivery-slots.ts`, `lib/server/backend/schedule.ts`.
 
-Sources: `lib/delivery-options.ts`, `lib/delivery-slots.ts`, `lib/server/backend/schedule.ts`.
-
-- **Normal delivery:** the mode's charge, free threshold applies, no time. It is stored as "Normal delivery (within 7 days)".
-- **Urgent delivery** (only when the admin turns it on):
-  - its own `urgentCharge`, never free
-  - a time slot from `GET /api/ordering`
-  - inside the delivery area only
-- **Urgent refusals:**
-  - "Urgent delivery isn't offered right now. Please choose normal delivery."
-  - "Urgent delivery is only available inside our delivery area. Please choose normal delivery."
 - **Everything runs on the shop's clock, `Asia/Karachi`**, never the phone's.
-- **Slots on offer:**
-  - the first open day's remaining slots, plus the next open day's when some have passed
-  - a slot closes `leadMinutes` before it starts
-  - at most 14 days ahead
-  - a slot value is `YYYY-MM-DD HH:MM-HH:MM`
+- Customers no longer choose a delivery time (the slots of `GET /api/ordering` are for staff's phone orders); checkout reads only whether the shop takes orders today.
 - **Days off** (weekdays every week, or single dates, each with an optional message):
   - The app shows the notice once per day and holds the cart and checkout.
   - The server refuses with 422 `code: store_closed`, using the admin's message or "We are not accepting orders today because the store is closed. Please visit us on our next available business day."
-- **A slot no longer on offer:** 422 `code: slot_unavailable`, "That delivery time is no longer available. Please choose another one." The app reloads `/api/ordering`.
 
 ## Order statuses
 
@@ -207,23 +190,23 @@ Decided by the owner:
 
 ## Validation rules (same on the website and the server)
 
-| Field                          | Rule                                                                                                                                                                                                                            | Source                                   |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Pakistani mobile (guest phone) | `03XXXXXXXXX` after removing spaces, dashes, dots and brackets. Accepts `+92`, `0092`, `92` or `0` before `3` and 9 digits. Landlines are refused: "Please enter a valid Pakistani mobile number, like 0300 1234567."           | `lib/phone.ts`                           |
-| Guest name                     | 2–100 characters after trimming and collapsing spaces: "Please enter your full name."                                                                                                                                           | `lib/guest-checkout.ts`                  |
-| Guest address                  | 10–500 characters: "Please enter your full address: house number, street, area and a nearby landmark."                                                                                                                          | same                                     |
-| Guest email                    | Optional; ≤ 254 characters and `x@y.z`                                                                                                                                                                                          | same                                     |
-| Customer order address         | Today: name, email, phone and address all present, otherwise the address isn't stored. Decided (NEW): name, phone (valid Pakistani mobile) and address required, email optional ([above](#phone-and-email-at-checkout-decided)) | `controllers/orders.ts`                  |
-| Order instructions             | Optional text, ≤ 500 characters (an emoji counts as 1). Invisible and control characters are removed. "Order instructions can be at most 500 characters."                                                                       | `lib/order-instructions.ts`              |
-| Password                       | ≥ 8 characters, ≤ 72 bytes: "Password is too short (minimum is 8 characters)", "New password must be at least 8 characters long"                                                                                                | `lib/password-policy.ts`, `customers.ts` |
-| Register                       | name and email required; email and phone unique ("Email has already been taken")                                                                                                                                                | `customers.ts`                           |
-| Login                          | email if the input has "@", otherwise phone number; exact match (case counts)                                                                                                                                                   | `controllers/auth.ts`                    |
-| Search text                    | Control characters removed, trimmed, ≤ 100 characters                                                                                                                                                                           | `lib/listing-query.ts`                   |
-| Brand slug                     | Letters, marks, digits and `-`, ≤ 100 characters, lower case. Anything else is ignored.                                                                                                                                         | `lib/listing-query.ts`                   |
-| Saved address                  | label 1–40 ("Home"), address ≤ 300, ≤ 5 per customer: "You can save at most 5 addresses. Remove one first."                                                                                                                     | `controllers/addresses.ts`               |
-| Contact form                   | all required; name ≤ 100, email ≤ 254, subject ≤ 150, message ≤ 5,000                                                                                                                                                           | `app/api/contact/route.ts`               |
-| Delivery pin                   | latitude −90 to 90, longitude −180 to 180: "The delivery location is not valid. Please set it again on the map."                                                                                                                | `delivery.ts`                            |
-| Wishlist                       | ≤ 100 products; stores no price                                                                                                                                                                                                 | `lib/client/wishlist.ts`                 |
+| Field                          | Rule                                                                                                                                                                                                                  | Source                                   |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Pakistani mobile (guest phone) | `03XXXXXXXXX` after removing spaces, dashes, dots and brackets. Accepts `+92`, `0092`, `92` or `0` before `3` and 9 digits. Landlines are refused: "Please enter a valid Pakistani mobile number, like 0300 1234567." | `lib/phone.ts`                           |
+| Guest name                     | 2–100 characters after trimming and collapsing spaces: "Please enter your full name."                                                                                                                                 | `lib/guest-checkout.ts`                  |
+| Guest address                  | Delivery only: 10–500 characters: "Please enter your full address: house number, street, area and a nearby landmark."                                                                                                 | same                                     |
+| Guest email                    | Optional; ≤ 254 characters and `x@y.z`                                                                                                                                                                                | same                                     |
+| Customer order address         | Name and phone (valid Pakistani mobile) required, email optional ([above](#phone-and-email-at-checkout-decided)); a delivery also needs the address and a city from the list                                          | `controllers/orders.ts`                  |
+| Order instructions             | Optional text, ≤ 500 characters (an emoji counts as 1). Invisible and control characters are removed. "Order instructions can be at most 500 characters."                                                             | `lib/order-instructions.ts`              |
+| Password                       | ≥ 8 characters, ≤ 72 bytes: "Password is too short (minimum is 8 characters)", "New password must be at least 8 characters long"                                                                                      | `lib/password-policy.ts`, `customers.ts` |
+| Register                       | name and email required; email and phone unique ("Email has already been taken")                                                                                                                                      | `customers.ts`                           |
+| Login                          | email if the input has "@", otherwise phone number; exact match (case counts)                                                                                                                                         | `controllers/auth.ts`                    |
+| Search text                    | Control characters removed, trimmed, ≤ 100 characters                                                                                                                                                                 | `lib/listing-query.ts`                   |
+| Brand slug                     | Letters, marks, digits and `-`, ≤ 100 characters, lower case. Anything else is ignored.                                                                                                                               | `lib/listing-query.ts`                   |
+| Saved address                  | label 1–40 ("Home"), address ≤ 300, a city from the list ("Please choose your city from the list."), ≤ 5 per customer: "You can save at most 5 addresses. Remove one first."                                          | `controllers/addresses.ts`               |
+| Contact form                   | all required; name ≤ 100, email ≤ 254, subject ≤ 150, message ≤ 5,000                                                                                                                                                 | `app/api/contact/route.ts`               |
+| Delivery city                  | One of `GET /api/cities` (case, dots and punctuation ignored; stored as the list writes it): "Please choose your city from the list."                                                                                 | `lib/delivery-cities.ts`                 |
+| Wishlist                       | ≤ 100 products; stores no price                                                                                                                                                                                       | `lib/client/wishlist.ts`                 |
 
 ## Product pictures
 

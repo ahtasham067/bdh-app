@@ -22,7 +22,7 @@ The cache is TanStack Query, persisted to MMKV (`react-native-mmkv`) through a p
 | Product details                                             | The product is **viewed** | 10 min                  | 7 days                          | 200 products (LRU)                |
 | Related products                                            | Product viewed            | 10 min                  | 3 days                          | with its product                  |
 | Settings, store hours                                       | App start                 | 1 min                   | 3 days                          | 1 (for display only)              |
-| Ordering status, quotes, places, payment status             | **never persisted**       | always fetched          | memory only                     | none                              |
+| Ordering status, quotes, cities, payment status             | **never persisted**       | always fetched          | memory only                     | none                              |
 | My orders (list and details)                                | Shown, while logged in    | 1 min                   | 3 days                          | last 20 orders; cleared on logout |
 
 - **Stale-while-revalidate:** cached data shows at once and refetches in the background when stale and online. Pull to refresh forces a refetch.
@@ -174,20 +174,19 @@ Source: Expo SDK 58 (React Native 0.88, released 15 October 2026). It supports *
 
 ### Features that need newer versions, with fallbacks
 
-| Feature                                  | Needs                                            | Fallback on older versions                                                                                        |
-| ---------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| Notification permission prompt           | Android 13 (API 33)                              | Android 7–12 allow notifications at install. The app still shows its explainer and honours its own switch.        |
-| Notification channels                    | Android 8 (API 26)                               | Android 7: one default importance; no per-channel settings.                                                       |
-| System splash screen API                 | Android 12 (API 31)                              | `expo-splash-screen` theme splash (same colours and logo).                                                        |
-| Adaptive icon / themed (monochrome) icon | Android 8 / Android 13                           | Legacy square icon on Android 7; normal adaptive icon on 8–12.                                                    |
-| Verified App Links open the app directly | Android 12 (API 31) strict verification          | Android 7–11 may show a chooser; the website works as a fallback.                                                 |
-| Approximate vs precise location          | Android 12, iOS 14                               | Older versions: precise only. With approximate, the app asks the customer to drag the pin to the door.            |
-| Predictive back animation                | Android 14+ (opt-in)                             | Normal back.                                                                                                      |
-| Edge-to-edge enforced                    | Android 15+ (target 35+)                         | Insets handled by `react-native-safe-area-context` on every version.                                              |
-| Biometric unlock (optional, later)       | Android 9 (BiometricPrompt), iOS all             | Device passcode, or password login.                                                                               |
-| Google Maps and FCM push                 | Google Play services                             | Phones without them: place search and typed address with the charge "to be confirmed" (`noDeliveryPin`); no push. |
-| Dark mode                                | not used                                         | `userInterfaceStyle: "light"` everywhere. The website is light only.                                              |
-| Large screens ignore a portrait lock     | Android 16+ (target 36) on tablets and foldables | The phone layout must work in landscape and in resizable windows (centred, ≤ 600 dp).                             |
+| Feature                                  | Needs                                            | Fallback on older versions                                                                                 |
+| ---------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Notification permission prompt           | Android 13 (API 33)                              | Android 7–12 allow notifications at install. The app still shows its explainer and honours its own switch. |
+| Notification channels                    | Android 8 (API 26)                               | Android 7: one default importance; no per-channel settings.                                                |
+| System splash screen API                 | Android 12 (API 31)                              | `expo-splash-screen` theme splash (same colours and logo).                                                 |
+| Adaptive icon / themed (monochrome) icon | Android 8 / Android 13                           | Legacy square icon on Android 7; normal adaptive icon on 8–12.                                             |
+| Verified App Links open the app directly | Android 12 (API 31) strict verification          | Android 7–11 may show a chooser; the website works as a fallback.                                          |
+| Predictive back animation                | Android 14+ (opt-in)                             | Normal back.                                                                                               |
+| Edge-to-edge enforced                    | Android 15+ (target 35+)                         | Insets handled by `react-native-safe-area-context` on every version.                                       |
+| Biometric unlock (optional, later)       | Android 9 (BiometricPrompt), iOS all             | Device passcode, or password login.                                                                        |
+| FCM push                                 | Google Play services                             | Phones without them: no push; everything else works (there is no map)                                      |
+| Dark mode                                | not used                                         | `userInterfaceStyle: "light"` everywhere. The website is light only.                                       |
+| Large screens ignore a portrait lock     | Android 16+ (target 36) on tablets and foldables | The phone layout must work in landscape and in resizable windows (centred, ≤ 600 dp).                      |
 
 ## Accessibility
 

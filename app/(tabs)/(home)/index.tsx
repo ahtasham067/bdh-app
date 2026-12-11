@@ -15,6 +15,7 @@ import { HeroBanner, showcaseOf } from '@/components/home/HeroBanner';
 import { CallCard, FeaturedRail, HomeFooter, HoursCard, OutletsCard, WhatsAppBand } from '@/components/home/HomeSections';
 import { ShopProducts } from '@/components/home/ShopProducts';
 import { TrustRow } from '@/components/home/TrustRow';
+import { UpdatePrompt } from '@/components/home/UpdatePrompt';
 import { Screen } from '@/components/Screen';
 import { Notice } from '@/components/ui/Notice';
 import { SectionHead } from '@/components/ui/SectionHead';
@@ -86,6 +87,7 @@ export default function HomeScreen() {
         <HomeFooter />
       </ScrollView>
       <ClosureDialog />
+      <UpdatePrompt />
     </Screen>
   );
 }

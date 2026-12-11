@@ -7,6 +7,7 @@ import * as Sentry from '@sentry/react-native';
 import type React from 'react';
 import type { Breadcrumb, ErrorEvent } from '@sentry/react-native';
 
+import { ApiError, failureKind, NetworkError } from '@/api/errors';
 import { env } from '@/config/env';
 
 const FILTERED = '[Filtered]';
@@ -118,6 +119,26 @@ export function addApiBreadcrumb({ status, path, code, failure }: { status?: num
     level: failure || (status ?? 0) >= 500 ? 'error' : 'warning',
     message: `${status ?? failure ?? 'failed'} ${path}`,
     data: { path, ...(status !== undefined ? { status } : {}), ...(code ? { code } : {}), ...(failure ? { failure } : {}) },
+  });
+}
+
+/**
+ * A screen's data that couldn't load (every query, src/offline/queryClient.ts). The Metro console shows
+ * it in development; Sentry gets it, scrubbed, only when the fault is on the server's side (no server
+ * answered while the phone was online, a timeout, a 5xx, or an answer the app can't read), never for
+ * an offline phone or a refusal the customer reads. No body, no query string, no personal data.
+ */
+export function reportLoadFailure(error: unknown, family: string): void {
+  const kind = failureKind(error);
+  const status = error instanceof ApiError ? error.status : undefined;
+  if (__DEV__ && process.env.NODE_ENV !== 'test') {
+    console.log(`[load] ${family} failed: ${kind}${status ? ` (HTTP ${status})` : ''} - ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (!enabled || kind === 'offline' || kind === 'refused' || kind === 'other') return;
+  Sentry.captureMessage(`Load failed (${kind}): ${family}`, {
+    level: 'warning',
+    tags: { kind, family, ...(status !== undefined ? { status: String(status) } : {}), ...(error instanceof NetworkError ? { failure: error.kind } : {}) },
+    fingerprint: ['load-failed', kind, family],
   });
 }
 

@@ -62,11 +62,11 @@ test('the collage takes featured products with photos first, then the first page
 });
 
 test('the trust row follows the store settings', () => {
-  expect(trustItems({ freeDeliveryThreshold: 2000, urgentEnabled: true }).map((item) => item.text)).toEqual([
+  expect(trustItems({ freeDeliveryThreshold: 2000 }).map((item) => item.text)).toEqual([
     'Pay when it arrives',
-    'Urgent in Sahiwal, at your time',
+    'All over Pakistan, within 7 days',
     'On orders of ₨2,000 or more',
-    '0326 7888 628',
+    '0324 7888 628',
   ]);
   expect(trustItems({ freeDeliveryThreshold: 0 })[2]).toMatchObject({ title: 'Fair prices' });
 });

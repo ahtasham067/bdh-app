@@ -1,0 +1,218 @@
+import { act, screen, userEvent, within } from '@testing-library/react-native';
+import { onlineManager } from '@tanstack/react-query';
+import * as Clipboard from 'expo-clipboard';
+
+import { saveSession, __resetSessionForTests } from '@/auth/session';
+import { OrderDetailsScreen } from '@/components/orders/OrderDetailsScreen';
+import { orderMeta, OrdersScreen } from '@/components/orders/OrdersScreen';
+import { orderOf } from '@/api/checkout';
+import { renderWithProviders, reply, serveApi, servedRequests } from '@/test/render';
+
+let mockParams: Record<string, string> = {};
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useLocalSearchParams: () => mockParams,
+}));
+jest.mock('@/navigation/links', () => ({ ...jest.requireActual('@/navigation/links'), openSitePage: jest.fn(async () => {}) }));
+const { router } = jest.requireMock('expo-router') as { router: Record<'push' | 'navigate' | 'replace', jest.Mock> };
+const { openSitePage } = jest.requireMock('@/navigation/links') as { openSitePage: jest.Mock };
+
+const tokens = { token: 'access-token', refreshToken: 'refresh-token', expiresAt: Math.floor(Date.now() / 1000) + 3600 };
+
+const order = (id: number, overrides: Record<string, unknown> = {}) => ({
+  id,
+  userPhoneNumber: '0300 1234567',
+  items: [
+    { id: 4, name: 'Geometry Box', price: 100, image: null, quantity: 4 },
+    { id: 7, name: 'Red Notebook', price: 120, image: null, quantity: 1 },
+  ],
+  shippingAddress: { name: 'Ali Raza', email: 'ali@example.com', phone: '0300 1234567', address: 'House 12, Street 4', city: 'Lahore', zipCode: null },
+  paymentMethod: 'cod',
+  deliveryType: 'delivery',
+  deliverySlot: 'Normal delivery (within 7 days)',
+  subtotal: 520,
+  deliveryCharges: 150,
+  total: 670,
+  status: 'pending',
+  createdAt: '2026-11-19T10:00:00Z',
+  ...overrides,
+});
+
+const parcel = {
+  courier: 'Leopards Courier',
+  trackingNumber: 'LE123456789',
+  status: 'In transit',
+  updatedAt: '2026-11-21T05:20:00Z',
+  events: [
+    { status: 'Booked', at: '2026-11-20T09:40:00Z' },
+    { status: 'In transit', at: '2026-11-21T05:20:00Z' },
+  ],
+};
+
+const list = (orders: unknown[], currentPage = 1, totalPages = 1) => ({
+  orders,
+  pagination: { currentPage, totalPages, totalCount: orders.length, perPage: 10 },
+});
+
+beforeEach(async () => {
+  (jest.requireMock('expo-secure-store') as { __reset: () => void }).__reset();
+  __resetSessionForTests();
+  await saveSession(tokens);
+  mockParams = {};
+  (['push', 'navigate', 'replace'] as const).forEach((name) => router[name].mockReset());
+  openSitePage.mockClear();
+});
+
+afterEach(async () => {
+  await act(async () => onlineManager.setOnline(true));
+});
+
+describe('My orders', () => {
+  test('each order: its pill, the day, items, payment and phone, the charge to come, the parcel with Track', async () => {
+    serveApi({
+      'GET /api/orders': list([
+        order(128),
+        order(121, { status: 'on_the_way', shipment: parcel }),
+        order(117, { status: 'approved', deliveryChargePending: true, deliveryCharges: 0, total: 520 }),
+        order(109, { status: 'delivered', deliveryType: 'pickup', deliveryCharges: 0, total: 520 }),
+        order(101, { status: 'cancelled' }),
+      ]),
+    });
+    await renderWithProviders(<OrdersScreen />);
+    const first = await screen.findByTestId('order-128');
+    expect(within(first).getByText('Order #128')).toBeOnTheScreen();
+    expect(within(first).getByText('Pending')).toBeOnTheScreen();
+    expect(within(first).getByText('19 Nov 2026 · 2 items · COD · 0300 1234567')).toBeOnTheScreen();
+    expect(within(first).getByLabelText('Total, ₨670')).toBeOnTheScreen();
+    const asked = servedRequests()[0];
+    expect(asked.url.search).toBe('?page=1&perPage=10');
+    expect(asked.headers.get('Authorization')).toBe('Bearer access-token');
+
+    const onTheWay = screen.getByTestId('order-121');
+    expect(within(onTheWay).getByText('On the way')).toBeOnTheScreen();
+    expect(within(onTheWay).getByText(/Leopards Courier · CN LE123456789 · In transit/)).toBeOnTheScreen();
+    await userEvent.press(within(onTheWay).getByRole('link', { name: 'Track' }));
+    expect(openSitePage).toHaveBeenCalledWith('/track?cn=LE123456789');
+
+    const approved = screen.getByTestId('order-117');
+    expect(within(approved).getByText('Approved')).toBeOnTheScreen();
+    expect(within(approved).getByText('+ delivery, to be confirmed by the shop')).toBeOnTheScreen();
+
+    const pickup = screen.getByTestId('order-109');
+    expect(within(pickup).getByText('Delivered')).toBeOnTheScreen();
+    expect(within(pickup).getByText('Pickup')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('order-101')).getByText('Payment expired')).toBeOnTheScreen();
+
+    await userEvent.press(within(onTheWay).getByRole('button', { name: 'View details of order 121' }));
+    expect(router.push).toHaveBeenCalledWith('/orders/121');
+  });
+
+  test('Show more orders loads the next 10', async () => {
+    serveApi({
+      'GET /api/orders': (url: URL) => (url.searchParams.get('page') === '2' ? list([order(99)], 2, 2) : list([order(128), order(121)], 1, 2)),
+    });
+    await renderWithProviders(<OrdersScreen />);
+    await screen.findByTestId('order-128');
+    expect(screen.queryByTestId('order-99')).toBeNull();
+    await userEvent.press(screen.getByRole('button', { name: 'Show more orders' }));
+    expect(await screen.findByTestId('order-99')).toBeOnTheScreen();
+    expect(servedRequests()[1].url.search).toBe('?page=2&perPage=10');
+    expect(screen.queryByRole('button', { name: 'Show more orders' })).toBeNull();
+  });
+
+  test('no orders yet: Start shopping', async () => {
+    serveApi({ 'GET /api/orders': list([]) });
+    await renderWithProviders(<OrdersScreen />);
+    expect(await screen.findByText('No orders yet')).toBeOnTheScreen();
+    expect(screen.getByText('Start shopping to place your first order')).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: 'Start shopping' }));
+    expect(router.navigate).toHaveBeenCalledWith('/products');
+  });
+
+  test('loading, then a failure with Try again', async () => {
+    let calls = 0;
+    serveApi({
+      'GET /api/orders': () => {
+        calls += 1;
+        return calls === 1 ? reply(500, { message: 'Internal Server Error' }) : list([order(128)]);
+      },
+    });
+    await renderWithProviders(<OrdersScreen />);
+    expect(screen.getByTestId('orders-loading')).toBeOnTheScreen();
+    expect(await screen.findByText('Something went wrong on our end while trying to load your orders. Please try again in a moment.')).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('order-128')).toBeOnTheScreen();
+  });
+
+  test('offline with nothing saved, and logged out', async () => {
+    serveApi({});
+    await act(async () => onlineManager.setOnline(false));
+    await renderWithProviders(<OrdersScreen />);
+    expect(screen.getByTestId('offline-nothing')).toBeOnTheScreen();
+    await act(async () => onlineManager.setOnline(true));
+
+    const { clearSession } = jest.requireActual('@/auth/session') as typeof import('@/auth/session');
+    await clearSession();
+    await renderWithProviders(<OrdersScreen />);
+    expect(router.replace).toHaveBeenCalledWith('/login?redirect=%2Forders');
+  });
+
+  test('the meta line for an online payment and a single item', () => {
+    expect(
+      orderMeta(orderOf(order(5, { paymentMethod: 'payfast_card', items: [{ id: 1, name: 'Pen', price: 10, quantity: 1 }], userPhoneNumber: null }))),
+    ).toBe('19 Nov 2026 · 1 item · Card / bank account (PayFast) · 0300 1234567');
+  });
+});
+
+describe('Order details', () => {
+  test('a delivery order with its parcel: Copy, the events, Track your parcel and Track your order', async () => {
+    mockParams = { id: '121' };
+    serveApi({ 'GET /api/orders/121': order(121, { status: 'on_the_way', shipment: parcel }), '/api/settings': {} });
+    await renderWithProviders(<OrderDetailsScreen />);
+    expect(await screen.findByText('Thank you for your order')).toBeOnTheScreen();
+    expect(screen.getByText('Order #121 · 19 Nov 2026')).toBeOnTheScreen();
+    expect(screen.getByText('On the way')).toBeOnTheScreen();
+    const card = screen.getByTestId('parcel');
+    expect(within(card).getByText(/Sent with/)).toHaveTextContent('Sent with Leopards Courier. Consignment number LE123456789. Copy');
+    expect(within(card).getByText('Booked')).toBeOnTheScreen();
+    expect(within(card).getByText('21 Nov 2026, 10:20 am')).toBeOnTheScreen();
+    await userEvent.press(within(card).getByRole('button', { name: 'Copy the consignment number' }));
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith('LE123456789');
+    expect(await screen.findByText('Consignment number copied')).toBeOnTheScreen();
+    await userEvent.press(within(card).getByRole('link', { name: 'Track your parcel' }));
+    expect(openSitePage).toHaveBeenLastCalledWith('/track?cn=LE123456789');
+    await userEvent.press(screen.getByRole('button', { name: 'Track your order' }));
+    expect(openSitePage).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/WhatsApp message/)).toBeNull();
+    await userEvent.press(screen.getByRole('button', { name: 'View my orders' }));
+    expect(router.navigate).toHaveBeenCalledWith('/orders');
+  });
+
+  test('a pickup order: no parcel and no Track your order; a new delivery order tracks by the page', async () => {
+    mockParams = { id: '109' };
+    serveApi({
+      'GET /api/orders/109': order(109, { deliveryType: 'pickup', deliverySlot: 'Pickup from shop', deliveryCharges: 0, total: 520 }),
+      '/api/settings': {},
+    });
+    await renderWithProviders(<OrderDetailsScreen />);
+    expect(await screen.findByText('Thank you for your order')).toBeOnTheScreen();
+    expect(screen.queryByTestId('parcel')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Track your order' })).toBeNull();
+    expect(screen.getByLabelText('Delivery charges, Free (pickup)')).toBeOnTheScreen();
+
+    mockParams = { id: '128' };
+    serveApi({ 'GET /api/orders/128': order(128), '/api/settings': {} });
+    await renderWithProviders(<OrderDetailsScreen />);
+    await userEvent.press(await screen.findByRole('button', { name: 'Track your order' }));
+    expect(openSitePage).toHaveBeenCalledWith('/track');
+  });
+
+  test('an order that isn’t theirs or isn’t there', async () => {
+    mockParams = { id: '7' };
+    serveApi({ 'GET /api/orders/7': reply(404, { message: 'Order not found' }), '/api/settings': {} });
+    await renderWithProviders(<OrderDetailsScreen />);
+    expect(await screen.findByText('Order not found')).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: 'Back to shopping' }));
+    expect(router.navigate).toHaveBeenCalledWith('/products');
+  });
+});

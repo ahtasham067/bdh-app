@@ -1,7 +1,4 @@
-// Account. Its rows (log in, my orders, wishlist, shop, help) are M4.
-import { ScreenHeader } from '@/components/AppHeader';
-import { Screen } from '@/components/Screen';
+// Account (/account): logged in or out, designs 28 and 28b.
+import { AccountScreen } from '@/components/account/AccountScreen';
 
-export default function AccountScreen() {
-  return <Screen header={<ScreenHeader title="Account" />} testID="screen-account" />;
-}
+export default AccountScreen;

@@ -42,6 +42,7 @@ jest.mock('@sentry/react-native', () => ({
   wrap: (component: unknown) => component,
   addBreadcrumb: jest.fn(),
   captureException: jest.fn(() => 'event-id'),
+  captureMessage: jest.fn(() => 'event-id'),
   setUser: jest.fn(),
 }));
 
@@ -76,3 +77,12 @@ jest.mock('react-native-reanimated', () => {
     useReducedMotion: () => false,
   };
 });
+
+// expo's uuid.v4 calls the platform's generator (globalThis.expo.uuidv4): Node's under Jest.
+{
+  const holder = globalThis as unknown as { expo?: { uuidv4?: () => string } };
+  holder.expo = holder.expo ?? {};
+  holder.expo.uuidv4 = () => require('node:crypto').randomUUID();
+}
+
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));

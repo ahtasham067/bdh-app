@@ -13,7 +13,8 @@ export function Tag({ label, tone = 'butter', style }: { label: string; tone?: '
   );
 }
 
-export type PillTone = 'amber' | 'violet' | 'blue' | 'green' | 'rose';
+/** neutral: a status the app doesn't know (shown as it is, no colour of its own). */
+export type PillTone = 'amber' | 'violet' | 'blue' | 'green' | 'rose' | 'neutral';
 
 const PILL: Record<PillTone, { bg: string; dot: string }> = {
   amber: { bg: colors.tintAmber, dot: colors.tintAmberInk },
@@ -21,6 +22,7 @@ const PILL: Record<PillTone, { bg: string; dot: string }> = {
   blue: { bg: colors.tintBlue, dot: colors.tintBlueInk },
   green: { bg: colors.tintGreen, dot: colors.tintGreenInk },
   rose: { bg: colors.tintRose, dot: colors.sale },
+  neutral: { bg: colors.skySoft, dot: colors.inkMuted },
 };
 
 export function Pill({ label, tone, style }: { label: string; tone: PillTone; style?: StyleProp<ViewStyle> }) {

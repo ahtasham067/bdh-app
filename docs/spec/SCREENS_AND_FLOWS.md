@@ -14,7 +14,7 @@ Tabs
 ├── Search                    /products[?search=&brand=]   (also opened by "+N more", chips, suggestions)
 ├── Cart                      /cart
 │   └── Checkout              /checkout
-│       ├── Location picker   (sheet: map + place search)
+│       ├── City picker       (sheet: the courier's cities, searchable)
 │       ├── Payment           (later: PayFast, behind onlinePayments)
 │       └── Order confirmation /order-confirmation/<id>
 └── Account                   /orders, /login, …
@@ -226,9 +226,10 @@ Each screen lists its data, its actions and its states. "Offline" means no inter
 - **Data:** cart lines on the device. Online, `POST /api/cart/quote` returns live prices, stock and per-line problems.
 - **Content:**
   - lines: change the quantity (pack steps, bulk minimum) or remove
-  - bill: Subtotal, Delivery (or "To be confirmed"), Rounding adjustment (only when not ₨0), Total
-  - free-delivery hint and minimum-order hint ("Add ₨200 more to reach the minimum order of ₨1,000.")
-  - **Checkout**
+  - bill: Subtotal, Delivery charges ("At checkout" until a city is chosen there, "Free" from the free-delivery amount), Rounding adjustment (only when not ₨0), Total ("₨X + delivery" while the charge isn't known)
+  - free-delivery hint ("Add ₨800 more for free delivery.") and minimum-order hint ("Add ₨200 more to reach the minimum order of ₨1,000.")
+  - the website's notes: "Delivery: worked out at checkout from your city and your parcel's weight; free on orders of ₨4,000 or more", "Delivery will be available within 7 days", "Or pick up from our shop (Urdu Bazar, Sahiwal) for free", "Cash on delivery available"
+  - **Proceed to checkout**
 - **States:**
   - **Empty:** "Your cart is empty" and **Start shopping** (no pictures).
   - **Line problem:** the server's message under the line (for example "Only 3 pieces of "Pen" are available."), and checkout held.
@@ -239,38 +240,38 @@ Each screen lists its data, its actions and its states. "Offline" means no inter
 
 ### Checkout
 
-Checkout is online only. If the connection drops on this screen, **Place order** is disabled with the same message as the cart.
+Checkout is online only. If the connection drops on this screen, **Place order** is disabled with the same message as the cart. It follows the website's checkout since courier delivery (the website's `docs/DELIVERY_AND_GUEST_CHECKOUT.md`, December 2026): there is no map, delivery pin, place search, urgent delivery or delivery time any more, so designs 13 to 18 are older than this text, which wins where they differ (the other cards keep the designs' look).
 
-1. **Who:**
-   - **Logged in:** name, phone, email and address filled from the account, plus the saved addresses, exactly as the website's checkout handles them: pick one, remove one (**Remove**), or tick "Save this address to my account" (at most 5). There is no separate address screen: the website has none (decided).
-   - **Guest:** name (2–100) and address (10–500). Also offers "Log in for faster checkout".
-   - **Both (decided):** the **phone is required** and must be a valid Pakistani mobile ("0300 1234567"); the **email is optional**. For logged-in customers this needs NEW server work.
-2. **Where:**
-   - Opens the map sheet with place search (when `placesEnabled`).
-   - "Use my location" asks for the location permission at this moment only. If it is denied, the customer drags the pin or searches.
-   - If the map can't load, the order continues without a pin (`noDeliveryPin: true`) and the charge is "to be confirmed".
-3. **When:**
-   - **Normal delivery (within 7 days):** no time.
-   - **Urgent delivery** (when offered): its own charge and a time slot from `GET /api/ordering`, inside the delivery area only.
-4. **Bill:**
-   - `POST /api/cart/quote` with the items, `deliveryLocation` and `deliveryOption`.
-   - The app shows the server's numbers only.
-   - Outside the radius: "Delivery charges will be discussed. The shopkeeper will tell you." The total reads "₨X + delivery", and cash on delivery is the only payment.
+1. **Your details:**
+   - **Logged in:** name, phone and email filled from the account.
+   - **Guest:** "No account needed. Have one? Log in"; name (2–100).
+   - **Both (decided):** the **phone is required** and must be a valid Pakistani mobile ("0300 1234567"); the **email is optional**.
+2. **Delivery or pickup \*** ("Delivery charges depend on your city and your parcel's weight. Pickup from Outlet 1 is free."):
+   - **Delivery** ("To your address anywhere in Pakistan, by courier. Delivery will be available within 7 days.", its charge on the right once known, "Free" at 0):
+     - **City \***: a searchable list of the courier's cities (`GET /api/cities`; "Choose your city", "Search cities...", "No city found. Choose the nearest city."). The city is sent as the list writes it.
+     - **Address \*** (guests 10–500): "House #, street, area and a nearby landmark".
+     - **Logged in:** the saved addresses, as the website's checkout handles them: pick one (it fills the address and its city), remove one (**Remove**), or tick "Save this address to my account" with "Name it" (at most 5). An address saved before cities, or whose city left the list, asks for the city again ("This saved address has no city yet: choose it here and we will save it with your address.") and the city is saved with it after the order. There is no separate address screen: the website has none (decided).
+     - No cities at all (or the list can't be loaded): Delivery is off with "Delivery is not available right now, please choose Pickup." and Pickup is chosen.
+   - **Pickup from shop** ("Collect it from Outlet 1, Urdu Bazar, Sahiwal. No delivery charge.", "Free"): the outlet ("Outlet 1, Urdu Bazar", its address, **Open in Google Maps**), the opening hours, and "We will call you when your order is ready to collect. Please bring your order number." No address or city.
+3. **Bill:**
+   - `POST /api/cart/quote` with the items, `deliveryType` and, for a delivery, the `city`.
+   - The app shows the server's numbers only: "Delivery charges" reads "Choose your city" until there is one, then the charge or "Free"; for pickup "Free" with "Pickup from shop" under it. The free-delivery hint "Add ₨X more for free delivery." shows for a delivery below the free amount.
    - **Pictures (app-only presentation addition):** the order summary shows each line with one small image, the picture saved with its cart line (as in the Cart), or the placeholder. No extra API call; the quote's `image` isn't used for it. The website's checkout lists the lines without pictures; the thumbnail adds no step and changes nothing else.
-5. **Instructions:** optional, at most 500 characters, with a counter.
-6. **Payment:**
-   - Cash on delivery.
+4. **Instructions:** optional, at most 500 characters, with a counter.
+5. **Payment:**
+   - "Cash on delivery (COD)", "Pay when your order is delivered" (pickup: "Cash at pickup", "Pay when you collect your order").
    - Card, Easypaisa or JazzCash appear only when `onlinePayments.enabled` (**later**).
-7. **Place order:**
-   - Sends `POST /api/orders` with an `Idempotency-Key` (NEW) and disables the button while it waits.
+6. **Place order:**
+   - Asks `GET /api/ordering` (a day off stops it with the closure message) and the quote again first.
+   - Sends `POST /api/orders` with `deliveryType`, the city and address for a delivery (none for pickup), the latest quote's `deliveryCharges`, and an `Idempotency-Key`; disables the button while it waits.
    - On a timeout or network error the app retries with the **same** key.
    - **201:** the confirmation screen.
-   - **422:** the server's messages appear at the top. With `code: store_closed` the closure is shown; with `code: slot_unavailable` the slots reload.
+   - **422:** the server's messages appear at the top (for example "The delivery charge to Lahore is now ₨240.12. Please check your order and place it again."). With `code: store_closed` the closure is shown.
    - **429:** the server's message, with "Call or WhatsApp us".
 
 ### Order confirmation
 
-- Shows "Thank you! Order #123", the items, the bill, the delivery choice, "Delivery charge to be confirmed" when pending, and the status.
+- Shows "Thank you! Order #123", the items, the bill, the delivery choice and the status. A pickup order's card is "Pickup from shop" with the outlet, its Google Maps link, the hours and the note; a delivery's is "Shipping address" with the address and city. The delivery row reads "Delivery" with "Normal delivery (within 7 days)" or "Pickup from shop"; its charge "Free (pickup)" for a pickup. Older orders keep "Delivery time slot" and "To be confirmed by the shop" when their charge was pending.
 - **Pictures (app-only presentation addition):** each item shows one small image, the order item's `image` from the order answer (the picture saved with the order line, the cover when it was placed; it doesn't follow later cover changes), or the placeholder when it is null or the file is gone. No extra API call. The website lists the items without pictures.
 - When WhatsApp confirmation is on (`whatsappConfirmation`), the order is still Pending and it isn't an online payment: the website's note "We'll send you a WhatsApp message to confirm your order. Tap **Confirm** and we'll get it ready."
 - **Guest** (as the website, `21b-order-confirmation-guest-full.png`): no **View my orders**; instead the website's line "Keep this page's link to check your order later." and **Continue shopping**; "What happens next?" starts "Keep this page's link: it is how you can see your order again". **Copy link** is an app-only presentation need: the website shows its link `/order-confirmation/<id>#t=<token>` in the browser's address bar, which the app doesn't have, so the button copies that link (`expo-clipboard`) and says "Link copied". The order id and token are kept in secure store only so that a push about this order opens its confirmation. There is no list of guest orders (decided: the website has none).
@@ -282,11 +283,13 @@ Checkout is online only. If the connection drops on this screen, **Place order**
 - **Data:**
   - Logged in: `GET /api/orders?page=&perPage=10`, newest first. Guest orders are not listed (the website has no such list).
 - **Pictures:** the list shows **no product pictures**, as on the website (decided). Order details show one small image per item, an **app-only presentation addition**: the item's `image` from the order answer (the cover when the order was placed), or the placeholder when it is null or the file is gone. No extra API call.
-- **Each order:** number, date, item count, total (or "₨X + delivery"), and a status pill: Pending, Approved, On the way or Delivered. An unpaid online order whose payment time ran out (PayFast, later) shows "Payment expired".
-- **Details:**
-  - items, bill, address, delivery time, instructions
+- **Each order:** number, date, item count, total (or "₨X + delivery"), and a status pill: Pending, Approved, On the way or Delivered (the status follows the courier's parcel once it is booked). An unpaid online order whose payment time ran out (PayFast, later) shows "Payment expired". A pickup order has a "Pickup" pill. A booked parcel adds a line "Leopards Courier · CN 123 · In transit · **Track**", as on the website.
+- **Details** (the website's order page, `/order-confirmation/<id>`, as design 23 draws it):
+  - items, bill, address (or "Pickup from shop" with the outlet), delivery, payment method, instructions
   - payment status (later)
-  - "Your parcel": courier, tracking number (copy) and events, once booked (**later**)
+  - "Your parcel", once booked: "Sent with Leopards Courier. Consignment number 123." (the number with **Copy**), the courier's events oldest first, and **Track your parcel**
+  - **Track your order** on every delivery order (not pickup)
+  - **Track**, **Track your parcel** and **Track your order** open the website's public tracking page (`/track?cn=<number>`, or `/track`) in the in-app browser: the app has no tracking screen of its own
 - **States:**
   - **Empty:** "No orders yet" and **Start shopping**.
   - **Logged out:** opens Log in, then My orders (the website's `/login?redirect=/orders`).
@@ -336,13 +339,13 @@ The tab gathers the website header's Account menu and its footer's links (`28-ac
 
 - **Contact form:** name, email, subject, message, all required (`POST /api/contact`; at most 100, 254, 150 and 5,000 characters; a valid email). **Call** and **WhatsApp** buttons, and the three outlets with "Open in Google Maps".
   - **Sent:** the server's message, else "Your message has been sent successfully!", and the form clears.
-  - **Not sent** (500, 502, 503): "Your message couldn't be sent right now. Please try again later, or call or WhatsApp us on 0326 7888 628." Other errors: the server's message (`lib/client/errors.ts`). 429: "Too many attempts. Please wait a few minutes and try again."
+  - **Not sent** (500, 502, 503): "Your message couldn't be sent right now. Please try again later, or call or WhatsApp us on {the shop's number, `lib/store-contact.ts`: 0324 7888 628}." Other errors: the server's message (`lib/client/errors.ts`). 429: "Too many attempts. Please wait a few minutes and try again."
   - **Offline:** **Send message** disabled with the offline message; Call and WhatsApp still work.
 - **Help:** FAQ, How to order, Return policy and Privacy policy open in the in-app browser (the website pages).
 
 ### Stores and hours
 
-- `35-stores-hours.png`: the website's **Visit us** block and footer **Our locations** on one screen: the three outlets exactly as stored (`lib/store-contact.ts`: "Outlet 1, Urdu Bazar" and so on), each with **Open in Google Maps**; the opening hours from `GET /api/settings` (`storeHours`, the website's `lib/store-hours.ts` wording); **Call** and **Chat on WhatsApp** (0326 7888 628).
+- `35-stores-hours.png`: the website's **Visit us** block and footer **Our locations** on one screen: the three outlets exactly as stored (`lib/store-contact.ts`: "Outlet 1, Urdu Bazar" and so on), each with **Open in Google Maps**; the opening hours from `GET /api/settings` (`storeHours`, the website's `lib/store-hours.ts` wording); **Call** and **Chat on WhatsApp** (the shop's number, `lib/store-contact.ts`: 0324 7888 628).
 - Street addresses and exact pins: not stored on the website yet (owner's to-do); the screen shows only what is stored.
 - **Offline:** the hours last fetched (cached 3 days), the outlets and the phone (fixed in the app).
 
@@ -367,9 +370,9 @@ The tab gathers the website header's Account menu and its footer's links (`28-ac
    - → ✕ on Brand → brand removed → **Clear filters** → all products, field empty
 3. **Brand strip "+N":** Home → "+8 more" (12 brands on a phone) → Brands, all 12 listed.
 4. **Cart to order (customer):**
-   - Cart → Checkout → saved address → pin → normal delivery → bill from the server
+   - Cart → Checkout → Delivery → saved address (its city) → bill from the server
    - → COD → Place order → Confirmation → notification explainer
-5. **Cart to order (guest):** as flow 4 with the guest details, ending on the confirmation ("Keep this page's link…", **Copy link**). The token is kept on the device only for push.
+5. **Cart to order (guest):** as flow 4 with the guest details (a city from the list and the address, or Pickup from shop), ending on the confirmation ("Keep this page's link…", **Copy link**). The token is kept on the device only for push.
 6. **Order tracking:**
    - a push "Your order #123 is on the way" → tap → Order details
    - or Account → My orders → order
@@ -383,8 +386,7 @@ The tab gathers the website header's Account menu and its footer's links (`28-ac
 
 ## Permission moments
 
-| Permission                         | Asked when                                                                           | If denied                                                                                                                                             |
-| ---------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Notifications                      | After the explainer on the first order confirmation, or from Account → Notifications | No push. Account → Notifications says "Notifications are off in your phone's settings" and offers **Open settings**. Never asked again automatically. |
-| Location (when in use)             | The customer taps "Use my location" on the map                                       | Pin dragging and place search still work. No repeated prompt.                                                                                         |
-| Camera, photos, contacts, tracking | Never                                                                                | Not used                                                                                                                                              |
+| Permission                                   | Asked when                                                                           | If denied                                                                                                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Notifications                                | After the explainer on the first order confirmation, or from Account → Notifications | No push. Account → Notifications says "Notifications are off in your phone's settings" and offers **Open settings**. Never asked again automatically. |
+| Location, camera, photos, contacts, tracking | Never (delivery is to a city chosen from a list; there is no map)                    | Not used                                                                                                                                              |

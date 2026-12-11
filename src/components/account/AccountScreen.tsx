@@ -1,0 +1,138 @@
+// The Account tab (designs 28-account and 28b-account-logged-out; SCREENS_AND_FLOWS "Account"): the
+// website header's Account menu and its footer's links. Logged in: the customer's name and contact
+// details, then Account (My orders, Wishlist, Change password, Log out), Shop, Help and Delete account.
+// Logged out: "Log in to see your orders" with Log in and Create account, then Wishlist, Shop and Help.
+// (Notifications is M5: its row comes with its screen.)
+import { router } from 'expo-router';
+import { BookOpen, CircleHelp, Heart, Info, Lock, LogOut, Package, Phone, RotateCcw, ShieldCheck, Star, Store, UserRoundX } from 'lucide-react-native';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { logout } from '@/auth/account';
+import { useSessionStatus } from '@/auth/useSession';
+import { useMe } from '@/checkout/hooks';
+import { ICON, MenuLabel, MenuList, MenuRow } from '@/components/account/Menu';
+import { ScreenHeader } from '@/components/AppHeader';
+import { Screen } from '@/components/Screen';
+import { Button } from '@/components/ui/Button';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { STORE_CONTACT } from '@/lib/store-contact';
+import { openExternal, openSitePage, SITE_PAGES } from '@/navigation/links';
+import { font } from '@/theme/fonts';
+import { colors, shadowCard } from '@/theme/tokens';
+import { type } from '@/theme/type';
+import { useWishlist } from '@/wishlist/wishlist';
+
+export function AccountScreen() {
+  const signedIn = useSessionStatus() === 'signedIn';
+  const wishlistCount = useWishlist().length;
+  const [leaving, setLeaving] = useState(false);
+
+  const signOut = async () => {
+    setLeaving(true);
+    try {
+      await logout();
+    } finally {
+      setLeaving(false);
+    }
+  };
+
+  const wishlist = <MenuRow icon={<Heart {...ICON} />} label="Wishlist" right={wishlistCount} onPress={() => router.push('/wishlist')} />;
+
+  return (
+    <Screen header={<ScreenHeader title="Account" />} testID="screen-account">
+      <ScrollView contentContainerStyle={styles.content}>
+        {signedIn ? (
+          <>
+            <Profile />
+            <MenuLabel>Account</MenuLabel>
+            <MenuList>
+              <MenuRow icon={<Package {...ICON} />} label="My orders" onPress={() => router.push('/orders')} />
+              {wishlist}
+              <MenuRow icon={<Lock {...ICON} />} label="Change password" onPress={() => router.push('/change-password')} />
+              <MenuRow
+                icon={<LogOut {...ICON} />}
+                label={leaving ? 'Logging out...' : 'Log out'}
+                right="none"
+                onPress={() => (leaving ? undefined : void signOut())}
+              />
+            </MenuList>
+          </>
+        ) : (
+          <>
+            <View style={[styles.card, styles.loggedOut]}>
+              <Text style={styles.cardTitle} accessibilityRole="header">
+                Log in to see your orders
+              </Text>
+              <Button label="Log in" tone="navy" size="lg" block onPress={() => router.push('/login')} />
+              <Button label="Create account" tone="outline" size="lg" block onPress={() => router.push('/register')} />
+            </View>
+            <MenuList>{wishlist}</MenuList>
+          </>
+        )}
+        <MenuLabel>Shop</MenuLabel>
+        <MenuList>
+          <MenuRow icon={<Store {...ICON} />} label="Stores and hours" onPress={() => router.push('/stores')} />
+          <MenuRow icon={<Phone {...ICON} />} label="Contact us" onPress={() => router.push('/contact')} />
+          <MenuRow icon={<Star {...ICON} />} label="Rate us on Google" right="external" onPress={() => openExternal(STORE_CONTACT.reviewUrl)} />
+          <MenuRow icon={<BookOpen {...ICON} />} label="About BDH" onPress={() => router.push('/about')} />
+        </MenuList>
+        <MenuLabel>Help</MenuLabel>
+        <MenuList>
+          <MenuRow icon={<CircleHelp {...ICON} />} label="How to order" right="external" onPress={() => void openSitePage(SITE_PAGES.howToOrder)} />
+          <MenuRow icon={<Info {...ICON} />} label="FAQ" right="external" onPress={() => void openSitePage(SITE_PAGES.faq)} />
+          <MenuRow icon={<RotateCcw {...ICON} />} label="Return policy" right="external" onPress={() => void openSitePage(SITE_PAGES.returnPolicy)} />
+          <MenuRow icon={<ShieldCheck {...ICON} />} label="Privacy policy" right="external" onPress={() => void openSitePage(SITE_PAGES.privacyPolicy)} />
+        </MenuList>
+        {signedIn ? (
+          <MenuList>
+            <MenuRow icon={<UserRoundX {...ICON} />} label="Delete account" onPress={() => router.push('/account/delete')} />
+          </MenuList>
+        ) : null}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+/** The customer's initial, name, and "email · phone" (GET /api/me). */
+function Profile() {
+  const me = useMe(true);
+  if (!me.data) {
+    if (!me.isPending) return null;
+    return (
+      <View style={[styles.card, styles.profile]} testID="profile-loading">
+        <Skeleton width={52} height={52} radius={999} />
+        <View style={styles.grow}>
+          <Skeleton width="60%" height={18} />
+          <Skeleton width="80%" height={14} />
+        </View>
+      </View>
+    );
+  }
+  const { name, email, phone_number: phone } = me.data;
+  const initial = (name?.trim().charAt(0) || email?.trim().charAt(0) || '?').toUpperCase();
+  const contact = [email, phone].filter(Boolean).join(' · ');
+  return (
+    <View style={[styles.card, styles.profile]} testID="profile">
+      <View style={styles.initial} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Text style={styles.initialText}>{initial}</Text>
+      </View>
+      <View style={styles.grow}>
+        {name ? <Text style={styles.cardTitle}>{name}</Text> : null}
+        {contact ? <Text style={[type.small, styles.muted]}>{contact}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, paddingTop: 12, paddingBottom: 32, gap: 12 },
+  card: { padding: 16, borderRadius: 24, backgroundColor: colors.surface, ...shadowCard },
+  loggedOut: { gap: 12 },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  grow: { flex: 1, gap: 4 },
+  initial: { width: 52, height: 52, borderRadius: 999, backgroundColor: colors.butter, alignItems: 'center', justifyContent: 'center' },
+  initialText: { ...font(900), fontSize: 20, color: colors.navy },
+  cardTitle: { ...type.cardTitle, ...font(900) },
+  muted: { color: colors.inkMuted },
+});

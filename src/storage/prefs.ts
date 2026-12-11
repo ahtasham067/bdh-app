@@ -8,6 +8,8 @@ import { appStore } from '@/storage/kv';
 const PRODUCT_VIEW_KEY = PRODUCT_VIEW_COOKIE;
 /** The day the day-off notice was dismissed (the website's `closureNoticeSeen`, components/ink/closure-notice.tsx). */
 const CLOSURE_SEEN_KEY = 'closureNoticeSeen';
+/** The newest version whose "Update available" was dismissed (the app's own; the website has none). */
+const UPDATE_DISMISSED_KEY = 'appUpdateDismissed';
 
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
@@ -46,5 +48,17 @@ export function markClosureSeen(date: string): void {
 /** The day the day-off notice was last dismissed ('' when never), re-read when it changes. */
 export function useClosureSeen(): string {
   const read = () => appStore.getString(CLOSURE_SEEN_KEY) ?? '';
+  return useSyncExternalStore(subscribe, read, read);
+}
+
+/** Not now on "Update available": it isn't shown again for this version. */
+export function markUpdateDismissed(version: string): void {
+  appStore.set(UPDATE_DISMISSED_KEY, version);
+  announce();
+}
+
+/** The version whose update prompt was dismissed ('' when none). */
+export function useUpdateDismissed(): string {
+  const read = () => appStore.getString(UPDATE_DISMISSED_KEY) ?? '';
   return useSyncExternalStore(subscribe, read, read);
 }

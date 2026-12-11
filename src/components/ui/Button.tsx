@@ -1,13 +1,13 @@
 // Buttons (kit.css .btn, the website's inkButton): pill shapes. Solid = butter (calls to action),
-// navy, outline (white with an ink-muted rim, the app's 3:1 border), control (filter-like) and text
-// (an underlined cobalt link). Sizes: sm 44, md 46, lg 50, xl 52 high; block fills the width.
+// navy, outline (white with an ink-muted rim, the app's 3:1 border), control (filter-like), text
+// (an underlined cobalt link) and danger (sale red with white words: Delete account, design 32). Sizes: sm 44, md 46, lg 50, xl 52 high; block fills the width.
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { font } from '@/theme/fonts';
 import { colors } from '@/theme/tokens';
 
-export type ButtonTone = 'solid' | 'navy' | 'outline' | 'control' | 'text';
+export type ButtonTone = 'solid' | 'navy' | 'outline' | 'control' | 'text' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'xl';
 
 const HEIGHT: Record<ButtonSize, number> = { sm: 44, md: 46, lg: 50, xl: 52 };
@@ -20,6 +20,8 @@ const TONE: Record<ButtonTone, { bg: string; pressed: string; fg: string; border
   outline: { bg: colors.surface, pressed: colors.skySoft, fg: colors.navy, border: { width: 2, color: colors.inkMuted } },
   control: { bg: colors.surface, pressed: colors.skySoft, fg: colors.inkSoft, border: { width: 1.5, color: colors.inkMuted } },
   text: { bg: 'transparent', pressed: 'transparent', fg: colors.cobalt },
+  // No pressed red among the website's colours: pressed, it fades a little instead.
+  danger: { bg: colors.sale, pressed: colors.sale, fg: colors.surface },
 };
 
 export function buttonTextColor(tone: ButtonTone): string {
@@ -76,6 +78,7 @@ export function Button({
         { minHeight: HEIGHT[size], paddingHorizontal: tone === 'text' ? 8 : PADDING[size], backgroundColor: pressed && !inactive ? look.pressed : look.bg },
         look.border && { borderWidth: look.border.width, borderColor: look.border.color },
         block && styles.block,
+        pressed && !inactive && tone === 'danger' && styles.fade,
         disabled && styles.disabled,
         style,
       ]}
@@ -96,6 +99,7 @@ const styles = StyleSheet.create({
   base: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 999, alignSelf: 'flex-start' },
   block: { alignSelf: 'stretch' },
   disabled: { opacity: 0.5 },
+  fade: { opacity: 0.85 },
   label: { ...font(800), textAlign: 'center', flexShrink: 1 },
   underline: { textDecorationLine: 'underline' },
 });

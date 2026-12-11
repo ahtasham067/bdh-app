@@ -12,8 +12,8 @@ info:
     - Decimals in product JSON are strings ("150.0"); quote and order totals are numbers. Never compute
       totals in the app: show the server's.
     - Operations marked `x-status: proposed` do not exist yet: they are NEW server work.
-    - Send `X-App-Platform` (ios | android) and `X-App-Version` on every call (proposed: logged and used for
-      API versioning; v1 changes are additive only, breaking changes get `/api/v2/...` routes, and every app
+    - Send `X-App-Platform` (ios | android) and `X-App-Version` on every call (logged once per request, and
+      used for API versioning; v1 changes are additive only, breaking changes get `/api/v2/...` routes, and every app
       version keeps working for at least 90 days after a newer one is released).
 servers:
   - url: https://{host}
@@ -33,7 +33,7 @@ tags:
   - name: Checkout helpers
   - name: Payments (later)
   - name: Push (proposed)
-  - name: App (proposed)
+  - name: App
 security: []
 paths:
   /api/products:
@@ -44,7 +44,7 @@ paths:
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - name: perPage
           in: query
-          description: Default 10. No server maximum today; decided cap (proposed) 100 for requests without an admin token. The app sends 20.
+          description: Default 10. At most 100 without an admin token (a larger value answers 100). The app sends 20.
           schema: { type: integer, minimum: 1, default: 10, maximum: 100 }
         - { name: category, in: query, description: Category name (exact). Unknown names are ignored., schema: { type: string } }
         - { name: categoryId, in: query, schema: { type: integer } }
@@ -204,7 +204,7 @@ paths:
   /api/settings:
     get:
       tags: [Store]
-      summary: Delivery settings, opening hours and feature flags
+      summary: Free delivery and minimum order, opening hours, the pickup outlet and feature flags
       responses:
         '200':
           description: Settings
@@ -214,7 +214,11 @@ paths:
   /api/ordering:
     get:
       tags: [Store]
-      summary: Whether the shop takes orders today, and the delivery times on offer (shop clock, Asia/Karachi)
+      summary: Whether the shop takes orders today (shop clock, Asia/Karachi)
+      description: |
+        Checkout reads only `open`, `message`, `nextOpenDate` and `nextOpenLabel`: customers no longer choose a
+        delivery time (`options` are for staff's phone orders). A closed day refuses every customer order
+        with 422 `code: store_closed`.
       responses:
         '200':
           description: Ordering status
@@ -260,8 +264,12 @@ paths:
   /api/cart/quote:
     post:
       tags: [Cart]
-      summary: The cart priced now by the server (lines, stock, delivery, rounded bill)
-      description: Anyone may ask. With `deliveryLocation` it may ask Google Routes, so it is rate-limited per IP (120 an hour).
+      summary: The cart priced now by the server (lines, stock, delivery to a city or pickup, rounded bill)
+      description: |
+        Anyone may ask; priced from the database alone, so not rate-limited. Delivery is by courier to a city from
+        `GET /api/cities`, priced from the courier's rate card by the parcel's weight and the city (the cheapest
+        service, with fuel surcharge and GST), and free from `freeDeliveryThreshold`; pickup from the shop is
+        free. The quote never names the courier service, the weight or a delivery time.
       requestBody:
         required: true
         content:
@@ -273,7 +281,23 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Quote' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/cities:
+    get:
+      tags: [Checkout helpers]
+      summary: The cities the courier delivers to (Leopards' own names, alphabetical)
+      description: |
+        An empty list means delivery isn't available: only pickup ("Delivery is not available right now, please
+        choose Pickup."). The answer may be cached for 5 minutes (not when empty). Send the city as the list
+        writes it; the server matches names ignoring case, dots and punctuation.
+      responses:
+        '200':
+          description: The cities
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cities: { type: array, items: { $ref: '#/components/schemas/DeliveryCity' } }
   /api/orders:
     get:
       tags: [Orders]
@@ -284,7 +308,7 @@ paths:
         - {
             name: perPage,
             in: query,
-            description: No server maximum today; decided cap (proposed) 100 for customers. The app sends 10.,
+            description: At most 100 for customers (a larger value answers 100). The app sends 10.,
             schema: { type: integer, minimum: 1, default: 10, maximum: 100 },
           }
       responses:
@@ -308,7 +332,10 @@ paths:
       description: |
         The server prices everything again; `subtotal`, `deliveryCharges` and `total` from the app only
         detect a change (a changed delivery charge is refused with a message). Rate limits: 30 an hour per
-        IP, 20 an hour per session; guests 10 an hour per IP and 5 placed a day per phone number.
+        IP, 20 an hour per session; guests 10 an hour per IP and 5 placed a day per phone number. Every
+        order needs a name and a valid Pakistani mobile (customers too), and a delivery also an address and a
+        city from the list; the email is optional. Send `deliveryType`.
+        With an `Idempotency-Key`, a retry of the same tap gets the first answer back (see the parameter).
       security: [{}, { bearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -319,7 +346,9 @@ paths:
             schema: { $ref: '#/components/schemas/OrderRequest' }
       responses:
         '201':
-          description: Placed
+          description: Placed (or the first answer replayed for the same Idempotency-Key and body)
+          headers:
+            Idempotent-Replayed: { $ref: '#/components/headers/IdempotentReplayed' }
           content:
             application/json:
               schema:
@@ -330,15 +359,22 @@ paths:
                   guestToken:
                     type: string
                     description: Guests only. The secret of the order's link; keep it in secure storage, never log it.
+        '400':
+          description: idempotency_key_invalid (the Idempotency-Key header is not a UUID v4)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodedError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409':
-          description: (proposed) The same Idempotency-Key is still being processed
-          x-status: proposed
+          description: idempotency_in_progress (the same Idempotency-Key is still being processed, or failed with a server error less than a minute ago)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CodedError' }
         '422':
-          description: Refused. `errors` lists every message; `code` is store_closed or slot_unavailable when the schedule refused it.
+          description: |
+            Refused. `errors` lists every message; `code` is store_closed or slot_unavailable when the schedule
+            refused it, and idempotency_mismatch when the same Idempotency-Key came with another body. A
+            missing or invalid phone answers "Please enter a valid Pakistani mobile number, like 0300 1234567."
           content:
             application/json:
               schema:
@@ -601,12 +637,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [label, address]
+              required: [label, address, city]
               properties:
                 label: { type: string, maxLength: 40, example: Home }
                 address: { type: string, maxLength: 300 }
-                place: { type: string }
-                location: { $ref: '#/components/schemas/LatLng' }
+                city: { type: string, description: A city from GET /api/cities (saved as the list writes it) }
       responses:
         '201':
           description: Saved
@@ -617,6 +652,31 @@ paths:
         '422': { $ref: '#/components/responses/Invalid' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/addresses/{id}:
+    patch:
+      tags: [Account]
+      summary: Give a saved address its city (one saved before cities, or whose city left the list); checkout sends it after the order
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [city]
+              properties:
+                city: { type: string }
+      responses:
+        '200':
+          description: The address
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedAddress' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
     delete:
       tags: [Account]
       summary: Remove a saved address
@@ -628,50 +688,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
-  /api/places/autocomplete:
-    get:
-      tags: [Checkout helpers]
-      summary: Places in Pakistan for the checkout's search (Google Places, server key; 300 an hour per IP)
-      parameters:
-        - { name: q, in: query, required: true, schema: { type: string, maxLength: 100 } }
-        - { name: session, in: query, description: A session token (one per search session, UUID), schema: { type: string } }
-      responses:
-        '200':
-          description: Suggestions, or enabled false when place search isn't set up
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  enabled: { type: boolean }
-                  suggestions: { type: array, items: { $ref: '#/components/schemas/PlaceSuggestion' } }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-        '502':
-          description: '"Place search isn''t working right now. Please set your location on the map."'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/MessageError' }
-  /api/places/{id}:
-    get:
-      tags: [Checkout helpers]
-      summary: A suggested place's location, address and city
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-        - { name: session, in: query, schema: { type: string } }
-      responses:
-        '200':
-          description: The place
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PlaceDetails' }
-        '404':
-          description: Not found, or place search not set up (enabled false)
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-        '502':
-          description: Place search failed
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/MessageError' }
   /api/contact:
     post:
       tags: [Account]
@@ -716,7 +732,9 @@ paths:
             schema: { $ref: '#/components/schemas/PayerRef' }
       responses:
         '200':
-          description: The hosted form
+          description: The hosted form (or the first answer replayed for the same Idempotency-Key and body)
+          headers:
+            Idempotent-Replayed: { $ref: '#/components/headers/IdempotentReplayed' }
           content:
             application/json:
               schema:
@@ -725,12 +743,22 @@ paths:
                   action: { type: string, format: uri }
                   fields: { type: object, additionalProperties: { type: string } }
                   reference: { type: string }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409':
-          description: payments_off, already_paid, not_payable, method_off, too_many_attempts
+        '400':
+          description: idempotency_key_invalid (the Idempotency-Key header is not a UUID v4)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CodedError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: payments_off, already_paid, not_payable, method_off, too_many_attempts, idempotency_in_progress
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodedError' }
+        '422':
+          description: idempotency_mismatch (the same Idempotency-Key came with another body)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderRefused' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '502':
           description: provider_unavailable
@@ -790,9 +818,8 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/me:
     get:
-      x-status: proposed
       tags: [Account]
-      summary: (proposed) The logged-in customer's profile, to restore a session at launch
+      summary: The logged-in customer's profile, to restore a session at launch
       security: [{ bearerAuth: [] }]
       responses:
         '200':
@@ -806,9 +833,8 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/account:
     delete:
-      x-status: proposed
       tags: [Account]
-      summary: (proposed) "Delete my account" - disables the customer's account
+      summary: '"Delete my account": disables the customer''s account'
       description: |
         Password confirmed. Disables the account (owner's decision): sets users.disabled_at, frees the email
         and phone (the email becomes a unique placeholder, the phone null, in users and in Supabase Auth) so
@@ -834,7 +860,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Message' }
         '401':
-          description: Not logged in, or the password is wrong
+          description: 'The password is wrong ({"message": "Password is incorrect"}), or not logged in ({"error": "Unauthorized"}). A wrong password is not a dead session: send it without refreshing and logging out.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MessageError' }
@@ -894,9 +920,8 @@ paths:
           description: Gone (or never there)
   /api/app/config:
     get:
-      x-status: proposed
-      tags: [App (proposed)]
-      summary: (proposed) What this app version may do, and whether it must update
+      tags: [App]
+      summary: What this app version may do, and whether it must update
       parameters:
         - { name: platform, in: query, required: true, schema: { type: string, enum: [ios, android] } }
         - { name: version, in: query, required: true, schema: { type: string, example: 1.0.0 } }
@@ -917,13 +942,20 @@ components:
       name: Idempotency-Key
       in: header
       required: false
-      x-status: proposed
       description: |
-        (proposed) A UUID v4 the app makes once per "Place order" (or "Pay") tap and reuses on every retry of
-        that attempt. The server keeps the first answer for 24 hours: the same key with the same body
-        replays it (same orderId, no second order, no second rate-limit hit); the same key with another body
-        is 422 idempotency_mismatch; a key still being processed is 409 idempotency_in_progress.
+        A UUID v4 the app makes once per "Place order" (or "Pay") tap and reuses on every retry of that
+        attempt, with the same body. It is scoped to the caller: a customer by id; a guest by phone for
+        orders, by order-link token for payments. Ignored for staff orders. The server keeps the first
+        answer for 24 hours: the same key with the same body replays it with `Idempotent-Replayed: true`
+        (same orderId and, for a guest, the same guestToken; no second order, no second rate-limit hit);
+        the same key with another body is 422 idempotency_mismatch; a key still being processed (or that
+        failed with a server error less than a minute ago) is 409 idempotency_in_progress; a refusal (4xx
+        or 429) frees the key. A key that is not a UUID v4 is 400 idempotency_key_invalid.
       schema: { type: string, format: uuid }
+  headers:
+    IdempotentReplayed:
+      description: '"true" when the answer is the stored first answer for this Idempotency-Key'
+      schema: { type: string, enum: ['true'] }
   responses:
     NotFound:
       description: Not found. JSON only when Accept is exactly application/json.
@@ -1000,7 +1032,9 @@ components:
       required: [message, code]
       properties:
         message: { type: string }
-        code: { type: string }
+        code:
+          type: string
+          description: 'For example idempotency_in_progress, idempotency_key_invalid, payments_off, already_paid, not_payable, method_off, too_many_attempts, provider_unavailable'
     OrderRefused:
       type: object
       required: [message, errors]
@@ -1015,12 +1049,6 @@ components:
         totalPages: { type: integer }
         totalCount: { type: integer }
         perPage: { type: integer }
-    LatLng:
-      type: object
-      required: [lat, lng]
-      properties:
-        lat: { type: number, minimum: -90, maximum: 90 }
-        lng: { type: number, minimum: -180, maximum: 180 }
     Category:
       type: object
       properties:
@@ -1200,20 +1228,10 @@ components:
     Settings:
       type: object
       properties:
-        deliveryCharge: { type: number, description: The fixed charge in effect }
-        freeDeliveryThreshold: { type: number, description: 0 means no free delivery }
-        deliveryPricing: { type: string, enum: [flat, distance] }
-        storeLocation: { oneOf: [{ $ref: '#/components/schemas/LatLng' }, { type: 'null' }] }
-        deliveryBaseCharge: { type: [number, 'null'] }
-        deliveryRatePerKm: { type: [number, 'null'] }
-        deliveryMinCharge: { type: [number, 'null'] }
-        deliveryMaxKm: { type: [number, 'null'], description: Radius in km (straight line from the shop) }
+        freeDeliveryThreshold: { type: number, description: Items subtotal from which delivery is free; 0 means never }
         minimumOrderAmount: { type: number, description: 0 means none }
-        urgentEnabled: { type: boolean }
-        urgentCharge: { type: [number, 'null'] }
         storeHours: { $ref: '#/components/schemas/StoreHours' }
-        placesEnabled: { type: boolean }
-        roadDistance: { type: boolean }
+        pickup: { $ref: '#/components/schemas/PickupOutlet' }
         whatsappConfirmation: { type: boolean }
         onlinePayments:
           type: object
@@ -1221,12 +1239,27 @@ components:
             enabled: { type: boolean }
             provider: { type: string }
             mode: { type: string }
-            methods: { type: array, items: { type: string, enum: [card, easypaisa, jazzcash] } }
+            methods: { type: array, items: { type: string, enum: [payfast_card, payfast_easypaisa, payfast_jazzcash] } }
             timeoutMinutes: { type: integer }
+    PickupOutlet:
+      type: object
+      description: Where a pickup order is collected (Outlet 1), free
+      properties:
+        name: { type: string, example: Outlet 1 }
+        area: { type: string, example: Urdu Bazar }
+        address: { type: string }
+        mapsUrl: { type: string, format: uri }
+        note: { type: string, example: We will call you when your order is ready to collect. Please bring your order number. }
+    DeliveryCity:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, example: Lahore }
     DeliverySlot:
       type: object
+      description: Staff's phone orders only; customers don't choose a delivery time
       properties:
-        id: { type: string, description: The value to send as deliverySlot, 'YYYY-MM-DD HH:MM-HH:MM' }
+        id: { type: string, description: "'YYYY-MM-DD HH:MM-HH:MM'" }
         date: { type: string, format: date }
         label: { type: string }
         sub: { type: string }
@@ -1242,7 +1275,7 @@ components:
         nextOpenDate: { type: [string, 'null'], format: date }
         nextOpenLabel: { type: [string, 'null'] }
         leadMinutes: { type: integer }
-        options: { type: array, items: { $ref: '#/components/schemas/DeliverySlot' } }
+        options: { type: array, items: { $ref: '#/components/schemas/DeliverySlot' }, description: Staff only; not used by the app }
     QuoteItem:
       type: object
       required: [product_id, quantity]
@@ -1262,9 +1295,8 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/QuoteItem' } }
-        deliveryLocation: { $ref: '#/components/schemas/LatLng' }
-        deliveryOption: { type: string, enum: [normal, urgent] }
-        noDeliveryPin: { type: boolean, description: The map could not load; the charge becomes to be confirmed }
+        deliveryType: { type: string, enum: [delivery, pickup], description: Absent means delivery }
+        city: { type: string, description: 'Delivery: a city from GET /api/cities; left out until one is chosen' }
     QuotedLine:
       type: object
       properties:
@@ -1293,49 +1325,63 @@ components:
             ok: { type: boolean, description: Every line can be ordered }
             lines: { type: array, items: { $ref: '#/components/schemas/QuotedLine' } }
             subtotal: { type: number }
-            deliveryCharges: { type: [number, 'null'], description: 0 while to be confirmed }
+            deliveryCharges:
+              { type: [number, 'null'], description: 'Null until a listed city is chosen; 0 for pickup or a free delivery (from freeDeliveryThreshold)' }
             roundingAdjustment: { type: [number, 'null'] }
             total: { type: [number, 'null'], description: Whole rupees; null while the delivery charge isn't known }
+            deliveryType: { type: string, enum: [delivery, pickup] }
+            freeDeliveryThreshold: { type: number }
+            minimumOrderAmount: { type: number }
             delivery:
               type: object
               properties:
-                status: { type: string, enum: [priced, needs_location, to_confirm, unavailable] }
-                distanceKm: { type: [number, 'null'] }
-                distanceSource: { type: [string, 'null'], enum: [road, straight, null] }
-                maxKm: { type: [number, 'null'] }
-                problem: { type: [string, 'null'], enum: [not_configured, urgent_off, urgent_outside, null] }
-                option: { type: [string, 'null'], enum: [normal, urgent, null] }
-                message: { type: [string, 'null'] }
-        - $ref: '#/components/schemas/Settings'
+                status:
+                  type: string
+                  enum: [priced, pickup, needs_city, unknown_city, unavailable]
+                  description: 'needs_city: no city yet; unknown_city: not on the list; unavailable: no cities at all (pickup only)'
+                city: { type: [string, 'null'], description: The city as the list writes it }
+                free: { type: boolean, description: Delivered free (freeDeliveryThreshold reached) }
+                message:
+                  type: [string, 'null']
+                  description: '"Please choose your city from the list, so we can work out the delivery charge.", "Please choose your city from the list." or "Delivery is not available right now, please choose Pickup."'
     OrderRequest:
       type: object
-      required: [items, paymentMethod]
+      required: [items, paymentMethod, deliveryType, shippingAddress]
       properties:
         guest: { type: boolean, const: true, description: Guests only, sent without a token }
         items: { type: array, minItems: 1, items: { $ref: '#/components/schemas/QuoteItem' } }
+        deliveryType:
+          type: string
+          enum: [delivery, pickup]
+          description: |
+            Delivery by courier to `shippingAddress.city` and `.address`, or pickup from Outlet 1 (free; no address or
+            city). "Please choose delivery or pickup from the shop." for another value. Without it the request is
+            an older page's and needs a delivery time: always send it.
         shippingAddress:
           type: object
-          required: [name, phone, address]
+          required: [name, phone]
           properties:
-            name: { type: string, description: 'Guests: 2 to 100 characters' }
-            email:
+            name: { type: string, description: 'Required for everyone. Guests: 2 to 100 characters' }
+            email: { type: string, description: 'Optional for everyone; blank is none.' }
+            phone:
               {
                 type: string,
-                description: 'Optional for everyone (decided). Today a customer order without it stores no address; proposed fix in API_CONTRACT.md.',
+                description: 'Required for everyone: a Pakistani mobile, stored 03XXXXXXXXX; otherwise 422 "Please enter a valid Pakistani mobile number, like 0300 1234567."',
               }
-            phone: { type: string, description: 'Required for everyone: a Pakistani mobile, normalised to 03XXXXXXXXX (guests today; customers proposed)' }
-            address: { type: string, description: 'Guests: 10 to 500 characters' }
-            city: { type: string }
-            zipCode: { type: string }
+            address: { type: string, description: 'Delivery only (left out for pickup). Guests: 10 to 500 characters' }
+            city:
+              {
+                type: string,
+                description: 'Delivery only: a city from GET /api/cities (stored as the list writes it); otherwise "Please choose your city from the list."',
+              }
         paymentMethod: { type: string, enum: [cod, payfast_card, payfast_easypaisa, payfast_jazzcash] }
-        deliveryOption: { type: string, enum: [normal, urgent] }
-        deliverySlot: { type: string, description: 'Urgent only: a DeliverySlot id' }
-        deliveryLocation: { $ref: '#/components/schemas/LatLng' }
-        deliveryPlace: { type: string, description: The place picked in search }
-        noDeliveryPin: { type: boolean }
         instructions: { type: string, maxLength: 500 }
         subtotal: { type: number }
-        deliveryCharges: { type: number, description: The charge the app showed; a different server charge is refused with its message }
+        deliveryCharges:
+          {
+            type: number,
+            description: 'The charge of the latest quote (0 for pickup); a different server charge is refused: "The delivery charge to Lahore is now ₨240.12. Please check your order and place it again."',
+          }
         total: { type: number }
     Order:
       type: object
@@ -1359,32 +1405,40 @@ components:
             - type: object
               properties:
                 name: { type: string }
-                email: { type: [string, 'null'] }
+                email: { type: [string, 'null'], description: Customer orders may have null here too (the email is optional) }
                 phone: { type: string }
-                address: { type: string }
-                city: { type: [string, 'null'] }
+                address: { type: [string, 'null'], description: Null for pickup }
+                city: { type: [string, 'null'], description: The delivery city; null for pickup }
                 zipCode: { type: [string, 'null'] }
         paymentMethod: { type: string }
-        deliverySlot: { type: string }
+        deliveryType: { type: string, enum: [delivery, pickup], description: Orders placed since courier delivery; older orders leave it out }
+        deliverySlot:
+          type: string
+          description: '"Normal delivery (within 7 days)" or "Pickup from shop" for new orders; older orders keep their time slot'
         subtotal: { $ref: '#/components/schemas/Decimal' }
         deliveryCharges: { $ref: '#/components/schemas/Decimal' }
         total: { type: [number, 'null'] }
         createdAt: { type: string, format: date-time }
         status:
           type: string
-          description: 'pending, approved, on-the-way (older: on_the_way), delivered (final: never changes again, proposed enforcement). The API value cancelled appears only for an unpaid online order released after its payment time ran out (PayFast, later); the app shows it as Payment expired. Show an unknown value neutrally.'
+          description: 'pending, approved, on-the-way (older: on_the_way), delivered (final: never changes again). The API value cancelled appears only for an unpaid online order released after its payment time ran out (PayFast, later); the app shows it as Payment expired. Show an unknown value neutrally.'
         guest: { type: boolean, const: true }
         instructions: { type: string }
         roundingAdjustment: { type: number, description: Only when not 0 }
         paymentStatus: { type: string, enum: [pending_payment, paid, failed, cancelled, expired] }
-        deliveryChargePending: { type: boolean, const: true }
+        deliveryChargePending: { type: boolean, const: true, description: Older distance-priced orders only }
         shipment:
           type: object
-          description: Only once a courier parcel is booked (later)
+          description: |
+            Only once the courier parcel is booked (the shop books delivery orders when they are approved; pickup
+            orders never). The order's status follows the parcel: picked up, in transit or out for delivery is On
+            the way, delivered is Delivered; a returned parcel leaves the status as it is. Tracking: the website's
+            public /track page (/track?cn=<trackingNumber>).
           properties:
-            courier: { type: string }
+            courier: { type: string, example: Leopards Courier }
             trackingNumber: { type: string }
-            status: { type: [string, 'null'] }
+            status: { type: [string, 'null'], description: "The courier's own words" }
+            updatedAt: { type: [string, 'null'], format: date-time }
             events:
               type: array
               items:
@@ -1419,23 +1473,7 @@ components:
         id: { type: integer }
         label: { type: string }
         address: { type: string }
-        place: { type: [string, 'null'] }
-        location: { oneOf: [{ $ref: '#/components/schemas/LatLng' }, { type: 'null' }] }
-    PlaceSuggestion:
-      type: object
-      properties:
-        placeId: { type: string }
-        label: { type: string }
-        main: { type: string }
-        secondary: { type: string }
-    PlaceDetails:
-      type: object
-      properties:
-        placeId: { type: string }
-        address: { type: string }
-        city: { type: [string, 'null'] }
-        lat: { type: number }
-        lng: { type: number }
+        city: { type: [string, 'null'], description: Null for an address saved before cities (checkout asks for it) }
     PayerRef:
       type: object
       required: [orderId]
@@ -1459,9 +1497,8 @@ components:
                 status: { type: string }
     AppConfig:
       type: object
-      x-status: proposed
       description: |
-        (proposed) Read from the server's environment per platform: APP_IOS_LATEST_VERSION,
+        Read from the server's environment per platform: APP_IOS_LATEST_VERSION,
         APP_IOS_MINIMUM_VERSION, APP_ANDROID_LATEST_VERSION, APP_ANDROID_MINIMUM_VERSION (semver; unset means
         no prompt), APP_UPDATE_MESSAGE (optional), APP_IOS_STORE_URL and APP_ANDROID_STORE_URL. flags.push is
         true while push sending is configured (EXPO_ACCESS_TOKEN, or PUSH_API_BASE on the test stack).
@@ -1481,8 +1518,8 @@ components:
         contact:
           type: object
           properties:
-            phone: { type: string }
-            whatsapp: { type: string }
+            phone: { type: string, example: 0324 7888 628 }
+            whatsapp: { type: string, example: 'https://wa.me/923247888628' }
         pages:
           type: object
           description: Website pages opened in the in-app browser

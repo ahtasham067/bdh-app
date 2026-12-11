@@ -1,0 +1,187 @@
+import { onlineManager } from '@tanstack/react-query';
+import { act, screen, userEvent, within } from '@testing-library/react-native';
+
+import { addToCart, readCart, type CartItem } from '@/cart/cart';
+import { BillRows } from '@/components/cart/BillRows';
+import { CartScreen } from '@/components/cart/CartScreen';
+import { appStore } from '@/storage/kv';
+import { renderWithProviders, serveApi, servedRequests } from '@/test/render';
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true } }));
+const { router } = jest.requireMock('expo-router') as { router: { push: jest.Mock; navigate: jest.Mock } };
+
+const geometry: CartItem = { id: 4, product_id: 4, name: 'Geometry Box', price: '100', image: undefined };
+const notebook: CartItem = { id: 7, product_id: 7, name: 'Red Notebook', price: '120', image: undefined };
+
+const quotedLine = (productId: number, title: string, unitPrice: number, quantity: number, extra: Record<string, unknown> = {}) => ({
+  productId,
+  title,
+  name: title,
+  purchase: 'single',
+  unitPrice,
+  originalPrice: unitPrice,
+  quantity,
+  available: null,
+  problems: [],
+  priceChanged: false,
+  ...extra,
+});
+
+const quote = (overrides: Record<string, unknown> = {}) => ({
+  ok: true,
+  lines: [quotedLine(4, 'Geometry Box', 100, 4), quotedLine(7, 'Red Notebook', 120, 4)],
+  subtotal: 880,
+  deliveryCharges: null,
+  roundingAdjustment: null,
+  total: null,
+  deliveryType: 'delivery',
+  delivery: { status: 'needs_city', city: null, free: false, message: 'Please choose your city from the list, so we can work out the delivery charge.' },
+  freeDeliveryThreshold: 2000,
+  minimumOrderAmount: 0,
+  ...overrides,
+});
+
+const open = { open: true, message: null, today: '2026-11-23', todayLabel: 'Today', options: [] };
+
+beforeEach(() => {
+  appStore.remove('cart');
+  appStore.remove('closureNoticeSeen');
+  router.push.mockReset();
+  router.navigate.mockReset();
+});
+afterEach(() => act(async () => onlineManager.setOnline(true)));
+
+const fill = () => {
+  addToCart(geometry, 4);
+  addToCart(notebook, 4);
+};
+
+test('an empty cart says so, with Continue shopping', async () => {
+  serveApi({ '/api/ordering': open });
+  await renderWithProviders(<CartScreen />);
+  expect(screen.getByText('Your cart is empty')).toBeOnTheScreen();
+  expect(screen.getByText('Start shopping to add items to your cart')).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('button', { name: 'Continue shopping' }));
+  expect(router.navigate).toHaveBeenCalledWith('/products');
+});
+
+test('the lines, the server’s bill, the delivery notes and Proceed to checkout', async () => {
+  fill();
+  serveApi({ 'POST /api/cart/quote': quote(), '/api/ordering': open });
+  await renderWithProviders(<CartScreen />);
+  expect(await screen.findByLabelText('Delivery charges, At checkout')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Subtotal, ₨880')).toBeOnTheScreen();
+  expect(screen.getAllByLabelText('Total, ₨880 + delivery').length).toBeGreaterThan(0);
+  expect(screen.getByText('Add ₨1,120 more for free delivery.')).toBeOnTheScreen();
+  expect(screen.getByText("Delivery: worked out at checkout from your city and your parcel's weight; free on orders of ₨2,000 or more")).toBeOnTheScreen();
+  expect(screen.getByText('Delivery will be available within 7 days')).toBeOnTheScreen();
+  expect(screen.getByText('Or pick up from our shop (Urdu Bazar, Sahiwal) for free')).toBeOnTheScreen();
+  expect(screen.getByText('Cash on delivery available')).toBeOnTheScreen();
+  expect(screen.queryByText('Rounding adjustment')).toBeNull();
+  const line = within(screen.getByTestId('cart-line-1'));
+  expect(line.getByText('Red Notebook')).toBeOnTheScreen();
+  expect(line.getByText('₨480')).toBeOnTheScreen();
+  const request = servedRequests().find((entry) => entry.url.pathname === '/api/cart/quote')!;
+  expect(request.body).toEqual({
+    items: [
+      { id: 4, product_id: 4, name: 'Geometry Box', price: '100', quantity: 4 },
+      { id: 7, product_id: 7, name: 'Red Notebook', price: '120', quantity: 4 },
+    ],
+  });
+  await userEvent.press(screen.getByRole('button', { name: 'Proceed to checkout' }));
+  expect(router.push).toHaveBeenCalledWith('/checkout');
+});
+
+test('below the minimum order and a line that needs attention: checkout waits', async () => {
+  fill();
+  serveApi({
+    'POST /api/cart/quote': quote({
+      ok: false,
+      minimumOrderAmount: 1000,
+      lines: [
+        quotedLine(4, 'Geometry Box', 100, 4),
+        quotedLine(7, 'Red Notebook', 120, 4, { available: 3, problems: ['Only 3 pieces of "Red Notebook" are available.'] }),
+      ],
+    }),
+    '/api/ordering': open,
+  });
+  await renderWithProviders(<CartScreen />);
+  expect(await screen.findByText('Minimum order ₨1,000')).toBeOnTheScreen();
+  expect(screen.getByText('Add ₨120 more to reach the minimum order of ₨1,000.')).toBeOnTheScreen();
+  expect(screen.getByText('Only 3 pieces of "Red Notebook" are available.')).toBeOnTheScreen();
+  expect(screen.getByText('One item needs your attention before checkout. Please see the item above.')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Proceed to checkout' })).toBeDisabled();
+});
+
+test('a day off: the notice, the dialog once, and checkout held', async () => {
+  fill();
+  serveApi({
+    'POST /api/cart/quote': quote(),
+    '/api/ordering': {
+      open: false,
+      message: null,
+      today: '2026-11-23',
+      todayLabel: 'Today',
+      nextOpenDate: '2026-11-24',
+      nextOpenLabel: 'tomorrow',
+      options: [],
+    },
+  });
+  await renderWithProviders(<CartScreen />);
+  expect(await screen.findByText('The shop is closed today')).toBeOnTheScreen();
+  expect(screen.getByText('The shop is closed today.')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Proceed to checkout' })).toBeDisabled();
+});
+
+test('offline: the saved prices, nothing asked, and checkout off with its message', async () => {
+  fill();
+  serveApi({ 'POST /api/cart/quote': quote(), '/api/ordering': open });
+  await act(async () => onlineManager.setOnline(false));
+  await renderWithProviders(<CartScreen />);
+  expect(screen.getByText('Prices will be checked when you’re online.')).toBeOnTheScreen();
+  expect(screen.getByText('You’re offline. Connect to the internet to check prices and place your order.')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Proceed to checkout' })).toBeDisabled();
+  expect(screen.getByLabelText('Subtotal, ₨880')).toBeOnTheScreen();
+  expect(servedRequests().some((entry) => entry.url.pathname === '/api/cart/quote')).toBe(false);
+});
+
+test('a changed price: the cart takes it and says so', async () => {
+  fill();
+  serveApi({
+    'POST /api/cart/quote': quote({
+      lines: [
+        quotedLine(4, 'Geometry Box', 90, 4, { priceChanged: true, problems: ['The price of "Geometry Box" has changed to ₨90.'] }),
+        quotedLine(7, 'Red Notebook', 120, 4),
+      ],
+    }),
+    '/api/ordering': open,
+  });
+  await renderWithProviders(<CartScreen />);
+  expect(await screen.findByText('Some prices have changed')).toBeOnTheScreen();
+  expect(screen.getByText('The price of “Geometry Box” is now ₨90. Your cart shows the current prices.')).toBeOnTheScreen();
+  expect(readCart()[0].price).toBe(90);
+});
+
+test('the stepper stops at the stock, says why, and the bin removes the line', async () => {
+  fill();
+  serveApi({
+    'POST /api/cart/quote': quote({ lines: [quotedLine(4, 'Geometry Box', 100, 4, { available: 4 }), quotedLine(7, 'Red Notebook', 120, 4)] }),
+    '/api/ordering': open,
+  });
+  await renderWithProviders(<CartScreen />);
+  expect(await screen.findByText("That's all we have: 4 pieces in stock.")).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'One more Geometry Box' })).toBeDisabled();
+  await userEvent.press(screen.getByRole('button', { name: 'One less Geometry Box' }));
+  expect(readCart()[0].quantity).toBe(3);
+  await userEvent.press(screen.getByRole('button', { name: 'Remove Red Notebook' }));
+  expect(readCart().map((line) => line.name)).toEqual(['Geometry Box']);
+});
+
+test('the bill: rounding only when it isn’t ₨0, and the shop to confirm the charge', async () => {
+  await renderWithProviders(<BillRows subtotal={1108.6} delivery="₨61.50 (4.1 km)" roundingAdjustment={-0.1} total={1170} />);
+  expect(screen.getByLabelText('Rounding adjustment, −₨0.10')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Total, ₨1,170')).toBeOnTheScreen();
+  await renderWithProviders(<BillRows subtotal={1110} delivery="To be confirmed" roundingAdjustment={0} total={1110} plusDelivery />);
+  expect(screen.queryByText('Rounding adjustment')).toBeNull();
+  expect(screen.getByLabelText('Total, ₨1,110 + delivery')).toBeOnTheScreen();
+});

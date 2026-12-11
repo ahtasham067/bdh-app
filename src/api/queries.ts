@@ -105,9 +105,18 @@ export function useSettings() {
   return useQuery({ queryKey: queryKeys.settings(), queryFn: ({ signal }) => fetchSettings({ signal }) });
 }
 
-/** Today's ordering status (the day-off notice): always asked, never saved. */
-export function useOrdering() {
-  return useQuery({ queryKey: queryKeys.ordering(), queryFn: ({ signal }) => fetchOrdering({ signal }), staleTime: 0, gcTime: 5 * 60 * 1000 });
+/**
+ * Today's ordering status (the day-off notice, the delivery times): always asked, never saved. The
+ * checkout asks again every minute (`pollMs`), so a time that closes meanwhile disappears.
+ */
+export function useOrdering({ pollMs }: { pollMs?: number } = {}) {
+  return useQuery({
+    queryKey: queryKeys.ordering(),
+    queryFn: ({ signal }) => fetchOrdering({ signal }),
+    staleTime: 0,
+    gcTime: 5 * 60 * 1000,
+    ...(pollMs && { refetchInterval: pollMs }),
+  });
 }
 
 /** Products by id (the wishlist's live prices); not saved: offline, the wishlist shows its own entries. */

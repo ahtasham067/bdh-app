@@ -1,4 +1,6 @@
-import { ApiError, isRetryable, parseRetryAfter, userMessage } from '../errors';
+import { onlineManager } from '@tanstack/react-query';
+
+import { ApiError, failureKind, isRetryable, parseRetryAfter, UnexpectedResponseError, userMessage } from '../errors';
 import { NetworkError } from '../http';
 
 const load = { action: 'load the categories' };
@@ -35,9 +37,37 @@ describe('userMessage', () => {
     );
   });
 
-  test('no connection, and anything unexpected', () => {
-    expect(userMessage(new NetworkError('offline'), load)).toBe("We couldn't load the categories. Please check your internet connection and try again.");
+  test('"check your internet connection" only when the phone is offline', () => {
+    onlineManager.setOnline(false);
+    try {
+      expect(userMessage(new NetworkError('offline'), load)).toBe("We couldn't load the categories. Please check your internet connection and try again.");
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  test('online: no server answer, a time-out, a gateway and an unreadable answer each say what failed', () => {
+    expect(userMessage(new NetworkError('offline'), load)).toBe("We couldn't reach the shop to load the categories. Please try again in a moment.");
+    expect(userMessage(new NetworkError('timeout'), load)).toBe(
+      'The shop took too long to answer while trying to load the categories. Please try again in a moment.',
+    );
+    expect(userMessage(new ApiError({ status: 502, path: '/api/x', body: { message: 'Bad gateway' } }), load)).toBe(
+      "We couldn't reach the shop to load the categories. Please try again in a moment.",
+    );
+    expect(userMessage(new UnexpectedResponseError('/api/x', 'no list'), load)).toBe(
+      "We got an answer we didn't expect while trying to load the categories. Please try again in a moment.",
+    );
     expect(userMessage(new TypeError('x is undefined'), load)).toBe('Something went wrong. Please try again.');
+  });
+
+  test('the kinds of failure', () => {
+    expect(failureKind(new NetworkError('offline'), false)).toBe('offline');
+    expect(failureKind(new NetworkError('offline'), true)).toBe('unreachable');
+    expect(failureKind(new NetworkError('timeout'), true)).toBe('timeout');
+    expect(failureKind(new ApiError({ status: 503, path: '/', body: null }))).toBe('unreachable');
+    expect(failureKind(new ApiError({ status: 500, path: '/', body: null }))).toBe('server');
+    expect(failureKind(new ApiError({ status: 422, path: '/', body: null }))).toBe('refused');
+    expect(failureKind(new UnexpectedResponseError('/', 'x'))).toBe('unexpected');
   });
 });
 

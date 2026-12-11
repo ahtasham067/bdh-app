@@ -114,3 +114,13 @@ test('online means connected and not known to be unreachable', () => {
   expect(isOnline({ isConnected: true, isInternetReachable: false })).toBe(false);
   expect(isOnline({ isConnected: false, isInternetReachable: null })).toBe(false);
 });
+
+test('My orders: the last 20 (two pages of 10) and 20 order details saved, 3 days', () => {
+  const pages = { pages: ['p1', 'p2', 'p3'], pageParams: [1, 2, 3] };
+  const details = Array.from({ length: 25 }, (_, at) => query(['my-order', String(at)], NOW - at * 1000));
+  const kept = prune([query(['orders'], NOW, pages), ...details, query(['my-order', 'old'], NOW - 4 * DAY)], NOW);
+  const [orders] = kept.filter((item) => item.queryKey[0] === 'orders');
+  expect(orders.state.data).toEqual({ pages: ['p1', 'p2'], pageParams: [1, 2] });
+  expect(kept.filter((item) => item.queryKey[0] === 'my-order')).toHaveLength(20);
+  expect(keys(kept)).not.toContain(JSON.stringify(['my-order', 'old']));
+});

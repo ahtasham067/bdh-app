@@ -19,6 +19,7 @@ import { useOrdering, useSettings } from '@/api/queries';
 import { loginHref } from '@/auth/redirect';
 import { saveGuestToken } from '@/auth/session';
 import { syncPush } from '@/push/register';
+import { markExplainerDue } from '@/push/settings';
 import { useSessionStatus } from '@/auth/useSession';
 import { clearCart, orderItem, useCartLines } from '@/cart/cart';
 import { checkoutKeys, useAddresses, useCartQuote, useCities, useMe } from '@/checkout/hooks';
@@ -192,6 +193,7 @@ export function CheckoutScreen() {
     const result = await sendAttempt(current);
     if (result.kind === 'placed') {
       placed.current = true;
+      markExplainerDue(); // the notification explainer, on this first order's confirmation
       if (result.guestToken) {
         await saveGuestToken(result.orderId, result.guestToken);
         // This phone follows the guest order (when its order updates are on): proven by the token.

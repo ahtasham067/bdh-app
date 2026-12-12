@@ -290,6 +290,8 @@ describe('Account tab', () => {
     await press('Create account');
     expect(router.push).toHaveBeenCalledWith('/register');
     expect(screen.getByRole('button', { name: 'Wishlist' })).toBeOnTheScreen();
+    await press('Notifications');
+    expect(router.push).toHaveBeenCalledWith('/notifications');
     expect(screen.getByRole('link', { name: 'Rate us on Google' })).toBeOnTheScreen();
     expect(screen.getByRole('link', { name: 'Privacy policy' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
@@ -304,6 +306,8 @@ describe('Account tab', () => {
     expect(screen.getByText('ali@example.com · 0300 1234567')).toBeOnTheScreen();
     await press('Change password');
     expect(router.push).toHaveBeenCalledWith('/change-password');
+    await press('Notifications');
+    expect(router.push).toHaveBeenCalledWith('/notifications');
     await press('Delete account');
     expect(router.push).toHaveBeenCalledWith('/account/delete');
     await press('Log out');

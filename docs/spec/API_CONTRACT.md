@@ -2,7 +2,7 @@
 
 The app calls the website's own route handlers (`/api/*`, `app/api/**/route.ts`). These run the same server logic (`lib/server/backend/`) on the same Supabase database. The app never talks to Supabase directly and ships no Supabase key ([DATA_AND_SECURITY.md](DATA_AND_SECURITY.md)).
 
-The machine-readable contract is [openapi.yaml](openapi.yaml) (OpenAPI 3.1). It covers 39 operations: 37 that exist and 2 marked `x-status: proposed` (push, M0d). M0c (account closing) and M0f (app links) are live: links open the app once the domain, `APPLE_TEAM_ID` and the Play SHA-256 are set. Delivery follows the website's courier delivery (December 2026): a city from `GET /api/cities`, or pickup from the shop; the place search, the delivery pin and urgent delivery are gone. The `bdh-app` repo generates its types from it ([STACK_AND_PLAN.md](STACK_AND_PLAN.md)).
+The machine-readable contract is [openapi.yaml](openapi.yaml) (OpenAPI 3.1). It covers 39 operations, all existing: none is marked `x-status: proposed` any more. The server milestones M0a to M0f are merged (December 2026): push (M0d) sends once `EXPO_ACCESS_TOKEN` is set, the WhatsApp confirmation has one Confirm button (M0e), and links open the app once the domain, `APPLE_TEAM_ID` and the Play SHA-256 are set (M0f). Delivery follows the website's courier delivery (December 2026): a city from `GET /api/cities`, or pickup from the shop; the place search, the delivery pin and urgent delivery are gone. The `bdh-app` repo generates its types from it ([STACK_AND_PLAN.md](STACK_AND_PLAN.md)).
 
 ## Server actions
 
@@ -187,16 +187,16 @@ These handlers exist but the customer app must never call them:
 
 ## NEW server work
 
-None of this exists yet. It is built in the website repo in this order (milestones, also in [STACK_AND_PLAN.md](STACK_AND_PLAN.md#server-milestones-website-repo)):
+All of it is built and merged into the website's `main` (December 2026). It was built in this order (milestones, also in [STACK_AND_PLAN.md](STACK_AND_PLAN.md#server-milestones-website-repo)):
 
-| Milestone                     | Items below                                                                                                         | Needed before |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------- |
-| **M0a Contract groundwork**   | 9 (`perPage` cap), the `X-App-*` logging, 3 (`/api/me`), 5 (`/api/app/config`), 10 (Sentry), test-stack host option | app M1        |
-| **M0b Order integrity**       | 1 (idempotency), 8 (phone required, email optional), 7 (Delivered is final)                                         | app M3        |
-| **M0c Account closing**       | 4 (`DELETE /api/account`, `/account/delete`, privacy policy)                                                        | app M4        |
-| **M0d Push**                  | 2 (tables, endpoints, sender, the five events)                                                                      | app M5        |
-| **M0e WhatsApp Confirm-only** | 11 (needs Meta's approval of the new template)                                                                      | release       |
-| **M0f App links**             | 6 (needs the domain, `APPLE_TEAM_ID` and the Play SHA-256)                                                          | app M4 / M6   |
+| Milestone                     | Items below                                                                                                         | Needed before | State                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------- |
+| **M0a Contract groundwork**   | 9 (`perPage` cap), the `X-App-*` logging, 3 (`/api/me`), 5 (`/api/app/config`), 10 (Sentry), test-stack host option | app M1        | Done (PR #21)                                                 |
+| **M0b Order integrity**       | 1 (idempotency), 8 (phone required, email optional), 7 (Delivered is final)                                         | app M3        | Done (PR #22)                                                 |
+| **M0c Account closing**       | 4 (`DELETE /api/account`, `/account/delete`, privacy policy)                                                        | app M4        | Done (PR #23)                                                 |
+| **M0d Push**                  | 2 (tables, endpoints, sender, the five events)                                                                      | app M5        | Done (PRs #31 and #33); sends once `EXPO_ACCESS_TOKEN` is set |
+| **M0e WhatsApp Confirm-only** | 11 (needs Meta's approval of the new template)                                                                      | release       | Done (PR #33); `order_confirmation_v2` approved by Meta       |
+| **M0f App links**             | 6 (needs the domain, `APPLE_TEAM_ID` and the Play SHA-256)                                                          | app M4 / M6   | Done (PR #23); needs the domain, Team ID and SHA-256          |
 
 Each item needs its own change in this repo, with tests and the usual migration rules: expand, then contract, with RLS on and no grants to `anon` or `authenticated`. The app's milestones depend on it ([STACK_AND_PLAN.md](STACK_AND_PLAN.md)).
 
@@ -214,30 +214,33 @@ Each item needs its own change in this repo, with tests and the usual migration 
 
 ### 2. Push notifications
 
-- **Tables:**
+Built in M0d (website `docs/PUSH.md`, `lib/server/push.ts`, `lib/server/backend/controllers/push.ts`). Shapes: [openapi.yaml](openapi.yaml) (`Push`).
+
+- **Tables** (RLS on, no grants to `anon` or `authenticated`):
   - `push_devices` (`id`, `expo_token text unique`, `platform`, `user_id` nullable → `users`, `app_version`, `enabled`, `last_seen_at`, timestamps).
   - `push_order_subscriptions` (`device_id`, `order_id`, primary key on both) for guest orders. A guest order is linked only with its guest token.
-  - Delivery is recorded on `push_messages` (`order_id`, `device_id`, `event`, `ticket_id`, `status`, `error`, `created_at`), so the same event is never sent twice.
+  - `push_messages` (`order_id`, `device_id`, `event`, `ticket_id`, `status`, `error`, `receipt_checked_at`, `created_at`), unique on (`order_id`, `device_id`, `event`): each event reaches a device **once**, however often its trigger repeats.
 - **Endpoints:**
-  - `POST /api/push/devices` (register or refresh, link to the customer and guest orders)
-  - `DELETE /api/push/devices/{token}` (unsubscribe: logout, or the app's switch turned off). The token is URL-encoded in the path (`ExponentPushToken[…]` holds brackets).
-- **Sender:** `lib/server/push.ts` sends to the **Expo Push Service** (`expo-server-sdk`, which wraps FCM v1 and APNs) in `after()`.
-  - It reads receipts and deletes tokens that answer `DeviceNotRegistered`.
-  - The access token (`EXPO_ACCESS_TOKEN`) is server-only.
-  - Turned off unless set, like WhatsApp. On the test stack `PUSH_API_BASE` points the sender at a mock (like `WHATSAPP_API_BASE`), with a control route to read what was sent.
-  - `GET /api/app/config` answers `flags.push: true` only while sending is configured.
-- **Events and where they fire:**
+  - `POST /api/push/devices` `{ token, platform, appVersion?, guestOrders? }` (at most 20 guest orders) answers `{ registered: true, orders }`; 401 for a bad bearer token, 422 `{ message, errors }`, 429 over 60 an hour per IP.
+  - `DELETE /api/push/devices/{token}` (unsubscribe: logout, or the app's switch turned off) always answers 200 `{}`, except 429 over the same limit. The token is URL-encoded in the path (`ExponentPushToken[…]` holds brackets).
+- **Who gets an order's pushes:** the devices registered with the customer's bearer token (`push_devices.user_id`), and for a guest order the devices linked through `guestOrders`. A guest's "placed" push usually goes out before the app links the order, so guests hear from "confirmed" on.
+- **Sender:** `lib/server/push.ts` sends to the **Expo Push Service** (`expo-server-sdk`, which wraps FCM v1 and APNs) in `after()`, and never fails the request that triggered it.
+  - It reads receipts and deletes tokens that answer `DeviceNotRegistered` (on a ticket, or in a receipt read 15 minutes later by `/api/cron/push-receipts`: Supabase pg_cron `bdh-push-receipts` every 30 minutes, Vercel Cron daily). Closing the account deletes all the customer's devices.
+  - The access token (`EXPO_ACCESS_TOKEN`) is server-only. Unset, nothing is sent and `GET /api/app/config` answers `flags.push: false`: the app then doesn't ask for the permission.
+  - On the test stack `PUSH_API_BASE` points the sender at a mock (like `WHATSAPP_API_BASE`); the control server's `GET /push` lists what was sent, `GET /push/devices` the devices, and `POST /push/overdue` makes receipts due now. A token containing `Unregistered` gets a `DeviceNotRegistered` receipt. `PUSH_API_BASE` on the live site turns push off.
+- **Events** (`push_messages.event`), texts word for word, and where they fire:
 
-  | Event                                           | Message                                                                            | Hook point (today's code)                                                                                               |
-  | ----------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-  | Order placed                                    | "Order #123 placed. Total ₨1,250 (cash on delivery)."                              | `app/api/orders/route.ts` after 201 (COD); for online orders once paid (`controllers/payments.ts`, `mark_payment_paid`) |
-  | Order confirmed (`approved`)                    | "Order #123 is confirmed."                                                         | `controllers/orders.ts` `update`, `lib/server/whatsapp.ts` (Confirm tap), `controllers/payments.ts` (paid)              |
-  | Shipped (`on-the-way` or courier booked)        | "Order #123 is on the way. Tracking number LE123456789." (number only when booked) | `controllers/orders.ts` `update`; `controllers/courier.ts` `book` (**later**)                                           |
-  | Delivered                                       | "Order #123 was delivered. Thank you!"                                             | `controllers/orders.ts` `update`; courier sync when it reports delivery (**later**)                                     |
-  | Delivery charge set (orders outside the radius) | "Delivery for order #123 is ₨150. Total ₨1,400."                                   | `app/api/admin/orders/[id]/delivery-charge` route                                                                       |
-  - Each notification carries `data: { orderId, url: "/orders/<id>" }` (guests: `/order-confirmation/<id>`), with no personal data in the text beyond the order number and amounts.
+  | Event                 | Message                                                                                              | Fires from (website code)                                                                                                                                                     |
+  | --------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `placed`              | "Order #123 placed. Total ₨1,250 (cash on delivery)." An online order, once paid: "… (paid online)." | `app/api/orders/route.ts` after the 201 (cash on delivery; never staff's phone orders); online orders once paid (`lib/server/payments/http.ts`, then `confirmed` right after) |
+  | `confirmed`           | "Order #123 is confirmed."                                                                           | Staff set Approved (`controllers/orders.ts` `update`); the WhatsApp Confirm tap (`app/api/whatsapp/webhook/route.ts`); a successful online payment                            |
+  | `on_the_way`          | "Order #123 is on the way. Tracking number LE123456789." (the number only when the parcel is booked) | Staff set On the way (`update`); the courier reports pickup, in transit or out for delivery (`courier-tracking.ts` `followCourier`). **Booking alone sends nothing.**         |
+  | `delivered`           | "Order #123 was delivered. Thank you!"                                                               | Staff set Delivered (`update`); the courier reports delivery (`followCourier`)                                                                                                |
+  | `delivery_charge_set` | "Delivery for order #123 is ₨150. Total ₨1,400."                                                     | Staff set or correct the order's delivery charge (`app/api/admin/orders/[id]/delivery-charge`); once per order, so a later correction sends nothing                           |
+  - Amounts are formatted as on the website (paisa only when present).
+  - Each notification carries `data: { orderId, url }`: `orderId` is a **string**, `url` is `/orders/<id>` (guests: `/order-confirmation/<id>`). No personal data in the text beyond the order number and amounts.
+  - **How phones show them:** `channelId: "order-updates"` (the app must create this Android channel, named "Order updates", importance high), `priority: "high"`, `sound: "default"`, `tag` and `threadId` `order-<id>` (Android replaces the order's earlier notification; iOS groups by order). **No title** (the text is the whole notification) and **no badge**.
   - Decided: these order updates are the only pushes. **No marketing pushes**, and **no quiet hours**, because the customer is waiting.
-  - Guest orders are pushed to the phone they were placed on.
 
 ### 3. `GET /api/me`
 
@@ -339,12 +342,13 @@ Decided: Sentry, on the free plan.
 
 ### 11. WhatsApp confirmation only
 
-Decided: the WhatsApp message is a confirmation with one quick reply, **Confirm**. Today's template and code still have a second button, which the webhook handles by marking the order for a call. **This task doesn't change them.** NEW work (M0):
+Done in M0e (website PR #33; `lib/server/whatsapp.ts`, `docs/WHATSAPP.md`). The WhatsApp message is a confirmation with one quick reply, **Confirm**:
 
-- a Confirm-only template approved in Meta
-- `TEMPLATE_SHAPE` (`lib/server/whatsapp.ts`) and the Settings health check expecting 1 quick reply
-- the second button's path removed from `applyAnswer`, with tests
-- `docs/WHATSAPP.md` updated
+- **Template:** `order_confirmation_v2` (Utility, English `en`; body {{1}} name, {{2}} order number, {{3}} delivery charge, {{4}} total; one quick reply, Confirm), approved by Meta. It is the code's default (`DEFAULT_TEMPLATE_NAME`), so `WHATSAPP_TEMPLATE_NAME` stays empty; the older two-button `order_confirmation` stays approved for a rollback.
+- `TEMPLATE_SHAPE` and the Settings health check expect 4 variables and 1 quick reply (`APPROVED in en · 4 variables · 1 button`).
+- **Confirm** turns a pending order Approved, the customer gets a short reply, and the `confirmed` push goes out.
+- A **Cancel** tap on a message sent with the older template is ignored: no reply, the order stays Pending for staff to call. Older orders may still show `whatsapp.status: declined` (admin only); the app never reads it.
+- The app sends nothing on WhatsApp. It shows the website's note while `GET /api/settings` says `whatsappConfirmation: true`.
 
 ### 12. Later: PayFast and Leopards in the app
 

@@ -129,16 +129,16 @@ The estimates assume one developer. Each milestone ends with its Maestro flows g
 
 ### Server milestones (website repo)
 
-All in `/media/ahtasham/Partion C6/projects/bdh` on a new branch from `main`, one pull request each, with Jest, pgTAP, Playwright and parity green (176 / 125 / 0 / 16 plus the recorded differences), migrations backward compatible, RLS on and no grants for every new table, and `openapi.yaml` moved from proposed to existing. Details: [API_CONTRACT.md](API_CONTRACT.md#new-server-work).
+All in `/media/ahtasham/Partion C10/projects/bdh` on a new branch from `main`, one pull request each, with Jest, pgTAP, Playwright and parity green (176 / 125 / 0 / 16 plus the recorded differences), migrations backward compatible, RLS on and no grants for every new table, and `openapi.yaml` moved from proposed to existing. Details: [API_CONTRACT.md](API_CONTRACT.md#new-server-work).
 
-| Milestone                     | Goal (one line)                                                            | Exit check                                                                                                                                                                                                                  | Estimate          |
-| ----------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| **M0a Contract groundwork**   | The app can identify itself, restore a session and learn about updates     | `perPage` > 100 without an admin token answers 100 (parity difference recorded); `GET /api/me` and `GET /api/app/config` pass their tests; `X-App-*` logged; a test server error emails the owner; `PARITY_NEXT_HOST` works | 3 days            |
-| **M0b Order integrity**       | One tap is one order, every order has a phone, and Delivered never changes | Same key twice → one order, same `orderId` (guest token replayed); customer order without a valid phone → 422; pgTAP: a delivered order can't change                                                                        | 4 days            |
-| **M0c Account closing**       | "Delete my account" disables the account and frees its email and phone     | After `DELETE /api/account`: old token 401, login fails, the same email registers a new account, orders kept; `/account/delete` works without the app                                                                       | 3 days            |
-| **M0d Push**                  | Order updates reach the phone                                              | With `PUSH_API_BASE` mock: placed, confirmed, on the way, delivered and delivery-charge-set each send once; `DeviceNotRegistered` deletes the token                                                                         | 4 days            |
-| **M0e WhatsApp Confirm-only** | The confirmation has one button, Confirm                                   | The approved one-button template passes the Settings health check; a Confirm tap approves the order and sends the "confirmed" push                                                                                          | 1 day + Meta wait |
-| **M0f App links**             | Website links open the app                                                 | `/.well-known/apple-app-site-association` and `assetlinks.json` validate (Apple's and Google's checkers); the reset email opens the app                                                                                     | 1 day             |
+| Milestone                     | Goal (one line)                                                            | Exit check                                                                                                                                                                                                                  | Estimate          | State                                                         |
+| ----------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------- |
+| **M0a Contract groundwork**   | The app can identify itself, restore a session and learn about updates     | `perPage` > 100 without an admin token answers 100 (parity difference recorded); `GET /api/me` and `GET /api/app/config` pass their tests; `X-App-*` logged; a test server error emails the owner; `PARITY_NEXT_HOST` works | 3 days            | Done (PR #21)                                                 |
+| **M0b Order integrity**       | One tap is one order, every order has a phone, and Delivered never changes | Same key twice → one order, same `orderId` (guest token replayed); customer order without a valid phone → 422; pgTAP: a delivered order can't change                                                                        | 4 days            | Done (PR #22)                                                 |
+| **M0c Account closing**       | "Delete my account" disables the account and frees its email and phone     | After `DELETE /api/account`: old token 401, login fails, the same email registers a new account, orders kept; `/account/delete` works without the app                                                                       | 3 days            | Done (PR #23)                                                 |
+| **M0d Push**                  | Order updates reach the phone                                              | With `PUSH_API_BASE` mock: placed, confirmed, on the way, delivered and delivery-charge-set each send once; `DeviceNotRegistered` deletes the token                                                                         | 4 days            | Done (PRs #31 and #33); sends once `EXPO_ACCESS_TOKEN` is set |
+| **M0e WhatsApp Confirm-only** | The confirmation has one button, Confirm                                   | The approved one-button template passes the Settings health check; a Confirm tap approves the order and sends the "confirmed" push                                                                                          | 1 day + Meta wait | Done (PR #33); `order_confirmation_v2` approved               |
+| **M0f App links**             | Website links open the app                                                 | `/.well-known/apple-app-site-association` and `assetlinks.json` validate (Apple's and Google's checkers); the reset email opens the app                                                                                     | 1 day             | Done (PR #23); needs the domain, Team ID and SHA-256          |
 
 M0a goes first (the app's foundation needs it). M0b before checkout (M3), M0c and M0f before account (M4), M0d before push (M5). M0e only needs to be live by the release. The recommended picture fix S1 ([API_CONTRACT.md](API_CONTRACT.md#server-follow-ups-recommended-website-fixes)) can go in any time.
 
@@ -150,8 +150,8 @@ What can be built now, what waits for server work or the owner, and the open que
 
 Where each step runs:
 
-- **Website repo** `/media/ahtasham/Partion C6/projects/bdh`: all server work (M0a to M0f), on branches from `main`.
-- **New app repo** `/media/ahtasham/Partion C6/projects/bdh-app`: the app (M1 to M6).
+- **Website repo** `/media/ahtasham/Partion C10/projects/bdh`: all server work (M0a to M0f), on branches from `main`.
+- **New app repo** `/media/ahtasham/Partion C10/projects/bdh-app`: the app (M1 to M6).
 - **This design project** (`docs/APP`): reference only; the app pins a copy of `openapi.yaml`.
 
 **Before anything (owner, [YOU_MUST_DO.md](YOU_MUST_DO.md)):** an Expo account (and the developer invited), the Apple Developer Program (needed even for an iPhone development build) and its Team ID, the Play Console verifications, the Firebase project, Sentry, and answers to the open questions (staging backend, production domain).
@@ -160,7 +160,7 @@ Where each step runs:
 
 ```bash
 npm i -g eas-cli && eas login
-cd "/media/ahtasham/Partion C6/projects"
+cd "/media/ahtasham/Partion C10/projects"
 npx create-expo-app@latest bdh-app --template default@sdk-58
 cd bdh-app
 git rev-parse --is-inside-work-tree || git init -b main

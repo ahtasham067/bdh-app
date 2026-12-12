@@ -4,11 +4,11 @@ This folder is a read-only copy of the app specification. Do not edit it here: c
 
 | What               | Value                                                                    |
 | ------------------ | ------------------------------------------------------------------------ |
-| Source             | `/media/ahtasham/Partion C6/projects/bdh-app-design/docs/APP`            |
-| Source commit      | `754b312` ("docs: app account and orders follow the website: tracking, closing, the shop number"); `design/` unchanged since `4877e90` |
-| Taken on           | 21 November 2026; the text files and `openapi.yaml` again on 3 December 2026 |
+| Source             | `/media/ahtasham/Partion C10/projects/bdh-app-design/docs/APP` (branch `docs/app-readiness-pack`) |
+| Source commit      | `44e3e58` ("docs: app contract marks push existing and whatsapp confirm-only (m0d, m0e)"); `design/` unchanged since `4877e90` |
+| Taken on           | 21 November 2026; the text files and `openapi.yaml` again on 3 and 12 December 2026 (the 8 files `44e3e58` changed) |
 | How                | `git archive <commit> docs/APP`, then the files below removed            |
-| Website (baseline) | `bdh` `origin/main`: `d0cd952` (M2), `e455423` and `faebcba` (M3, courier delivery) for the vendored code in `src/shared/` (each file names its commit) |
+| Website (baseline) | `bdh` `origin/main`: `d0cd952` (M2), `e455423` and `faebcba` (M3, courier delivery) for the vendored code in `src/shared/` (each file names its commit); `fe0db65` (M0d push, M0e WhatsApp) for M5 |
 
 ## Left out (size)
 

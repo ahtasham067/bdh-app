@@ -269,9 +269,47 @@ Known gaps in M4:
   own scheme works: `bdh://reset-password?token=…`, `bdh://orders`.
 - Contact us leaves out design 34's embedded map (a map module and a new build; Open in Google Maps
   covers it) and the FAQ answers (worded by the website with its own address): Help > FAQ opens them.
-- The Notifications row and screen come with push (M5).
 - The forced update needs `APP_ANDROID_STORE_URL` / `APP_IOS_STORE_URL` on the server for its Update
   button; without them the button is off.
+
+**M5 Push notifications** is done in the app (branch `milestone/m5-push`; the website's M0d push is
+live, and sends once `EXPO_ACCESS_TOKEN` is set):
+
+- **Registration** (`src/push/`): `POST /api/push/devices` with the Expo push token, the platform,
+  the app version and the guest orders placed on this phone (each with its guest token, the newest 20).
+  At every launch while the switch is on and the permission granted, after a login (the customer's
+  bearer token: the phone follows their orders), after a guest order, when Android rolls the token,
+  and when the phone is back online after a registration that didn't go through.
+- **Unsubscribe:** `DELETE /api/push/devices/{token}` (URL-encoded) on logout, before the session ends,
+  and when the switch is turned off; offline, it is kept and sent first once the server answers. A
+  closed account's phones are removed by the server; the app forgets its token.
+- **The explainer** (design 56): on the confirmation of the first order placed on this phone, while the
+  server sends pushes (`flags.push`) and the system has never asked: "Order updates", Turn on (then the
+  system prompt) or Not now. Never shown again after it is answered, never on first launch.
+- **Account → Notifications** (design 31), logged in and out: the "Order updates" switch for this phone,
+  "Only order updates. No offers or marketing.", and when the phone's settings block them
+  "Notifications are off in your phone's settings." with Open settings.
+- **Taps** open the order: `/orders/<id>` Order details (logged out: Log in first, then the order),
+  `/order-confirmation/<id>` a guest's confirmation with its saved token; from a cold start, the
+  background or the foreground. Anything else opens Home.
+- **Foreground:** the push shows as a banner (sound, no badge) and the order's screens refresh.
+- **Android:** the channel `order-updates` ("Order updates", importance high), the white status-bar icon
+  tinted navy; `google-services.json` only from the EAS file variable `GOOGLE_SERVICES_JSON`, and no
+  other Firebase SDK. **A new development build is needed** (the expo-notifications plugin).
+- The push token is kept in the secure store and only ever logged or reported masked
+  (`ExponentPushToken[abcd…]`), as the website does.
+
+Known gaps in M5:
+
+- **No real push yet.** Android needs Firebase (a project with the app `pk.bdh.app`, its
+  `google-services.json` as the EAS file variable `GOOGLE_SERVICES_JSON`, and the FCM v1 service-account
+  key uploaded with `npx eas-cli@latest credentials`), then a new build. iOS needs the Apple Developer
+  Program and an APNs key in EAS. The website needs `EXPO_ACCESS_TOKEN` (Production). Until then the
+  development build checks against the test stack's push mock with a stand-in token (below).
+- Guest orders placed before M5 aren't in the phone's list of guest orders, so they aren't followed.
+- Phones without Google Play services (Huawei) get no pushes; the order's state shows when it is opened.
+- A guest's "placed" push usually goes out before the app links the order, so guests hear from
+  "confirmed" on (the website's design).
 
 ### Check M3 on the phone
 
@@ -372,6 +410,43 @@ development build is enough. The seeded customer is `ali@example.com` (or `03001
 13. **Offline**: with My orders opened once, turn on airplane mode: the list and the opened orders still
     show, with "Saved … ago".
 
+### Check M5 on the phone
+
+**A new development build is needed** (the expo-notifications plugin):
+`npx eas-cli@latest build --profile development --platform android`, then install it from the build
+page. Same set-up as M4 (test stack, `npm run api:lan`, `npm start`). The test stack sends to its Expo
+mock (`PUSH_API_BASE`), never to Expo; its control server on `127.0.0.1:4012` shows what was sent.
+
+Without Firebase the phone gets no real Expo token, so development builds take a stand-in: put
+`EXPO_PUBLIC_PUSH_TEST_TOKEN=ExponentPushToken[bdh-dev-phone]` in `.env.local` and restart Metro
+(release builds ignore it).
+
+1. **The whole server side, without the phone:** `npm run push:check`. It registers as
+   `ali@example.com` and as a guest, places, sets the charge, confirms, ships and delivers an order,
+   and checks that each push went once with its channel, tag and link; then unsubscribes.
+2. **Explainer:** log out, place a guest order. On the confirmation: "Order updates" with Turn on and
+   Not now. Turn on, then Allow on Android 13+ (Android 7 to 12 never ask: the sheet doesn't show).
+   `curl -s 127.0.0.1:4012/push/devices` lists `ExponentPushToken[bdh-dev-phone]` following the order.
+   A second order: no explainer.
+3. **Switch:** Account → Notifications: "Order updates" on. Turn it off: `/push/devices` no longer lists
+   the phone. Turn it on: listed again.
+4. **Login moves the phone:** log in as `ali@example.com` / `password123`: `/push/devices` shows the
+   phone with ali's user id.
+5. **Events:** on the website's admin (`http://127.0.0.1:3100/admin`, `superadmin` / `superadmin123`),
+   set the delivery charge, then Approved, On the way, Delivered on ali's order.
+   `curl -s 127.0.0.1:4012/push` lists one push per event, each with `channelId` `order-updates`,
+   `tag` and `threadId` `order-<id>` and `data.url` `/orders/<id>`. Setting one again sends nothing.
+6. **Taps** (no real push without FCM): the development menu's **Show a sample order push in 8 s**
+   schedules a local notification with an order's data (the newest of My orders when logged in, else
+   the newest guest order). Within the 8 seconds put the app in the background, or swipe it away (a cold
+   start), or keep it open (shown as a banner); tap it: Order details opens (a guest's order: its
+   confirmation). Logged out, a customer's order asks to log in first, then opens.
+7. **Blocked:** in the phone's settings turn notifications off for BDH. Account → Notifications says
+   "Notifications are off in your phone's settings." with Open settings; turn them on there and come
+   back: the switch is on.
+8. **Log out:** `/push/devices` no longer lists the phone; it is registered again (no customer) at the
+   next launch.
+
 ## Environment
 
 Names only in git. Development values go in `.env.local`; build values in `eas.json` (per profile) or
@@ -383,6 +458,8 @@ EAS environment variables (`eas env:create`, visibility "secret" for keys).
 | `EXPO_PUBLIC_API_BASE_URL`                          | The site; development: `http://<LAN IP>:3100` (`npm run lan:env`); https outside development (preview and production: not decided yet) |
 | `EXPO_PUBLIC_SENTRY_DSN`                            | The `bdh-app` Sentry project's DSN; empty turns reporting off                                                                          |
 | `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Source-map upload at build (EAS env; the token as a secret)                                                                            |
+| `EXPO_PUBLIC_PUSH_TEST_TOKEN`                       | Development builds only: a stand-in Expo push token for the test stack's push mock, before Firebase (README "Check M5")                |
+| `GOOGLE_SERVICES_JSON`                              | EAS file variable: Firebase's `google-services.json` for Android push (FCM); unset, the build gets no push token                       |
 
 Build profiles (`eas.json`): `development` (dev client, APK), `preview` and `production` (store builds;
 they refuse to build until `EXPO_PUBLIC_API_BASE_URL` is an https address), and `e2e` (test only:
@@ -405,7 +482,8 @@ APK and iOS simulator for Maestro on EAS, never distributed).
 | `npm run api:types`            | Generate `src/api/schema.d.ts` from the pinned contract                            |
 | `npm run api:check`            | Fail when the generated types are out of date (CI)                                 |
 | `npm run shared:check`         | Compare `src/shared/` with the website repo at the recorded commit                 |
-| `npm run assets:icons`         | Redraw the icon and splash from the logo mark                                      |
+| `npm run assets:icons`         | Redraw the icon, splash and notification icon from the logo mark                   |
+| `npm run push:check`           | Live check of order updates against the test stack's push mock (M5)                |
 | `npm run e2e:smoke`            | Maestro smoke flow on a release-like (`e2e`) build                                 |
 | `npm run e2e:smoke:dev`        | Maestro smoke flow on the development build over Wi-Fi (Metro running)             |
 
@@ -434,19 +512,22 @@ src/
   components/         ui/ (the design kit), home/, catalog/ (lists, filters), product/ (cards,
                       gallery, picker, options sheet), search/, wishlist/, cart/ (cart, bill),
                       checkout/ (checkout, city picker, delivery or pickup, confirmation), account/ (Account
-                      tab, log in and password pages, delete account), orders/ (My orders, order view),
+                      tab, log in and password pages, delete account, notifications), push/ (the
+                      notification explainer), orders/ (My orders, order view),
                       shop/ (stores, contact, about), headers, tab bar
   config/             EXPO_PUBLIC_* settings
   navigation/         the website's pages and the phone's apps (calls, WhatsApp, maps)
   offline/            NetInfo state, query client, cache rules and picture cache
   orders/             how an order reads (statuses, pills, the shop's clock), its queries, app versions
+  push/               order updates: permission and channel, registration and unsubscribe, the
+                      switch and explainer state, tap routing and foreground pushes
   observability/      Sentry with scrubbing, development-menu tools
   shared/             byte-identical copies of the website's helpers (imported as @/lib/...)
   storage/            MMKV stores with the in-memory fallback, preferences
   update/             the update prompts (GET /api/app/config)
   test/               Jest fixtures and render helpers
   theme/              tokens, Nunito, type scale
-assets/               icon, adaptive and monochrome icon, splash (npm run assets:icons)
+assets/               icon, adaptive and monochrome icon, splash, notification icon (npm run assets:icons)
 maestro/              Maestro flows (M1; paused)
 openapi/              the pinned API contract and its commit
 docs/spec/            the specification snapshot
@@ -493,3 +574,11 @@ From M4:
   Track.
 - **Shop:** stores and hours, the contact form's states (sent, 503, 429, offline), the version gate (soft
   prompt once per version, checkout blocked below the minimum).
+
+From M5:
+
+- **Notifications:** the explainer after the first order only (Turn on, Not now, never on first launch,
+  not when the server sends no pushes); the switch off and on; blocked in the settings with Open
+  settings; a login moving the phone; logout unsubscribing.
+- **Taps:** each event's push opening Order details (customer) or the confirmation (guest), from a cold
+  start, the background and the foreground; logged out, Log in first; an unknown link opening Home.

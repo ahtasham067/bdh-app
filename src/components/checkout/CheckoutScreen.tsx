@@ -18,6 +18,7 @@ import { errorList, serverMessage, userMessage } from '@/api/errors';
 import { useOrdering, useSettings } from '@/api/queries';
 import { loginHref } from '@/auth/redirect';
 import { saveGuestToken } from '@/auth/session';
+import { syncPush } from '@/push/register';
 import { useSessionStatus } from '@/auth/useSession';
 import { clearCart, orderItem, useCartLines } from '@/cart/cart';
 import { checkoutKeys, useAddresses, useCartQuote, useCities, useMe } from '@/checkout/hooks';
@@ -191,7 +192,11 @@ export function CheckoutScreen() {
     const result = await sendAttempt(current);
     if (result.kind === 'placed') {
       placed.current = true;
-      if (result.guestToken) await saveGuestToken(result.orderId, result.guestToken);
+      if (result.guestToken) {
+        await saveGuestToken(result.orderId, result.guestToken);
+        // This phone follows the guest order (when its order updates are on): proven by the token.
+        void syncPush('guest-order');
+      }
       // The customer's address: saved when asked, or given its city; after the order, never in its way.
       const sentCity = current.body.shippingAddress.city;
       if (current.customer && current.body.deliveryType === 'delivery' && sentCity) {

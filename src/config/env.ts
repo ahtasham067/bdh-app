@@ -1,6 +1,7 @@
 // The app's settings from EXPO_PUBLIC_* variables (STACK_AND_PLAN "Environment variables"). Expo
 // inlines them at bundle time: from `.env` / `.env.local` in development, from the EAS build
 // profile's env in builds. Names only in git; no secrets here (EXPO_PUBLIC_* values ship in the app).
+import { validPushToken } from '@/push/token';
 
 export type AppEnv = 'development' | 'preview' | 'production';
 
@@ -10,6 +11,11 @@ export interface Env {
   apiBaseUrl: string | null;
   /** Sentry's DSN, or null: crash reporting stays off without one. */
   sentryDsn: string | null;
+  /**
+   * Development builds only: a stand-in Expo push token for the test stack's push mock, while the build
+   * can't get a real one (no Firebase yet). Always null in preview and production builds.
+   */
+  pushTestToken: string | null;
   /** What is wrong with the settings, for the developer (empty when all is well). */
   problems: string[];
 }
@@ -18,6 +24,7 @@ export interface RawEnv {
   appEnv?: string;
   apiBaseUrl?: string;
   sentryDsn?: string;
+  pushTestToken?: string;
 }
 
 const APP_ENVS: readonly AppEnv[] = ['development', 'preview', 'production'];
@@ -41,11 +48,19 @@ export function parseEnv(raw: RawEnv): Env {
   }
 
   const sentryDsn = raw.sentryDsn?.trim() || null;
-  return { appEnv, apiBaseUrl, sentryDsn, problems };
+
+  let pushTestToken: string | null = null;
+  const stand = raw.pushTestToken?.trim();
+  if (stand && appEnv === 'development') {
+    if (validPushToken(stand)) pushTestToken = stand;
+    else problems.push('EXPO_PUBLIC_PUSH_TEST_TOKEN must look like ExponentPushToken[bdh-dev-phone].');
+  }
+  return { appEnv, apiBaseUrl, sentryDsn, pushTestToken, problems };
 }
 
 export const env: Env = parseEnv({
   appEnv: process.env.EXPO_PUBLIC_APP_ENV,
   apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL,
   sentryDsn: process.env.EXPO_PUBLIC_SENTRY_DSN,
+  pushTestToken: process.env.EXPO_PUBLIC_PUSH_TEST_TOKEN,
 });

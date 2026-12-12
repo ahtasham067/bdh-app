@@ -6,6 +6,7 @@ describe('parseEnv', () => {
       appEnv: 'development',
       apiBaseUrl: 'http://127.0.0.1:3100',
       sentryDsn: null,
+      pushTestToken: null,
       problems: [],
     });
   });
@@ -27,6 +28,19 @@ describe('parseEnv', () => {
     const env = parseEnv({ appEnv: 'staging', apiBaseUrl: 'https://www.example.com' });
     expect(env.appEnv).toBe('development');
     expect(env.problems).toEqual(['EXPO_PUBLIC_APP_ENV "staging" is not one of development, preview, production.']);
+  });
+
+  test('the stand-in push token: development builds only, and only an Expo push token', () => {
+    const site = { apiBaseUrl: 'https://www.example.com' };
+    expect(parseEnv({ ...site, appEnv: 'development', pushTestToken: 'ExponentPushToken[bdh-dev-phone]' }).pushTestToken).toBe(
+      'ExponentPushToken[bdh-dev-phone]',
+    );
+    expect(parseEnv({ ...site, appEnv: 'production', pushTestToken: 'ExponentPushToken[bdh-dev-phone]' }).pushTestToken).toBeNull();
+    expect(parseEnv({ ...site, appEnv: 'preview', pushTestToken: 'ExponentPushToken[bdh-dev-phone]' }).pushTestToken).toBeNull();
+    expect(parseEnv({ ...site, appEnv: 'development', pushTestToken: 'fcm:abc' })).toMatchObject({
+      pushTestToken: null,
+      problems: ['EXPO_PUBLIC_PUSH_TEST_TOKEN must look like ExponentPushToken[bdh-dev-phone].'],
+    });
   });
 
   test('the Sentry DSN is optional', () => {

@@ -74,6 +74,7 @@
     "api:check": "node scripts/api-check.mjs",
     "assets:icons": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/make-icons.mjs",
     "shared:check": "node scripts/shared-check.mjs",
+    "push:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/push-check.mjs",
     "e2e:smoke": "maestro test maestro/smoke.yaml",
     "e2e:smoke:dev": "node scripts/e2e-smoke-dev.mjs"
   },

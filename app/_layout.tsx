@@ -1,6 +1,7 @@
 // The root: providers (Sentry, gestures, safe areas, the persisted query cache, the session, the
 // online state), the splash while the fonts and the saved session load, then the tabs. Order updates
-// (push) register at launch and follow logins (src/push/register.ts). The app is
+// (push) register at launch and follow logins (src/push/register.ts); a tapped one opens its order once
+// the navigator is there (PushObserver), and in the foreground they show as banners. The app is
 // light only, phones only: on a tablet the content is centred and at most 600 dp wide.
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
@@ -22,6 +23,7 @@ import { configurePictureCache } from '@/offline/pictureCache';
 import { createQueryClient, persistOptions } from '@/offline/queryClient';
 import { registerDevTools } from '@/observability/devTools';
 import { initSentry, wrapRoot } from '@/observability/sentry';
+import { PushObserver, showPushesInForeground } from '@/push/PushObserver';
 import { startPush } from '@/push/register';
 import { useAppFonts } from '@/theme/fonts';
 import { colors, maxContentWidth } from '@/theme/tokens';
@@ -31,6 +33,7 @@ initSentry();
 startNetworkWatch();
 configurePictureCache();
 void registerDevTools();
+showPushesInForeground();
 
 const queryClient = createQueryClient();
 // Logging out forgets the customer's data; a session at launch is checked with GET /api/me.
@@ -73,6 +76,7 @@ function RootLayout() {
                     <Stack.Screen name="checkout" />
                     <Stack.Screen name="+not-found" />
                   </Stack>
+                  <PushObserver />
                 </OptionsSheetProvider>
               )}
             </View>

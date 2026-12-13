@@ -38,11 +38,16 @@ export function DetailsCard({
   form,
   errors,
   onChange,
+  saved = false,
+  onClearSaved,
 }: {
   guest: boolean;
   form: ContactForm;
   errors: FieldErrors;
   onChange: (field: keyof ContactForm, value: string) => void;
+  /** The form holds a guest's details remembered from their last order (src/checkout/guestDetails.ts). */
+  saved?: boolean;
+  onClearSaved?: () => void;
 }) {
   return (
     <View style={styles.card} testID="details-card">
@@ -55,6 +60,14 @@ export function DetailsCard({
           <Text style={styles.link} accessibilityRole="link" onPress={() => router.navigate(loginHref('/checkout'))}>
             Have one? Log in
           </Text>
+          {saved && onClearSaved ? (
+            <>
+              {' · '}
+              <Text style={styles.link} accessibilityRole="link" onPress={onClearSaved}>
+                Not you? Clear saved details
+              </Text>
+            </>
+          ) : null}
         </Text>
       ) : null}
       <TextField

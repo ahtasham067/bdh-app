@@ -1,8 +1,12 @@
 import { onlineManager } from '@tanstack/react-query';
 import { act, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 
-import { getGuestToken, saveSession, __resetSessionForTests } from '@/auth/session';
+import * as SecureStore from 'expo-secure-store';
+
+import { clearSession, getGuestToken, loadSession, saveSession, __resetSessionForTests } from '@/auth/session';
 import { addToCart, readCart, type CartItem } from '@/cart/cart';
+import { GUEST_DETAILS_KEY } from '@/checkout/guestDetails';
+import { UNCONFIRMED_MESSAGE } from '@/checkout/placeOrder';
 import { matchCities } from '@/components/checkout/CityPicker';
 import { CheckoutScreen } from '@/components/checkout/CheckoutScreen';
 import { appStore } from '@/storage/kv';
@@ -140,7 +144,7 @@ test('a guest’s delivery: the city priced by the server, one Idempotency-Key, 
   expect(screen.getByText('Add ₨3,400 more for free delivery.')).toBeOnTheScreen();
   expect(lastQuote().body).toMatchObject({ deliveryType: 'delivery', city: 'Lahore' });
   await userEvent.type(screen.getByLabelText('Address, required'), 'House 12, Street 4, Model Town');
-  await userEvent.type(screen.getByLabelText('Order instructions (optional)'), 'Call before coming');
+  await userEvent.type(screen.getByLabelText('Order Instructions (Optional)'), 'Call before coming');
   await userEvent.press(screen.getByRole('button', { name: 'Place order' }));
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/order-confirmation/128'));
   const [order] = orderRequests();
@@ -235,6 +239,8 @@ test('refusals: a changed charge, several reasons, and the guest’s rate limit'
   await userEvent.press(screen.getByRole('button', { name: 'Place order' }));
   expect(await screen.findByText('Your order could not be placed:')).toBeOnTheScreen();
   expect(screen.getByText('• Only 3 pieces of “Red Notebook” are available.')).toBeOnTheScreen();
+  // Under any list of item problems, as on the website.
+  expect(screen.getByRole('link', { name: 'Review your cart' })).toBeOnTheScreen();
   await userEvent.press(screen.getByRole('button', { name: 'Place order' }));
   expect(
     await screen.findByText('Too many orders from this phone number or network. Please try again later, or call or WhatsApp us to order.'),
@@ -336,11 +342,198 @@ test('under Place order, the website’s line: the terms and the return policy i
   expect(openSitePage.mock.calls.map(([path]) => path)).toEqual(['/terms', '/return-policy']);
 });
 
-test('instructions past 500 characters: the counter and the message', async () => {
+test('instructions as the website’s field; past 500 characters: the counter and the message', async () => {
   stack();
   await renderWithProviders(<CheckoutScreen />);
   await screen.findByLabelText('Delivery charges, Choose your city');
-  await userEvent.paste(screen.getByLabelText('Order instructions (optional)'), 'x'.repeat(512));
-  expect(screen.getByText('512 / 500')).toBeOnTheScreen();
+  const field = screen.getByLabelText('Order Instructions (Optional)');
+  expect(field.props.placeholder).toBe('Any special instructions for your order?');
+  expect(field.props.maxLength).toBe(500);
+  expect(screen.getByText('0/500 characters')).toBeOnTheScreen();
+  // A paste isn't cut by maxLength in the tests: the app's own check stays the guard.
+  await userEvent.paste(field, 'x'.repeat(512));
+  expect(screen.getByText('512/500 characters')).toBeOnTheScreen();
   expect(screen.getByText('Order instructions can be at most 500 characters.')).toBeOnTheScreen();
+});
+
+describe('a server error keeps the order’s key (NON_FUNCTIONAL "Retry without duplicates")', () => {
+  test('500, then 409 while the server holds the key, then the order it recovered: one key, one body', async () => {
+    const answers = [
+      reply(500, { message: 'Internal Server Error' }),
+      reply(409, { message: 'This order is still being placed.', code: 'idempotency_in_progress' }),
+      reply(201, { orderId: '131' }),
+    ];
+    stack({ 'POST /api/orders': () => answers.shift() });
+    await renderWithProviders(<CheckoutScreen />);
+    await screen.findByLabelText('Delivery charges, Choose your city');
+    await userEvent.press(screen.getByRole('radio', { name: 'Pickup from shop' }));
+    await fillDetails();
+    await userEvent.press(screen.getByRole('button', { name: 'Place order' }));
+    expect(await screen.findByText(UNCONFIRMED_MESSAGE)).toBeOnTheScreen();
+    // The server's words on top (the 500's own text is not shown: the website's wording for it).
+    const failed = 'Something went wrong on our end while trying to place your order. Please try again in a moment.';
+    expect(screen.getByText(failed)).toBeOnTheScreen();
+    // A guest has no order list here: the order may exist, so changing it means asking the shop.
+    expect(screen.getByTestId('try-again-note')).toHaveTextContent(
+      'Try again sends your order as it was. It may already have been placed: to change it, call or WhatsApp us on 0324 7888 628.',
+    );
+    expect(screen.queryByRole('link', { name: 'go back to your cart' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Place order' })).toBeNull();
+    await userEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(orderRequests()).toHaveLength(2));
+    expect(await screen.findByText(UNCONFIRMED_MESSAGE)).toBeOnTheScreen();
+    // The 409 is its own answer: the 500's words are gone.
+    expect(screen.queryByText(failed)).toBeNull();
+    await userEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/order-confirmation/131'));
+    const requests = orderRequests();
+    expect(requests).toHaveLength(3);
+    expect(new Set(requests.map((request) => request.headers.get('Idempotency-Key'))).size).toBe(1);
+    expect(new Set(requests.map((request) => JSON.stringify(request.body))).size).toBe(1);
+  });
+
+  test('a guest’s order recovered after a 502: its token is kept', async () => {
+    const answers = [reply(502, { message: 'Bad Gateway' }), reply(201, { orderId: '132', guestToken: 'r'.repeat(43) })];
+    stack({ 'POST /api/orders': () => answers.shift() });
+    await renderWithProviders(<CheckoutScreen />);
+    await screen.findByLabelText('Delivery charges, Choose your city');
+    await userEvent.press(screen.getByRole('radio', { name: 'Pickup from shop' }));
+    await fillDetails();
+    await userEvent.press(screen.getByRole('button', { name: 'Place order' }));
+    await userEvent.press(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/order-confirmation/132'));
+    expect(await getGuestToken('132')).toBe('r'.repeat(43));
+  });
+});
+
+describe('a guest’s details remembered on the phone (the website’s guest-details)', () => {
+  const saved = { name: 'Sara Ahmed', phone: '0300 1234567', email: 'sara@example.com', address: 'House 5, Street 2, Farid Town', city: 'Lahore' };
+  const stored = async () => JSON.parse((await SecureStore.getItemAsync(GUEST_DETAILS_KEY)) ?? 'null') as Record<string, string> | null;
+  const asGuest = async () => {
+    await act(async () => {
+      await loadSession();
+    });
+  };
+
+  test('kept after a delivery order, with the city chosen', async () => {
+    await asGuest();
+    stack({ 'POST /api/orders': reply(201, { orderId: '150', guestToken: 'g'.repeat(43) }) });
+    await renderWithProviders(<CheckoutScreen />);
+    await screen.findByLabelText('Delivery charges, Choose your city');
+    await fillDetails('0300 1234567');
+    await chooseCity('Lahore');
+    await userEvent.type(screen.getByLabelText('Address, required'), 'House 12, Street 4, Model Town');
+    await screen.findByLabelText('Delivery charges, ₨240.12');
+    await userEvent.press(screen.getByRole('button', { name: 'Place order' }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/order-confirmation/150'));
+    expect(await stored()).toEqual({ name: 'Sara Ahmed', phone: '0300 1234567', email: '', address: 'House 12, Street 4, Model Town', city: 'Lahore' });
+  });
+
+  test('filled in next time with "Not you?"; a pickup keeps the address and city; Clear forgets them', async () => {
+    await SecureStore.setItemAsync(GUEST_DETAILS_KEY, JSON.stringify(saved));
+    await asGuest();
+    stack({ 'POST /api/orders': reply(201, { orderId: '151', guestToken: 'h'.repeat(43) }) });
+    const view = await renderWithProviders(<CheckoutScreen />);
+    expect(await screen.findByDisplayValue('Sara Ahmed')).toBeOnTheScreen();
+    expect(screen.getByDisplayValue('House 5, Street 2, Farid Town')).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: 'Not you? Clear saved details' })).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('radio', { name: 'Pickup from shop' }));
+    await userEvent.press(screen.getByRole('button', { name: 'Place order' }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/order-confirmation/151'));
+    expect(await stored()).toEqual(saved);
+    await view.unmount();
+
+    addToCart(notebook, 5);
+    await renderWithProviders(<CheckoutScreen />);
+    await userEvent.press(await screen.findByRole('link', { name: 'Not you? Clear saved details' }));
+    expect(screen.queryByDisplayValue('Sara Ahmed')).toBeNull();
+    expect(screen.getByLabelText('Full name, required').props.value).toBe('');
+    expect(screen.queryByRole('link', { name: 'Not you? Clear saved details' })).toBeNull();
+    await waitFor(async () => expect(await stored()).toBeNull());
+  });
+
+  test('typing before they are read keeps what was typed', async () => {
+    await SecureStore.setItemAsync(GUEST_DETAILS_KEY, JSON.stringify(saved));
+    let release: () => void = () => {};
+    const secure = jest.requireMock('expo-secure-store') as { getItemAsync: jest.Mock };
+    const real = secure.getItemAsync.getMockImplementation()!;
+    secure.getItemAsync.mockImplementation((key: string) =>
+      key === GUEST_DETAILS_KEY ? new Promise((resolve) => (release = () => resolve(JSON.stringify(saved)))) : real(key),
+    );
+    try {
+      await asGuest();
+      stack();
+      await renderWithProviders(<CheckoutScreen />);
+      await screen.findByLabelText('Delivery charges, Choose your city');
+      await userEvent.type(screen.getByLabelText('Full name, required'), 'Bilal');
+      await act(async () => release());
+      expect(screen.getByLabelText('Full name, required').props.value).toBe('Bilal');
+      expect(screen.queryByDisplayValue('Sara Ahmed')).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Not you? Clear saved details' })).toBeNull();
+    } finally {
+      secure.getItemAsync.mockImplementation(real);
+    }
+  });
+
+  test('a saved city no longer on the list: chosen again', async () => {
+    await SecureStore.setItemAsync(GUEST_DETAILS_KEY, JSON.stringify({ ...saved, city: 'Multan' }));
+    await asGuest();
+    stack();
+    await renderWithProviders(<CheckoutScreen />);
+    expect(await screen.findByText("Multan isn't on our delivery list any more: please choose your city again.")).toBeOnTheScreen();
+  });
+
+  test('a logged-in customer never gets them, not even when the session ends on checkout', async () => {
+    await SecureStore.setItemAsync(GUEST_DETAILS_KEY, JSON.stringify(saved));
+    const secure = jest.requireMock('expo-secure-store') as { getItemAsync: jest.Mock };
+    secure.getItemAsync.mockClear();
+    await saveSession({ token: 'customer-token', expiresAt: Math.floor(Date.now() / 1000) + 3600 });
+    stack({
+      '/api/me': { user: { id: 9, name: 'Ali Raza', email: null, phone_number: '0300 7654321', address: 'House 1, Model Town' } },
+      'GET /api/addresses': [],
+    });
+    await renderWithProviders(<CheckoutScreen />);
+    expect(await screen.findByDisplayValue('Ali Raza')).toBeOnTheScreen();
+    // A session that dies here (a refresh that fails) doesn't swap in a guest's details.
+    await act(async () => {
+      await clearSession();
+    });
+    await act(async () => {});
+    expect(screen.getByDisplayValue('Ali Raza')).toBeOnTheScreen();
+    expect(screen.queryByDisplayValue('Sara Ahmed')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Not you? Clear saved details' })).toBeNull();
+    expect(secure.getItemAsync.mock.calls.filter(([key]) => key === GUEST_DETAILS_KEY)).toEqual([]);
+  });
+});
+
+test('the order summary as the website’s: each line’s title, pieces of a pack and its problem; the minimum and cash on delivery', async () => {
+  appStore.remove('cart');
+  addToCart({ id: 8, product_id: 8, name: 'Gel Pens', price: '300', purchase: 'pack', packSize: 10 } as CartItem, 2);
+  const packLine = {
+    ...line,
+    productId: 8,
+    title: 'Gel Pens',
+    name: 'Gel Pens',
+    unitPrice: 300,
+    originalPrice: 300,
+    quantity: 2,
+    problems: ['Only 1 pack of “Gel Pens” is available.'],
+  };
+  stack({
+    '/api/settings': { ...settings, minimumOrderAmount: 1000 },
+    'POST /api/cart/quote': (_url: URL, request: Served) => ({
+      ...quoteFor(request.body as { deliveryType?: string; city?: string }),
+      lines: [packLine],
+      subtotal: 600,
+      minimumOrderAmount: 1000,
+    }),
+  });
+  await renderWithProviders(<CheckoutScreen />);
+  // The line's problem comes with the server's quote: then the summary is final.
+  expect(await screen.findByText('Only 1 pack of “Gel Pens” is available.')).toBeOnTheScreen();
+  expect(within(screen.getByTestId('checkout-summary')).getByText('Gel Pens (Pack of 10) × 2 (20 pieces)')).toBeOnTheScreen();
+  expect(within(screen.getByTestId('checkout-summary')).getByText('Minimum order: ₨1,000 in items, before delivery')).toBeOnTheScreen();
+  expect(within(screen.getByTestId('checkout-summary')).getByText('Cash on delivery available')).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('link', { name: 'Back to your cart' }));
+  expect(router.navigate).toHaveBeenCalledWith('/cart');
 });

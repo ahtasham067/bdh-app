@@ -1,5 +1,6 @@
 import { onlineManager } from '@tanstack/react-query';
-import { act, screen, userEvent, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, userEvent, within } from '@testing-library/react-native';
+import { Keyboard, StyleSheet } from 'react-native';
 
 import { addToCart, readCart, type CartItem } from '@/cart/cart';
 import { BillRows } from '@/components/cart/BillRows';
@@ -107,7 +108,7 @@ test('below the minimum order and a line that needs attention: checkout waits', 
   });
   await renderWithProviders(<CartScreen />);
   expect(await screen.findByText('Minimum order ₨1,000')).toBeOnTheScreen();
-  expect(screen.getByText('Add ₨120 more to reach the minimum order of ₨1,000.')).toBeOnTheScreen();
+  expect(screen.getByText("Add ₨120 more to reach the minimum order of ₨1,000. Delivery charges don't count toward it.")).toBeOnTheScreen();
   expect(screen.getByText('Only 3 pieces of "Red Notebook" are available.')).toBeOnTheScreen();
   expect(screen.getByText('One item needs your attention before checkout. Please see the item above.')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Proceed to checkout' })).toBeDisabled();
@@ -186,4 +187,133 @@ test('the bill: rounding only when it isn’t ₨0, and the shop to confirm the 
   await renderWithProviders(<BillRows subtotal={1110} delivery="To be confirmed" roundingAdjustment={0} total={1110} plusDelivery />);
   expect(screen.queryByText('Rounding adjustment')).toBeNull();
   expect(screen.getByLabelText('Total, ₨1,110 + delivery')).toBeOnTheScreen();
+});
+
+describe('a typed quantity (the website’s “Quantity of …” field)', () => {
+  const stocked = () =>
+    serveApi({
+      'POST /api/cart/quote': quote({ lines: [quotedLine(4, 'Geometry Box', 100, 4, { available: 4 }), quotedLine(7, 'Red Notebook', 120, 4)] }),
+      '/api/ordering': open,
+    });
+  const field = (name: string) => screen.getByLabelText(`Quantity of ${name}`);
+  const typeIn = async (name: string, text: string) => {
+    await act(async () => {
+      fireEvent.changeText(field(name), text);
+    });
+  };
+  const endEditing = async (name: string) => {
+    await act(async () => {
+      fireEvent(field(name), 'endEditing');
+    });
+  };
+
+  test('above the stock: the limit, its message, and the field shows what was kept', async () => {
+    fill();
+    stocked();
+    await renderWithProviders(<CartScreen />);
+    await screen.findByText("That's all we have: 4 pieces in stock.");
+    await typeIn('Geometry Box', '9');
+    expect(field('Geometry Box').props.value).toBe('9');
+    await endEditing('Geometry Box');
+    expect(screen.getByText('Only 4 pieces are available.')).toBeOnTheScreen();
+    expect(readCart()[0].quantity).toBe(4);
+    expect(field('Geometry Box').props.value).toBe('4');
+  });
+
+  test('digits only; nothing typed is the line’s minimum', async () => {
+    fill();
+    stocked();
+    await renderWithProviders(<CartScreen />);
+    await screen.findByText("That's all we have: 4 pieces in stock.");
+    await typeIn('Red Notebook', '-3a');
+    expect(field('Red Notebook').props.value).toBe('3');
+    await endEditing('Red Notebook');
+    expect(readCart()[1].quantity).toBe(3);
+    await typeIn('Red Notebook', '');
+    await endEditing('Red Notebook');
+    expect(readCart()[1].quantity).toBe(1);
+    expect(field('Red Notebook').props.value).toBe('1');
+  });
+
+  test('a bulk line under its minimum: the website’s message and the minimum', async () => {
+    addToCart({ id: 9, product_id: 9, name: 'Eraser Box', price: '20', purchase: 'bulk', bulkMin: 12 } as CartItem, 12);
+    serveApi({
+      'POST /api/cart/quote': quote({ lines: [quotedLine(9, 'Eraser Box', 20, 12, { purchase: 'bulk', minQuantity: 12 })], subtotal: 240 }),
+      '/api/ordering': open,
+    });
+    await renderWithProviders(<CartScreen />);
+    await screen.findByLabelText('Subtotal, ₨240');
+    await typeIn('Eraser Box (Bulk)', '5');
+    await endEditing('Eraser Box (Bulk)');
+    expect(screen.getByText('Bulk orders start at 12 pieces.')).toBeOnTheScreen();
+    expect(readCart()[0].quantity).toBe(12);
+  });
+
+  test('Proceed to checkout with a number still being typed: applied, said why, and the cart stays', async () => {
+    fill();
+    stocked();
+    await renderWithProviders(<CartScreen />);
+    await screen.findByText("That's all we have: 4 pieces in stock.");
+    await typeIn('Geometry Box', '9');
+    await userEvent.press(screen.getByRole('button', { name: 'Proceed to checkout' }));
+    expect(readCart()[0].quantity).toBe(4);
+    expect(screen.getByText('Only 4 pieces are available.')).toBeOnTheScreen();
+    expect(router.push).not.toHaveBeenCalled();
+    await userEvent.press(screen.getByRole('button', { name: 'Proceed to checkout' }));
+    expect(router.push).toHaveBeenCalledWith('/checkout');
+  });
+
+  test('the keyboard closing (Android’s back) applies the number', async () => {
+    const listen = jest.spyOn(Keyboard, 'addListener');
+    try {
+      fill();
+      stocked();
+      await renderWithProviders(<CartScreen />);
+      await screen.findByText("That's all we have: 4 pieces in stock.");
+      await typeIn('Red Notebook', '2');
+      const hidden = listen.mock.calls.filter(([event]) => event === 'keyboardDidHide').at(-1)![1];
+      await act(async () => hidden({} as never));
+      expect(readCart()[1].quantity).toBe(2);
+      expect(field('Red Notebook').props.value).toBe('2');
+    } finally {
+      listen.mockRestore();
+    }
+  });
+
+  test('a removed line takes its typed number with it', async () => {
+    fill();
+    stocked();
+    await renderWithProviders(<CartScreen />);
+    await screen.findByText("That's all we have: 4 pieces in stock.");
+    await typeIn('Red Notebook', '9');
+    await userEvent.press(screen.getByRole('button', { name: 'Remove Red Notebook' }));
+    await act(async () => {
+      addToCart(notebook, 1);
+    });
+    expect(field('Red Notebook').props.value).toBe('1');
+    await userEvent.press(screen.getByRole('button', { name: 'Proceed to checkout' }));
+    expect(readCart()[1].quantity).toBe(1);
+  });
+
+  test('a 48-point field; the name opens the product', async () => {
+    fill();
+    stocked();
+    await renderWithProviders(<CartScreen />);
+    const style = StyleSheet.flatten(field('Geometry Box').props.style);
+    expect(style.width).toBeGreaterThanOrEqual(48);
+    expect(style.minHeight).toBeGreaterThanOrEqual(48);
+    const link = screen.getByRole('link', { name: 'Geometry Box' });
+    const linkStyle = StyleSheet.flatten(link.props.style);
+    expect(linkStyle.minHeight + link.props.hitSlop.top + link.props.hitSlop.bottom).toBeGreaterThanOrEqual(48);
+    expect(linkStyle.minWidth).toBeGreaterThanOrEqual(48);
+    await userEvent.press(link);
+    expect(router.push).toHaveBeenCalledWith('/products/4');
+  });
+});
+
+test('while the server checks the cart: "Checking prices and stock…"', async () => {
+  fill();
+  serveApi({ 'POST /api/cart/quote': () => new Promise(() => {}), '/api/ordering': open });
+  await renderWithProviders(<CartScreen />);
+  expect(await screen.findByText('Checking prices and stock…')).toBeOnTheScreen();
 });

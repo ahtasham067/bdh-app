@@ -10,6 +10,7 @@ import { createQueryClient } from '@/offline/queryClient';
 import {
   __resetReachabilityForTests,
   connectionNotice,
+  markScreenReady,
   noteLoadFailure,
   noteLoadSuccess,
   OFFLINE_MESSAGE,
@@ -219,6 +220,27 @@ describe('the banner', () => {
     await act(async () => onlineManager.setOnline(false));
     await render(<OfflineBanner />);
     expect(announce.mock.calls).toEqual([[OFFLINE_MESSAGE], [OFFLINE_MESSAGE]]);
+  });
+
+  test('under the native splash nothing is said; once it has gone, a notice still showing is said once', async () => {
+    __resetReachabilityForTests({ splashGone: false });
+    watchConnectionNotices();
+    await act(async () => onlineManager.setOnline(false));
+    await render(twoScreens());
+    expect(announce).not.toHaveBeenCalled();
+    await act(async () => markScreenReady());
+    markScreenReady();
+    expect(announce.mock.calls).toEqual([[OFFLINE_MESSAGE]]);
+  });
+
+  test('a notice gone before the splash has gone is never said', async () => {
+    __resetReachabilityForTests({ splashGone: false });
+    watchConnectionNotices();
+    await render(<OfflineBanner />);
+    await act(async () => onlineManager.setOnline(false));
+    await act(async () => onlineManager.setOnline(true));
+    await act(async () => markScreenReady());
+    expect(announce).not.toHaveBeenCalled();
   });
 
   test('watching twice is harmless', async () => {

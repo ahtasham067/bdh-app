@@ -14,8 +14,9 @@ export const SITE_PAGES = {
   contact: '/contact',
 } as const;
 
+/** A page of the website (`/faq`, `/products/…`): on the website's address, which may differ from the API's. */
 export function siteUrl(path: string): string | null {
-  return env.apiBaseUrl ? `${env.apiBaseUrl}${path}` : null;
+  return env.siteUrl ? `${env.siteUrl}${path}` : null;
 }
 
 export async function openSitePage(path: string): Promise<void> {

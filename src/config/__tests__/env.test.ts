@@ -5,6 +5,7 @@ describe('parseEnv', () => {
     expect(parseEnv({ appEnv: 'development', apiBaseUrl: 'http://127.0.0.1:3100/' })).toEqual({
       appEnv: 'development',
       apiBaseUrl: 'http://127.0.0.1:3100',
+      siteUrl: 'http://127.0.0.1:3100',
       sentryDsn: null,
       pushTestToken: null,
       problems: [],
@@ -40,6 +41,43 @@ describe('parseEnv', () => {
     expect(parseEnv({ ...site, appEnv: 'development', pushTestToken: 'fcm:abc' })).toMatchObject({
       pushTestToken: null,
       problems: ['EXPO_PUBLIC_PUSH_TEST_TOKEN must look like ExponentPushToken[bdh-dev-phone].'],
+    });
+  });
+
+  describe('the website’s address (EXPO_PUBLIC_SITE_URL)', () => {
+    const api = { appEnv: 'production', apiBaseUrl: 'https://api.example.com' };
+
+    test('unset or blank: the API’s address, with no problem', () => {
+      expect(parseEnv(api)).toMatchObject({ siteUrl: 'https://api.example.com', problems: [] });
+      expect(parseEnv({ ...api, siteUrl: '  ' })).toMatchObject({ siteUrl: 'https://api.example.com', problems: [] });
+      expect(parseEnv({ appEnv: 'development' }).siteUrl).toBeNull();
+    });
+
+    test('set: its own address, without the trailing slash', () => {
+      expect(parseEnv({ ...api, siteUrl: 'https://www.example.com/' })).toMatchObject({
+        apiBaseUrl: 'https://api.example.com',
+        siteUrl: 'https://www.example.com',
+        problems: [],
+      });
+      expect(parseEnv({ appEnv: 'development', apiBaseUrl: 'http://127.0.0.1:3100', siteUrl: 'http://192.168.1.20:3100' }).siteUrl).toBe(
+        'http://192.168.1.20:3100',
+      );
+    });
+
+    test('a path, a query, a user name or no scheme is reported, and the API’s address is used', () => {
+      for (const siteUrl of ['https://www.example.com/shop', 'https://www.example.com?x=1', 'https://user@www.example.com', 'www.example.com']) {
+        expect(parseEnv({ ...api, siteUrl })).toMatchObject({
+          siteUrl: 'https://api.example.com',
+          problems: ['EXPO_PUBLIC_SITE_URL must be an http(s) address with no path, such as https://www.example.com.'],
+        });
+      }
+    });
+
+    test('http outside development is reported, and the API’s address is used', () => {
+      expect(parseEnv({ ...api, appEnv: 'preview', siteUrl: 'http://www.example.com' })).toMatchObject({
+        siteUrl: 'https://api.example.com',
+        problems: ['EXPO_PUBLIC_SITE_URL must use https in preview builds.'],
+      });
     });
   });
 

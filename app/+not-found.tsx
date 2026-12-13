@@ -5,7 +5,7 @@ import { router, usePathname } from 'expo-router';
 import { useEffect } from 'react';
 
 import { BrandSplash } from '@/components/BrandSplash';
-import { env } from '@/config/env';
+import { siteUrl } from '@/navigation/links';
 
 export default function NotFound() {
   const pathname = usePathname();
@@ -13,9 +13,10 @@ export default function NotFound() {
   useEffect(() => {
     let active = true;
     (async () => {
-      if (env.apiBaseUrl && pathname.startsWith('/')) {
+      const url = pathname.startsWith('/') ? siteUrl(pathname) : null;
+      if (url) {
         try {
-          await WebBrowser.openBrowserAsync(`${env.apiBaseUrl}${pathname}`);
+          await WebBrowser.openBrowserAsync(url);
         } catch {
           // No browser could open: Home is still the right place.
         }

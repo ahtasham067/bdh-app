@@ -21,6 +21,7 @@ import { OptionsSheetProvider } from '@/components/product/OptionsSheet';
 import { startNetworkWatch } from '@/offline/network';
 import { configurePictureCache } from '@/offline/pictureCache';
 import { createQueryClient, persistOptions } from '@/offline/queryClient';
+import { markScreenReady, watchConnectionNotices } from '@/offline/reachability';
 import { registerDevTools } from '@/observability/devTools';
 import { initSentry, wrapRoot } from '@/observability/sentry';
 import { PushObserver, showPushesInForeground } from '@/push/PushObserver';
@@ -31,6 +32,7 @@ import { colors, maxContentWidth } from '@/theme/tokens';
 void SplashScreen.preventAutoHideAsync();
 initSentry();
 startNetworkWatch();
+watchConnectionNotices();
 configurePictureCache();
 void registerDevTools();
 showPushesInForeground();
@@ -52,8 +54,9 @@ function RootLayout() {
     void startPush();
   }, []);
 
+  // Once the native splash has gone, a connection notice already showing is announced.
   const hideNativeSplash = useCallback(() => {
-    void SplashScreen.hideAsync();
+    void SplashScreen.hideAsync().then(markScreenReady, markScreenReady);
   }, []);
 
   // The native splash (the same tile) stays up until Nunito can be drawn.

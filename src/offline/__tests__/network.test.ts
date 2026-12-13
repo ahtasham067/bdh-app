@@ -1,8 +1,10 @@
 // The connection state the app reads from NetInfo: online, and whether data is expensive.
+import { focusManager } from '@tanstack/react-query';
 import { Image } from 'expo-image';
+import { AppState, type AppStateStatus } from 'react-native';
 
 import { prefetchNextPicture } from '@/components/product/Gallery';
-import { connectionIsExpensive, isOnline, noteConnection } from '@/offline/network';
+import { connectionIsExpensive, isOnline, noteConnection, startNetworkWatch } from '@/offline/network';
 
 const wifi = {
   details: {
@@ -50,4 +52,15 @@ test('the gallery prefetches the next picture at its size, except on an expensiv
   prefetchNextPicture(undefined, 358);
   expect(prefetch).toHaveBeenCalledTimes(1);
   prefetch.mockRestore();
+});
+
+test('coming back to the app counts as focus, so stale and failed queries load again', () => {
+  const addListener = jest.spyOn(AppState, 'addEventListener');
+  startNetworkWatch();
+  const onChange = addListener.mock.calls.filter(([type]) => type === 'change').at(-1)?.[1] as (state: AppStateStatus) => void;
+  onChange('background');
+  expect(focusManager.isFocused()).toBe(false);
+  onChange('active');
+  expect(focusManager.isFocused()).toBe(true);
+  addListener.mockRestore();
 });

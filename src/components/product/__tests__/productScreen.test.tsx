@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
-import { Pressable, Text } from 'react-native';
+import { Pressable, Share, Text } from 'react-native';
 
+import { NetworkError } from '@/api/errors';
 import { readCart } from '@/cart/cart';
 import { OptionsSheetProvider } from '@/components/product/OptionsSheet';
 import { useOpenOptions } from '@/components/product/optionsContext';
@@ -8,7 +9,7 @@ import { Gallery, pictureLabel } from '@/components/product/Gallery';
 import { missingLabel } from '@/components/product/usePurchase';
 import { appStore } from '@/storage/kv';
 import { bulkBox, markerSet, notebook, pencil, pictures } from '@/test/fixtures';
-import { renderWithProviders, serveApi } from '@/test/render';
+import { networkDown, renderWithProviders, serveApi } from '@/test/render';
 
 import ProductScreen, { whatsappMessage } from '../../../../app/products/[slug]';
 
@@ -158,4 +159,26 @@ test('words: the missing choices and the WhatsApp order', () => {
   expect(missingLabel(['size', 'color'])).toBe('Choose options');
   expect(whatsappMessage('Pencil', 'HB, pack of 10', 230)).toBe("Hi, I'm interested in: Pencil (HB, pack of 10) (₨230)");
   expect(whatsappMessage('Pencil', '', undefined)).toBe("Hi, I'm interested in: Pencil");
+});
+
+test('Share sends the product’s page on the website’s address, not the API’s', async () => {
+  mockSlug = 'cafe-creme-pencil';
+  serveApi({ '/api/products/by-slug/cafe-creme-pencil': pencil, '/api/products/9/related': { data: [] }, '/api/settings': {} });
+  const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
+  try {
+    await renderWithProviders(<ProductScreen />);
+    await userEvent.press(await screen.findByRole('button', { name: 'Share' }));
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://www.example.com/products/cafe-creme-pencil' }));
+  } finally {
+    share.mockRestore();
+  }
+});
+
+test('related products that can’t be reached: none shown, and the failure reaches the query cache', async () => {
+  mockSlug = 'cafe-creme-pencil';
+  serveApi({ '/api/products/by-slug/cafe-creme-pencil': pencil, '/api/products/9/related': networkDown, '/api/settings': {} });
+  const { client } = await renderWithProviders(<ProductScreen />);
+  expect(await screen.findByText('No related products found.')).toBeOnTheScreen();
+  // An error, not an empty list: the query cache sees it (src/offline/reachability.ts).
+  expect(client.getQueryState(['related', 9])).toMatchObject({ status: 'error', error: expect.any(NetworkError) });
 });

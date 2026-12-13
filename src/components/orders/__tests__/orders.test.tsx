@@ -131,14 +131,22 @@ describe('My orders', () => {
 
   test('loading, then a failure with Try again', async () => {
     let calls = 0;
+    // The first answer waits until the loading state has been seen (it could otherwise come first).
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     serveApi({
-      'GET /api/orders': () => {
+      'GET /api/orders': async () => {
         calls += 1;
-        return calls === 1 ? reply(500, { message: 'Internal Server Error' }) : list([order(128)]);
+        if (calls > 1) return list([order(128)]);
+        await held;
+        return reply(500, { message: 'Internal Server Error' });
       },
     });
     await renderWithProviders(<OrdersScreen />);
     expect(screen.getByTestId('orders-loading')).toBeOnTheScreen();
+    release();
     expect(await screen.findByText('Something went wrong on our end while trying to load your orders. Please try again in a moment.')).toBeOnTheScreen();
     await userEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByTestId('order-128')).toBeOnTheScreen();

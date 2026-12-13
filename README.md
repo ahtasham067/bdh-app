@@ -120,13 +120,13 @@ and order calls are never printed.
 
 What the app says when a load fails:
 
-| Cause                                                                 | Message (for the products: "load the products")                                       |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| The phone is offline (NetInfo)                                        | The offline banner; a list never opened says "This list isn't saved for offline use." |
-| Online, but no server answers (the stack or `api:lan` stopped; a 502) | "We couldn't reach the shop to … Please try again in a moment."                       |
-| No answer within 15 s                                                 | "The shop took too long to answer while trying to … Please try again in a moment."    |
-| The server failed (500)                                               | "Something went wrong on our end while trying to … Please try again in a moment."     |
-| An answer the app can't read (not the contract's shape)               | "We got an answer we didn't expect while trying to … Please try again in a moment."   |
+| Cause                                                                 | Message (for the products: "load the products")                                                                                                  |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The phone is offline (NetInfo)                                        | The offline banner; a list never opened says "This list isn't saved for offline use."                                                            |
+| Online, but no server answers (the stack or `api:lan` stopped; a 502) | "We couldn't reach the shop to … Please try again in a moment.", and the banner "We can't reach the shop right now" until the shop answers again |
+| No answer within 15 s                                                 | "The shop took too long to answer while trying to … Please try again in a moment.", and the same banner                                          |
+| The server failed (500)                                               | "Something went wrong on our end while trying to … Please try again in a moment."                                                                |
+| An answer the app can't read (not the contract's shape)               | "We got an answer we didn't expect while trying to … Please try again in a moment."                                                              |
 
 Each comes with **Try again**. Products already on the phone stay shown instead of an error. When the
 stack is down, `api:lan` answers the phone with a 502 and prints in its terminal what to start.
@@ -598,17 +598,20 @@ devices. They can only be measured on phones and store builds; fill in the last 
 Names only in git. Development values go in `.env.local`. Build values go in EAS environment variables:
 each build profile reads its own environment (`eas.json` `environment`: development, preview,
 production). Use `eas env:create`, with visibility "secret" for keys. `eas.json` `env` keeps only
-what isn't secret and never changes (`EXPO_PUBLIC_APP_ENV`).
+what isn't secret and never changes (`EXPO_PUBLIC_APP_ENV`). `eas update --environment …` doesn't read
+`eas.json`'s `env`, so `EXPO_PUBLIC_APP_ENV` is also set in the preview and production EAS environments
+([RELEASE_PLAN.md](docs/release/RELEASE_PLAN.md) step 5).
 
-| Name                                                | What                                                                                                                                                                                    |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `EXPO_PUBLIC_APP_ENV`                               | `development`, `preview` or `production` (cleartext HTTP only in development)                                                                                                           |
-| `EXPO_PUBLIC_API_BASE_URL`                          | The site; development: `http://<LAN IP>:3100` (`npm run lan:env`). Preview and production: an https address in their EAS environment, not decided yet (the build refuses anything else) |
-| `EXPO_PUBLIC_SENTRY_DSN`                            | The `bdh-app` Sentry project's DSN; empty turns reporting off                                                                                                                           |
-| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Source-map upload at build (EAS env; the token as a secret)                                                                                                                             |
-| `EXPO_PUBLIC_PUSH_TEST_TOKEN`                       | Development builds only: a stand-in Expo push token for the test stack's push mock, before Firebase (README "Check M5")                                                                 |
-| `GOOGLE_SERVICES_JSON`                              | EAS file variable: Firebase's `google-services.json` for Android push (FCM); unset, the build gets no push token                                                                        |
-| `APP_LINKS_HOST`                                    | Production EAS environment, once the domain is decided: the site's host (`www.example.com`). Set, the website's links open the app (App Links, universal links); unset, nothing changes |
+| Name                                                | What                                                                                                                                                                                                                 |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_APP_ENV`                               | `development`, `preview` or `production` (cleartext HTTP only in development)                                                                                                                                        |
+| `EXPO_PUBLIC_API_BASE_URL`                          | The API: the website itself, or `https://api.<domain>`; development: `http://<LAN IP>:3100` (`npm run lan:env`). Preview and production: an https address in their EAS environment (the build refuses anything else) |
+| `EXPO_PUBLIC_SITE_URL`                              | Optional: the website's address for its pages and shared links when the API has its own host; unset, the API's address. https and no path in preview and production (the build refuses anything else)                |
+| `EXPO_PUBLIC_SENTRY_DSN`                            | The `bdh-app` Sentry project's DSN; empty turns reporting off                                                                                                                                                        |
+| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Source-map upload at build (EAS env; the token as a secret)                                                                                                                                                          |
+| `EXPO_PUBLIC_PUSH_TEST_TOKEN`                       | Development builds only: a stand-in Expo push token for the test stack's push mock, before Firebase (README "Check M5")                                                                                              |
+| `GOOGLE_SERVICES_JSON`                              | EAS file variable: Firebase's `google-services.json` for Android push (FCM); unset, the build gets no push token                                                                                                     |
+| `APP_LINKS_HOST`                                    | Production EAS environment, once the domain is decided: the site's host (`www.example.com`). Set, the website's links open the app (App Links, universal links); unset, nothing changes                              |
 
 Build profiles (`eas.json`):
 

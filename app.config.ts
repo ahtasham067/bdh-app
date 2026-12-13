@@ -1,7 +1,10 @@
 // The app's configuration (Expo). Values that differ per build come from the EAS build profile's
 // env (eas.json) or, in development, from .env.local: names only in git, never a key.
 // - EXPO_PUBLIC_APP_ENV: development | preview | production (cleartext HTTP only in development)
-// - EXPO_PUBLIC_API_BASE_URL: the site (the test stack in development); https outside development
+// - EXPO_PUBLIC_API_BASE_URL: the API, the website itself or `api.<domain>` (the test stack in
+//   development); https outside development
+// - EXPO_PUBLIC_SITE_URL (optional): the website's address for its pages and shared links, when the API
+//   has its own host; unset or blank, the API's address. https outside development, no path
 // - SENTRY_ORG, SENTRY_PROJECT (+ SENTRY_AUTH_TOKEN as an EAS secret): source maps at build time
 // - GOOGLE_SERVICES_JSON: an EAS file variable, the path of Firebase's google-services.json, so Android
 //   can get push tokens (FCM). Without it the build still works, but gets no push token.
@@ -93,22 +96,27 @@ function appEnv(): AppEnv {
   return value;
 }
 
-/** Preview and production builds must name an https site; development may use the local test stack. */
-function checkApiBaseUrl(env: AppEnv): void {
+/**
+ * Preview and production builds must name https addresses; development may use the local test stack.
+ * The API's address is required; the website's is optional (blank: the API's) and only an origin.
+ */
+function checkAddresses(env: AppEnv): void {
   if (env === 'development') return;
-  const url = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
-  if (!url || !url.toLowerCase().startsWith('https://')) {
-    throw new Error(
-      `EXPO_PUBLIC_API_BASE_URL must be an https address for ${env} builds. Set it as an EAS environment variable of the ` +
-        `"${env}" environment (expo.dev, the project's Environment variables) once the site address is decided ` +
-        '(docs/spec/YOU_MUST_DO.md "Remaining open questions").',
-    );
+  const where =
+    `Set it as an EAS environment variable of the "${env}" environment (expo.dev, the project's Environment ` + 'variables); docs/YOU_MUST_DO.md "Addresses".';
+  const api = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
+  if (!api || !api.toLowerCase().startsWith('https://')) {
+    throw new Error(`EXPO_PUBLIC_API_BASE_URL must be an https address for ${env} builds. ${where}`);
+  }
+  const site = process.env.EXPO_PUBLIC_SITE_URL?.trim();
+  if (site && !/^https:\/\/[^/?#@\s]+\/*$/i.test(site)) {
+    throw new Error(`EXPO_PUBLIC_SITE_URL must be an https address with no path (https://www.example.com) for ${env} builds, or unset. ${where}`);
   }
 }
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   const env = appEnv();
-  checkApiBaseUrl(env);
+  checkAddresses(env);
   const linksHost = appLinksHost();
   return {
     ...config,

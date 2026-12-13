@@ -88,11 +88,16 @@ export function useProduct(slug: string) {
   return useQuery({ queryKey: queryKeys.product(slug), queryFn: ({ signal }) => fetchProduct(slug, { signal }), enabled: Boolean(slug) });
 }
 
+/**
+ * Related products are a bonus: a failure isn't retried, and the screen shows "No related products
+ * found." as it does for none. The failure still reaches the query cache, so an unreachable shop is noted.
+ */
 export function useRelated(id: number | undefined) {
   return useQuery({
     queryKey: queryKeys.related(id ?? 0),
-    queryFn: ({ signal }) => fetchRelated(id!, { signal }).catch(() => []),
+    queryFn: ({ signal }) => fetchRelated(id!, { signal }),
     enabled: id !== undefined,
+    retry: false,
   });
 }
 

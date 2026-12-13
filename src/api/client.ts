@@ -26,6 +26,8 @@ function withHeaders(request: Request, token: string | null): Request {
 const devConsole = __DEV__ && process.env.NODE_ENV !== 'test';
 
 if (devConsole) console.log(`[api] base URL: ${env.apiBaseUrl ?? '(not set: EXPO_PUBLIC_API_BASE_URL)'}`);
+// A setting that was refused (an EXPO_PUBLIC_SITE_URL with a path…) would otherwise go unnoticed.
+if (devConsole && env.problems.length > 0) console.warn(`[env] ${env.problems.join(' ')}`);
 
 /** Paths whose answers may hold personal data or tokens: never excerpted, even in development. */
 const PRIVATE_PATHS = /^\/api\/(auth|me|orders|addresses|account|payments|push)\b/;

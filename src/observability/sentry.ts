@@ -4,6 +4,7 @@
 // strings and URL fragments are removed before an event or breadcrumb is sent. The customer is
 // known only by the internal id; guests not at all.
 import * as Sentry from '@sentry/react-native';
+import * as Updates from 'expo-updates';
 import type React from 'react';
 import type { Breadcrumb, ErrorEvent } from '@sentry/react-native';
 
@@ -30,9 +31,15 @@ const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 // Pakistani numbers as people type them: 03001234567, 0300-1234567, +92 300 1234567, 923001234567.
 const PHONE = /(?:\+?92[\s-]?|0)3\d{2}[\s-]?\d{7}\b/g;
 
-/** Free text with email addresses and phone numbers masked, and push tokens cut to their first 4 characters. */
+// An address or API path written into a message, with its query or fragment (`?search=pen`, `#t=<guest token>`).
+const URL_TAIL = /((?:https?:\/\/|\/api\/)[^\s?#]*)[?#][^\s]*/gi;
+
+/**
+ * Free text with email addresses and phone numbers masked, addresses and API paths cut before their query
+ * or fragment, and push tokens cut to their first 4 characters.
+ */
 export function scrubText(text: string): string {
-  return withoutPushTokens(text.replace(EMAIL, FILTERED).replace(PHONE, FILTERED));
+  return withoutPushTokens(text.replace(URL_TAIL, '$1').replace(EMAIL, FILTERED).replace(PHONE, FILTERED));
 }
 
 /** A URL without its query and fragment (`?search=`, `#t=<guest token>`). */
@@ -100,8 +107,20 @@ export function initSentry(): boolean {
     beforeSend: (event) => scrubEvent(event),
     beforeBreadcrumb: (breadcrumb) => scrubBreadcrumb(breadcrumb),
   });
+  // Which JavaScript is running: the build's own, or an EAS Update (its id), so a report names the
+  // update that caused it (docs.expo.dev/guides/using-sentry).
+  Sentry.setTags(updateTags());
   enabled = true;
   return enabled;
+}
+
+/** The EAS Update tags of every report: the update's id (none in development) and whether it is the build's own. */
+export function updateTags(): Record<string, string> {
+  return {
+    'expo-update-id': Updates.updateId ?? 'none',
+    'expo-is-embedded-update': String(Updates.isEmbeddedLaunch),
+    'expo-channel': Updates.channel ?? 'none',
+  };
 }
 
 export function sentryEnabled(): boolean {

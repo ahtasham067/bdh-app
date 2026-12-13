@@ -1,5 +1,7 @@
-# Static checks on every push and pull request: lint, formatting, types, unit tests, and the API
-# types against the pinned contract. The Maestro smoke flow runs on EAS (.eas/workflows/e2e-smoke.yml).
+# Static checks on every push and pull request: lint, formatting, types, unit tests (each screen test
+# ends with the accessibility audit, src/test/a11y.ts), and the API types against the pinned contract.
+# npm run shared:check needs the website repo next to this one, so it runs locally, not here. The
+# Maestro smoke flow runs on EAS (.eas/workflows/e2e-smoke.yml).
 name: CI
 
 on:

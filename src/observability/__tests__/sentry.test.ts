@@ -1,6 +1,6 @@
 import type { ErrorEvent } from '@sentry/react-native';
 
-import { scrubBreadcrumb, scrubEvent, scrubText, scrubUrl } from '../sentry';
+import { scrubBreadcrumb, scrubEvent, scrubText, scrubUrl, scrubValue, updateTags } from '../sentry';
 
 describe('personal data never leaves the phone', () => {
   test('email addresses and phone numbers in free text', () => {
@@ -46,5 +46,80 @@ describe('personal data never leaves the phone', () => {
       category: 'xhr',
       data: { url: '/api/addresses', authorization: '[Filtered]', method: 'GET' },
     });
+  });
+});
+
+// NON_FUNCTIONAL "Crash and error reporting": one case per kind of personal data, wherever it turns up.
+describe('one case per kind of data', () => {
+  test.each([
+    ['an email address', 'Sent to ali@example.com today', 'Sent to [Filtered] today'],
+    ['a phone number as typed', 'Call 03001234567', 'Call [Filtered]'],
+    ['a phone number with a dash', 'Call 0300-1234567', 'Call [Filtered]'],
+    ['a phone number with a space', 'Call 0300 1234567', 'Call [Filtered]'],
+    ['an international phone number', 'Call +92 300 1234567', 'Call [Filtered]'],
+    ['an international phone number without +', 'Call 923001234567', 'Call [Filtered]'],
+    ['a push token', 'Device ExponentPushToken[abcdefghijklmnop] failed', 'Device ExponentPushToken[abcd…] failed'],
+    ['a URL-encoded push token', 'DELETE /api/push/devices/ExponentPushToken%5Babcdefghijklmnop%5D', 'DELETE /api/push/devices/ExponentPushToken[abcd…]'],
+    [
+      'a guest token in a link',
+      'Opened https://www.example.com/order-confirmation/12#t=0123456789abcdef',
+      'Opened https://www.example.com/order-confirmation/12',
+    ],
+    ['search words in a query', 'GET /api/products?search=ali&page=2 failed', 'GET /api/products failed'],
+    ['a reset token in a link', 'Link https://www.example.com/reset-password?token=abc123 opened', 'Link https://www.example.com/reset-password opened'],
+  ])('%s in free text', (_kind, text, scrubbed) => {
+    expect(scrubText(text)).toBe(scrubbed);
+  });
+
+  test.each([
+    'token',
+    'refreshToken',
+    'guestToken',
+    'password',
+    'phone',
+    'phone_number',
+    'email',
+    'name',
+    'address',
+    'authorization',
+    'Authorization',
+    'cookie',
+  ])('the field "%s" is filtered at any depth', (key) => {
+    expect(scrubValue({ order: { [key]: 'secret value' }, status: 422 })).toEqual({ order: { [key]: '[Filtered]' }, status: 422 });
+  });
+
+  test.each(['/api/auth/user-login', '/api/orders', '/api/orders/12/guest', '/api/addresses/3', '/api/payments/payfast/initiate'])(
+    'the request and response bodies of %s never leave the phone',
+    (path) => {
+      const crumb = scrubBreadcrumb({
+        category: 'fetch',
+        data: {
+          url: `https://www.example.com${path}?x=1`,
+          method: 'POST',
+          status_code: 422,
+          body: '{"phone":"03001234567"}',
+          request_body: '{}',
+          response_body: '{"message":"x"}',
+          data: { a: 1 },
+        },
+      });
+      expect(crumb.data).toEqual({ url: `https://www.example.com${path}`, method: 'POST', status_code: 422 });
+    },
+  );
+
+  test('an event loses its request headers (Authorization), keeping the method and the address without its query', () => {
+    const event = scrubEvent({
+      type: undefined,
+      request: { url: '/api/me?x=1', method: 'GET', headers: { Authorization: 'Bearer t', Cookie: 'c' } },
+    } as ErrorEvent);
+    expect(event.request).toEqual({ url: '/api/me', method: 'GET' });
+  });
+});
+
+test('reports name the JavaScript that ran: the EAS Update id, or none (development, the build’s own)', () => {
+  expect(updateTags()).toEqual({
+    'expo-update-id': expect.any(String),
+    'expo-is-embedded-update': expect.stringMatching(/^(true|false)$/),
+    'expo-channel': expect.any(String),
   });
 });

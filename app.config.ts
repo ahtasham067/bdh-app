@@ -5,6 +5,9 @@
 // - SENTRY_ORG, SENTRY_PROJECT (+ SENTRY_AUTH_TOKEN as an EAS secret): source maps at build time
 // - GOOGLE_SERVICES_JSON: an EAS file variable, the path of Firebase's google-services.json, so Android
 //   can get push tokens (FCM). Without it the build still works, but gets no push token.
+// Updates: JavaScript-only fixes can go out by EAS Update to builds with the same runtime version,
+// which the `fingerprint` policy derives from everything native (a new native module or permission
+// means a new store build).
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 /** The Expo project's id, printed by `eas init` (not a secret). Empty until the owner links the project. */
@@ -32,8 +35,9 @@ function checkApiBaseUrl(env: AppEnv): void {
   const url = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
   if (!url || !url.toLowerCase().startsWith('https://')) {
     throw new Error(
-      `EXPO_PUBLIC_API_BASE_URL must be an https address for ${env} builds. Set it in eas.json (build.${env}.env) once the ` +
-        'site address is decided (docs/spec/YOU_MUST_DO.md "Remaining open questions").',
+      `EXPO_PUBLIC_API_BASE_URL must be an https address for ${env} builds. Set it as an EAS environment variable of the ` +
+        `"${env}" environment (expo.dev, the project's Environment variables) once the site address is decided ` +
+        '(docs/spec/YOU_MUST_DO.md "Remaining open questions").',
     );
   }
 }
@@ -89,6 +93,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         },
       ],
     ],
+    // EAS Update: the build's channel (eas.json) picks the updates; a development build ignores them.
+    runtimeVersion: { policy: 'fingerprint' },
+    updates: { url: `https://u.expo.dev/${EAS_PROJECT_ID}` },
     experiments: { typedRoutes: true, reactCompiler: true },
     extra: {
       ...config.extra,

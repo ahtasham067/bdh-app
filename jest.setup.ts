@@ -44,6 +44,7 @@ jest.mock('@sentry/react-native', () => ({
   captureException: jest.fn(() => 'event-id'),
   captureMessage: jest.fn(() => 'event-id'),
   setUser: jest.fn(),
+  setTags: jest.fn(),
 }));
 
 // Nitro is "ready" under Jest, so the stores use the MMKV stand-in above (src/storage/kv.ts).

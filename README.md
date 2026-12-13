@@ -49,8 +49,8 @@ Nothing of a checkout is kept on the phone but the cart and a guest's order toke
 
 Known gaps:
 
-- Android's 150 MB picture-cache cap needs a native setting: it comes with M6 (iOS is capped from
-  JavaScript now). Pictures are already cleared with the saved catalog (30 days, or a new cache version).
+- Pictures are cleared with the saved catalog (30 days, or a new cache version). The 150 MB cap is set
+  on iOS from JavaScript and on Android by a patch of expo-image (M6).
 - Right after Metro restarts, the development build can start before MMKV is ready. The app then keeps
   the cart and wishlist in memory, opens MMKV as soon as it can and merges them in (development menu,
   **Check saved data**). A reload fixes it at once.
@@ -261,12 +261,12 @@ routes are live):
 
 Known gaps in M4:
 
-- **App links** (the website's `https://…/reset-password?token=…`, `/orders/…` opening the app) are not
-  set up: they need the production domain, `APPLE_TEAM_ID` (website env, for its
-  `/.well-known/apple-app-site-association`), the Play app-signing SHA-256 in the website's
-  `public/.well-known/assetlinks.json` (now `[]`), then `intentFilters` (Android) and
-  `associatedDomains` (iOS) in `app.config.ts` and a **new development build**. Until then the app's
-  own scheme works: `bdh://reset-password?token=…`, `bdh://orders`.
+- **App links** (the website's `https://…/reset-password?token=…`, `/orders/…` opening the app) are
+  configured since M6 but off: `APP_LINKS_HOST` turns them on (`intentFilters` and
+  `associatedDomains` for the website's 11 paths). They still need the production domain,
+  `APPLE_TEAM_ID` (website env, for its `/.well-known/apple-app-site-association`), the Play
+  app-signing SHA-256 in the website's `public/.well-known/assetlinks.json` (now `[]`) and a new build.
+  Until then the app's own scheme works: `bdh://reset-password?token=…`, `bdh://orders`.
 - Contact us leaves out design 34's embedded map (a map module and a new build; Open in Google Maps
   covers it) and the FAQ answers (worded by the website with its own address): Help > FAQ opens them.
 - The forced update needs `APP_ANDROID_STORE_URL` / `APP_IOS_STORE_URL` on the server for its Update
@@ -310,6 +310,65 @@ Known gaps in M5:
 - Phones without Google Play services (Huawei) get no pushes; the order's state shows when it is opened.
 - A guest's "placed" push usually goes out before the app links the order, so guests hear from
   "confirmed" on (the website's design).
+
+**M6 Hardening and release** is done in the repo (branch `milestone/m6-release`). What only phones,
+stores and your accounts can finish is in the [release checklist](#release-checklist-m6) and
+[docs/release/RELEASE_PLAN.md](docs/release/RELEASE_PLAN.md).
+
+- **Accessibility:**
+  - Every Jest test ends with an audit of what it rendered (`src/test/a11y.ts`, run from
+    `jest.setup.ts`). It checks that each control has a name and a role and a 48-point touch target,
+    counting `hitSlop`. Switches and links inside text are exempt, as WCAG allows.
+  - The audit found small targets: the wishlist heart, chips, the view toggle, swatches, the footer
+    links, the card's brand and name links, and the search field. Each now reaches 48 points.
+  - Large text: fixed heights around text became minimum heights. A test allows
+    `allowFontScaling={false}` only on the logo tile, the cart badge and the About logo, and a font
+    limit only on the tab labels (1.4×, as the system tab bars).
+  - Contrast: a test checks the WCAG ratios of the token pairs in use (text ≥ 4.5, icons and borders
+    ≥ 3).
+- **Performance:**
+  - Android's picture cache is capped at 150 MB: `patches/expo-image+58.0.18.patch` (patch-package,
+    run at `npm install`) sizes Glide's disk cache. A test fails if expo-image changes without the
+    patch.
+  - The gallery doesn't prefetch the next picture on an expensive connection. NetInfo's
+    `isConnectionExpensive` means mobile data on iOS, and a metered network on Android (mobile data,
+    a hotspot or metered Wi-Fi).
+  - Icons are imported one by one. The production JavaScript (Hermes bytecode) went from 9.98 MB to
+    7.51 MB on Android, and from 9.72 MB to 7.28 MB on iOS. Assets are 1.8 MB.
+- **Hardening:**
+  - Sentry's scrubbing is tested per kind of data, and the query of every address is cut.
+  - Release builds refuse a missing or http `EXPO_PUBLIC_API_BASE_URL`.
+  - EAS Update: `expo-updates`, runtime version `fingerprint`. Each report is tagged
+    `expo-update-id`, `expo-is-embedded-update` and `expo-channel`.
+- **Release config:**
+  - `eas.json`: each profile reads its EAS environment; preview builds number themselves; submit
+    profiles `internal`, `closed` (Play alpha) and `production` (10% staged rollout).
+  - Unused Android permissions are blocked: storage, biometrics, and outside development the overlay.
+  - The iOS privacy manifest repeats every required-reason API of the installed packages; a test
+    checks it.
+  - App links are ready behind `APP_LINKS_HOST`.
+- **Store material** in [docs/release](docs/release):
+  - the listing text;
+  - the screenshots to take;
+  - the App Privacy and Data safety answers;
+  - the App Review notes;
+  - the release plan.
+
+Known gaps in M6:
+
+- **Nothing was run on a phone here:** this machine has no emulator (no KVM), no `adb` and no Maestro.
+  Still to do on your devices: the device targets, VoiceOver and TalkBack, the Android cache cap and the
+  F/S flows (see the release checklist).
+- **A decision for you before any store form:** the website's server reports every checkout order to
+  Meta (Conversions API), orders placed in the app included. The spec says no tracking.
+  [PRIVACY_ANSWERS.md](docs/release/PRIVACY_ANSWERS.md#the-decision-before-any-form-meta-and-app-orders)
+  recommends a one-line website change and holds both sets of answers.
+- The website's privacy policy still needs the crash-report paragraph (drafted in PRIVACY_ANSWERS.md).
+- Android Data Saver and iOS Low Data Mode aren't readable from JavaScript. "Expensive" is the closest
+  signal, and it is stricter on iOS: no prefetch on mobile data at all.
+- `npm run shared:check` stays local: CI doesn't have the website repo next to this one.
+- **A new development build is needed:** `expo-updates`, the expo-image patch and the permission list
+  are native.
 
 ### Check M3 on the phone
 
@@ -447,23 +506,129 @@ Without Firebase the phone gets no real Expo token, so development builds take a
 8. **Log out:** `/push/devices` no longer lists the phone; it is registered again (no customer) at the
    next launch.
 
+### Check M6 on the phone
+
+**A new development build is needed:** `npx eas-cli@latest build --profile development --platform android`.
+The set-up is the same as M4 and M5. A development build ignores EAS Update, so updates are checked
+in internal testing.
+
+1. **Touch targets:** tap the wishlist heart on a card, the chips in Filters, the grid and list
+   toggle, the colour swatches and the footer links, each near its edge. Each one responds.
+2. **Large text:** in Android Settings → Display → Font size, choose the largest, and Display size the
+   largest too. Then check Home, a product, Cart and Checkout: the text wraps, nothing is cut, prices
+   are whole, and the buttons grow.
+3. **Picture cache:** browse many products and categories with pictures. Then Settings → Apps → BDH →
+   Storage: the cache stays under about 150 MB (plus the saved catalog).
+4. **Mobile data:** turn Wi-Fi off and open a product with several pictures. The next picture loads
+   only when it is swiped to. With Wi-Fi on, it is ready before the swipe.
+5. **Permissions:** Settings → Apps → BDH → Permissions lists only Notifications.
+6. **TalkBack:** the checklist in [Release checklist (M6)](#release-checklist-m6).
+
+## Release checklist (M6)
+
+The release gate of [TEST_PLAN.md](docs/spec/TEST_PLAN.md#release-gate), item by item. The order of
+the store steps and their commands are in [docs/release/RELEASE_PLAN.md](docs/release/RELEASE_PLAN.md).
+
+| Gate item                                                                                                   | Where it stands                                                                                                                                    | What is left                                                                                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| All **F** flows pass on the emulator and simulator matrix; the **S** subset passes on the physical devices  | Covered by Jest and React Native Testing Library; Maestro has only the M1 smoke flow                                                               | Write the flows ([End-to-end checks to add later](#end-to-end-checks-to-add-later)), then run them (Wireless debugging, or EAS Workflows)                                    |
+| Contract tests against the test stack and CI, parity included (176 match, 125 expected, 0 diff, 16 skipped) | This repo's CI: lint, formatting, types, Jest (with the accessibility audit) and the API types. `npm run push:check` passes against the test stack | Parity runs in the website repo's CI: check that it is green on the commit that goes live                                                                                    |
+| Crash-free sessions ≥ 99.5% in internal testing for 3 days                                                  | Sentry is wired, scrubbed, and tagged with the update id                                                                                           | Internal testing, then Sentry → Releases                                                                                                                                     |
+| Manual VoiceOver and TalkBack                                                                               | The audit checks names, roles and targets in every test                                                                                            | The checklist below, on one iPhone and one Android phone                                                                                                                     |
+| Manual check that nothing personal appears in Sentry                                                        | Scrubbing is tested per kind of data (`src/observability/__tests__/sentry.test.ts`)                                                                | Force an error on a preview build while logged in, after a guest order and with a search. In Sentry, check that no name, phone, email, address, token or search term appears |
+| Google Play, first release: closed test, 12+ testers for 14 days in a row, then Apply for production        | `eas.json` submit profiles `internal`, `closed`, `production`                                                                                      | [RELEASE_PLAN.md](docs/release/RELEASE_PLAN.md) steps 1 to 4                                                                                                                 |
+
+Also before the first store build:
+
+- [ ] The Meta decision in [PRIVACY_ANSWERS.md](docs/release/PRIVACY_ANSWERS.md#the-decision-before-any-form-meta-and-app-orders).
+- [ ] The production site address, then `EXPO_PUBLIC_API_BASE_URL` in the production EAS environment.
+- [ ] The test backend, then `EXPO_PUBLIC_API_BASE_URL` in the preview EAS environment.
+- [ ] Sentry, Firebase (`GOOGLE_SERVICES_JSON`) and the APNs key in EAS.
+- [ ] The store listing and the privacy forms filled in from [docs/release](docs/release).
+- [ ] The website's privacy policy updated with crash reports.
+- [ ] The demo account in App Store Connect and Play Console only.
+- [ ] Android cache cap confirmed on a phone ([Check M6](#check-m6-on-the-phone), step 3).
+- [ ] The device targets measured (below).
+- [ ] SDK 58 patch updates taken: `npx expo install --check`. On 13 Dec 2026 `npx expo-doctor` listed 11,
+      among them `react-native` 0.88.2 and `expo-image` 58.0.19. A new expo-image needs its patch
+      re-made: edit `ExpoImageAppGlideModule.kt` again, then `npx patch-package expo-image`. The
+      picture-cache test fails until that is done.
+
+### VoiceOver and TalkBack
+
+Turn on VoiceOver (iPhone: Settings → Accessibility → VoiceOver) or TalkBack (Android: Settings →
+Accessibility → TalkBack). Then go through the app with swipes only.
+
+1. **Home → a category → a product → Add to cart → Cart → Checkout as a guest → Place order → the
+   confirmation.** Each control reads its name and role, for example "Add to cart, button", "Filters,
+   button" or "Card view, selected". No control reads only "button" or "unlabelled".
+2. **The product gallery** reads "<name>, image 2 of 5", and the price reads as a price.
+3. **The reading order follows the screen**, top to bottom. The offline banner, a notice and an error
+   message are read where they appear.
+4. **Sheets and dialogs** (Filters, the options sheet, the closure notice, the notification explainer):
+   - focus moves into them;
+   - the close button is read;
+   - the back gesture closes them (Android back; the two-finger scrub on iOS).
+5. **Account:**
+   - log in with the keyboard, one field after the other;
+   - the Notifications switch reads "Order updates, switch, on";
+   - Delete account reads its warning before the button.
+6. **Search:** typing and the suggestions are read, and choosing one opens the results.
+7. **Reduce motion** on (iOS Accessibility → Motion; Android Remove animations): the gallery doesn't
+   animate.
+
+### Device targets
+
+[NON_FUNCTIONAL.md](docs/spec/NON_FUNCTIONAL.md#performance-targets) sets targets for the reference
+devices. They can only be measured on phones and store builds; fill in the last column.
+
+| Measure                                     | Target                                                      | How to measure                                                                                                                                                 | Measured |
+| ------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Cold start to Home with cached content      | ≤ 2 s mid-range Android and iPhone 8; ≤ 4 s low-end Android | Sentry → Performance → app start (10% of sessions traced) in internal testing. On Android also `adb shell am start -W pk.bdh.app/.MainActivity` (TotalTime)    |          |
+| First launch to Home with network data (4G) | ≤ 4 s mid-range                                             | The same, after clearing the app's data                                                                                                                        |          |
+| Product list scrolling                      | 60 fps; < 1% janky frames, mid-range                        | Sentry slow and frozen frames. On Android, `adb shell dumpsys gfxinfo pk.bdh.app` after scrolling a long list (Janky frames)                                   |          |
+| Tap to visual response                      | < 100 ms                                                    | By eye on the low-end phone: buttons, chips, Add to cart                                                                                                       |          |
+| Download size                               | ≤ 30 MB                                                     | Play Console → App bundle explorer (download size per device); App Store Connect → the build → App Store file sizes. JavaScript is 7.5 MB of it, assets 1.8 MB |          |
+| Memory while browsing                       | < 250 MB on low-end                                         | `adb shell dumpsys meminfo pk.bdh.app` (TOTAL PSS) after 5 minutes of browsing; Xcode Instruments on iPhone                                                    |          |
+| Battery and data                            | No background polling                                       | Settings → Battery → BDH after a day: no background use                                                                                                        |          |
+| Crash-free sessions                         | ≥ 99.5% per release                                         | Sentry → Releases                                                                                                                                              |          |
+
 ## Environment
 
-Names only in git. Development values go in `.env.local`; build values in `eas.json` (per profile) or
-EAS environment variables (`eas env:create`, visibility "secret" for keys).
+Names only in git. Development values go in `.env.local`. Build values go in EAS environment variables:
+each build profile reads its own environment (`eas.json` `environment`: development, preview,
+production). Use `eas env:create`, with visibility "secret" for keys. `eas.json` `env` keeps only
+what isn't secret and never changes (`EXPO_PUBLIC_APP_ENV`).
 
-| Name                                                | What                                                                                                                                   |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `EXPO_PUBLIC_APP_ENV`                               | `development`, `preview` or `production` (cleartext HTTP only in development)                                                          |
-| `EXPO_PUBLIC_API_BASE_URL`                          | The site; development: `http://<LAN IP>:3100` (`npm run lan:env`); https outside development (preview and production: not decided yet) |
-| `EXPO_PUBLIC_SENTRY_DSN`                            | The `bdh-app` Sentry project's DSN; empty turns reporting off                                                                          |
-| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Source-map upload at build (EAS env; the token as a secret)                                                                            |
-| `EXPO_PUBLIC_PUSH_TEST_TOKEN`                       | Development builds only: a stand-in Expo push token for the test stack's push mock, before Firebase (README "Check M5")                |
-| `GOOGLE_SERVICES_JSON`                              | EAS file variable: Firebase's `google-services.json` for Android push (FCM); unset, the build gets no push token                       |
+| Name                                                | What                                                                                                                                                                                    |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_APP_ENV`                               | `development`, `preview` or `production` (cleartext HTTP only in development)                                                                                                           |
+| `EXPO_PUBLIC_API_BASE_URL`                          | The site; development: `http://<LAN IP>:3100` (`npm run lan:env`). Preview and production: an https address in their EAS environment, not decided yet (the build refuses anything else) |
+| `EXPO_PUBLIC_SENTRY_DSN`                            | The `bdh-app` Sentry project's DSN; empty turns reporting off                                                                                                                           |
+| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Source-map upload at build (EAS env; the token as a secret)                                                                                                                             |
+| `EXPO_PUBLIC_PUSH_TEST_TOKEN`                       | Development builds only: a stand-in Expo push token for the test stack's push mock, before Firebase (README "Check M5")                                                                 |
+| `GOOGLE_SERVICES_JSON`                              | EAS file variable: Firebase's `google-services.json` for Android push (FCM); unset, the build gets no push token                                                                        |
+| `APP_LINKS_HOST`                                    | Production EAS environment, once the domain is decided: the site's host (`www.example.com`). Set, the website's links open the app (App Links, universal links); unset, nothing changes |
 
-Build profiles (`eas.json`): `development` (dev client, APK), `preview` and `production` (store builds;
-they refuse to build until `EXPO_PUBLIC_API_BASE_URL` is an https address), and `e2e` (test only:
-APK and iOS simulator for Maestro on EAS, never distributed).
+Build profiles (`eas.json`):
+
+- `development`: the dev client, as an APK.
+- `preview` and `production`: store builds, numbered by EAS. They refuse to build until
+  `EXPO_PUBLIC_API_BASE_URL` is an https address. Their update channels are `preview` and
+  `production`.
+- `e2e`: test only, an APK and an iOS simulator build for Maestro on EAS; never distributed.
+
+Submit profiles: `internal` (Play internal testing, TestFlight), `closed` (Play closed testing) and
+`production` (Play production at 10%, then raised by hand).
+
+JavaScript-only fixes can ship as an EAS Update to builds with the same fingerprint:
+
+```bash
+npx eas-cli@latest update --channel production --environment production --message "Fix: …"
+npx sentry-expo-upload-sourcemaps dist
+```
+
+Anything native needs a new store build ([RELEASE_PLAN.md](docs/release/RELEASE_PLAN.md#4-staged-rollout)).
 
 ## Scripts
 
@@ -582,3 +747,24 @@ From M5:
   settings; a login moving the phone; logout unsubscribing.
 - **Taps:** each event's push opening Order details (customer) or the confirmation (guest), from a cold
   start, the background and the foreground; logged out, Log in first; an unknown link opening Home.
+
+From M6 (the release gate, TEST_PLAN "Device matrix"):
+
+- **F, the full suite,** runs on the emulators and simulators: every flow above. It also includes
+  TEST_PLAN's accessibility assertions (labels, 44 pt and 48 dp targets) and large text at 200% (Home,
+  product, cart, checkout).
+- **S, the physical-device subset,** has three parts:
+  - **smoke:** `maestro/smoke.yaml` grown to Home, a category, a brand, a product, Add to cart and a
+    COD checkout;
+  - **offline:** browsing and checkout;
+  - **push:** permission, the events, taps from cold and warm starts, and unsubscribe, with real
+    pushes once Firebase and APNs exist.
+- **Also:** the picture cache cap (also with a test build capped at 5 MB), app links once
+  `APP_LINKS_HOST` is set, and that a full run talks only to the site's API, Cloudinary, Expo push and
+  Sentry.
+- **Running them:**
+  - an Android 11+ phone over Wireless debugging with Maestro on this computer
+    ([Maestro on the phone, without a cable](#maestro-on-the-phone-without-a-cable));
+  - or EAS Workflows (`.eas/workflows/e2e-smoke.yml` on the `e2e` build profile).
+
+  This machine can't run emulators.

@@ -58,13 +58,25 @@ describe('what marks the shop unreachable', () => {
     ['a cancelled load', new CancelledError()],
     ['a refetch replaced by a newer one', new CancelledError({ silent: true })],
     ['an aborted fetch', abortError()],
+    ['no API address in the build', new ConfigError('EXPO_PUBLIC_API_BASE_URL is not set.')],
+  ])('%s changes nothing', (_, error) => {
+    noteLoadFailure(error);
+    expect(shopUnreachable()).toBe(false);
+    noteLoadFailure(apiError(503));
+    noteLoadFailure(error);
+    expect(shopUnreachable()).toBe(true);
+  });
+
+  test.each([
     ['a refusal (400)', apiError(400)],
     ['an unknown host’s 404', apiError(404)],
     ['too many requests (429)', apiError(429)],
     ['a server fault (500)', apiError(500)],
     ['an answer the app can’t read', new UnexpectedResponseError('/api/products', 'not JSON')],
-    ['no API address in the build', new ConfigError('EXPO_PUBLIC_API_BASE_URL is not set.')],
-  ])('not %s', (_, error) => {
+  ])('%s is an answer: it never marks it, and clears it', (_, error) => {
+    noteLoadFailure(error);
+    expect(shopUnreachable()).toBe(false);
+    noteLoadFailure(apiError(503));
     noteLoadFailure(error);
     expect(shopUnreachable()).toBe(false);
   });
@@ -103,9 +115,12 @@ describe('the app’s query cache feeds it', () => {
     expect(shopUnreachable()).toBe(false);
   });
 
-  test('a refusal or a server fault doesn’t mark it', async () => {
+  test('a refusal or a server fault is an answer: it clears it', async () => {
     const client = appClient();
+    noteLoadFailure(apiError(502));
     await expect(client.fetchQuery({ queryKey: ['product', 'x'], queryFn: () => Promise.reject(apiError(404)) })).rejects.toBeInstanceOf(ApiError);
+    expect(shopUnreachable()).toBe(false);
+    noteLoadFailure(apiError(502));
     await expect(client.fetchQuery({ queryKey: ['product', 'y'], queryFn: () => Promise.reject(apiError(500)), retry: false })).rejects.toBeInstanceOf(
       ApiError,
     );
@@ -187,9 +202,29 @@ describe('the banner', () => {
     expect(announce).toHaveBeenCalledTimes(3);
   });
 
-  test('watching twice still announces once', async () => {
+  test('launched offline: nothing is said until a screen shows the banner, then once', async () => {
+    watchConnectionNotices();
+    await act(async () => onlineManager.setOnline(false));
+    expect(announce).not.toHaveBeenCalled();
+    await render(twoScreens());
+    expect(announce.mock.calls).toEqual([[OFFLINE_MESSAGE]]);
+  });
+
+  test('a notice that went while no banner was shown is said again when it comes back', async () => {
+    watchConnectionNotices();
+    await render(<OfflineBanner />);
+    await act(async () => onlineManager.setOnline(false));
+    await screen.unmount();
+    await act(async () => onlineManager.setOnline(true));
+    await act(async () => onlineManager.setOnline(false));
+    await render(<OfflineBanner />);
+    expect(announce.mock.calls).toEqual([[OFFLINE_MESSAGE], [OFFLINE_MESSAGE]]);
+  });
+
+  test('watching twice is harmless', async () => {
     watchConnectionNotices();
     watchConnectionNotices();
+    await render(<OfflineBanner />);
     await act(async () => onlineManager.setOnline(false));
     expect(announce).toHaveBeenCalledTimes(1);
   });

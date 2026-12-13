@@ -33,9 +33,20 @@ test('pages are on the website’s address, not the API’s', () => {
   expect(siteUrl('/products/cafe-creme-pencil')).toBe('https://www.example.com/products/cafe-creme-pencil');
 });
 
-test('without a website address: the API’s, and with neither, no link', () => {
-  setEnv({ siteUrl: env.apiBaseUrl });
-  expect(siteUrl('/faq')).toBe('http://127.0.0.1:3100/faq');
+test('without a website address, pages use the API’s (the website is the API)', () => {
+  const saved = process.env.EXPO_PUBLIC_SITE_URL;
+  delete process.env.EXPO_PUBLIC_SITE_URL;
+  try {
+    jest.isolateModules(() => {
+      const links = require('../links') as typeof import('../links');
+      expect(links.siteUrl('/faq')).toBe('http://127.0.0.1:3100/faq');
+    });
+  } finally {
+    process.env.EXPO_PUBLIC_SITE_URL = saved;
+  }
+});
+
+test('with no address at all, no link', () => {
   setEnv({ siteUrl: null, apiBaseUrl: null });
   expect(siteUrl('/faq')).toBeNull();
 });

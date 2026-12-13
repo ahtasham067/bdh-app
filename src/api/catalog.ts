@@ -189,7 +189,7 @@ export async function fetchProductById(id: number, { signal }: Options = {}): Pr
   return data as unknown as CatalogProduct;
 }
 
-/** Up to 12 products of the same category; none when they can't be loaded (they are extra, as on the website). */
+/** Up to 12 products of the same category. A failure is thrown; the product screen then shows none (they are extra, as on the website). */
 export async function fetchRelated(id: number, { signal }: Options = {}): Promise<CatalogProduct[]> {
   const data = (await call(api.GET('/api/products/{id}/related', { params: { path: { id } }, signal }))) as { data?: unknown };
   return Array.isArray(data?.data) ? (data.data as CatalogProduct[]) : [];

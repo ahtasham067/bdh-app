@@ -165,10 +165,13 @@ test('Share sends the product’s page on the website’s address, not the API�
   mockSlug = 'cafe-creme-pencil';
   serveApi({ '/api/products/by-slug/cafe-creme-pencil': pencil, '/api/products/9/related': { data: [] }, '/api/settings': {} });
   const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
-  await renderWithProviders(<ProductScreen />);
-  await userEvent.press(await screen.findByRole('button', { name: 'Share' }));
-  expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://www.example.com/products/cafe-creme-pencil' }));
-  share.mockRestore();
+  try {
+    await renderWithProviders(<ProductScreen />);
+    await userEvent.press(await screen.findByRole('button', { name: 'Share' }));
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://www.example.com/products/cafe-creme-pencil' }));
+  } finally {
+    share.mockRestore();
+  }
 });
 
 test('related products that can’t be reached: none shown, and the failure reaches the query cache', async () => {

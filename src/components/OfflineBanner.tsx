@@ -1,12 +1,13 @@
 // The connection banner under the header on every screen (NON_FUNCTIONAL "Network state"; kit.css
 // .offline-bar, design 47–49): amber, with the wifi-off glyph while the phone is offline, or the
-// cloud-off glyph while it is online but the shop doesn't answer (src/offline/reachability.ts). It only
-// shows the notice: watchConnectionNotices() announces it, once for all the screens that show it.
+// cloud-off glyph while it is online but the shop doesn't answer (src/offline/reachability.ts). The
+// first banner to show a notice announces it, once for all the screens that show it.
 import CloudOff from 'lucide-react-native/icons/cloud-off';
 import WifiOff from 'lucide-react-native/icons/wifi-off';
+import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { NOTICE_MESSAGES, useConnectionNotice } from '@/offline/reachability';
+import { announceNotice, forgetAnnouncement, NOTICE_MESSAGES, useConnectionNotice } from '@/offline/reachability';
 import { font } from '@/theme/fonts';
 import { colors } from '@/theme/tokens';
 
@@ -17,6 +18,12 @@ const UNDER_HEADER = 24;
 
 export function OfflineBanner() {
   const notice = useConnectionNotice();
+
+  useEffect(() => {
+    if (notice) announceNotice(notice);
+    else forgetAnnouncement();
+  }, [notice]);
+
   if (!notice) return null;
   const Icon = notice === 'offline' ? WifiOff : CloudOff;
   return (

@@ -54,26 +54,30 @@ The website needs no change. It builds every link it sends from `NEXT_PUBLIC_SIT
 **`src/offline/reachability.ts`.** One flag: the shop can't be reached.
 
 - **Set by** the query cache's `onError` in `createQueryClient` (`src/offline/queryClient.ts`), beside `reportLoadFailure`. It fires once per query, after its retries, never per attempt. The flag is set when `failureKind` says `unreachable` or `timeout` and the phone is online. That includes a 502, 503 or 504, and a failed fetch on a working connection, such as a host that doesn't resolve.
-- **Cleared by** `onSuccess`, the next answer from the network. Hydration and `setQueryData` call neither callback, so a restored cache or a cart write changes nothing. The flag also clears when the phone goes offline.
-- **Never set by:**
-  - a cancelled or aborted query (TanStack doesn't call `onError` for those);
-  - a 4xx refusal, including the 404 Vercel gives for a host it doesn't know: an ordinary error screen, so the owner's health check below is a hard gate;
-  - a 500, an unreadable answer, a missing API address;
-  - anything while offline.
+- **Cleared by** any answer from the shop: `onSuccess`, and also a failure that is an answer (a 4xx refusal, a 500, an unreadable answer). Going offline clears it too. Hydration and `setQueryData` call neither callback, so a restored cache or a cart write changes nothing.
+- **Left alone by** a cancelled or aborted query (TanStack doesn't call `onError` for those), a missing API address, and anything while offline.
+- **The 404 a host Vercel doesn't know gives** is an answer, so it shows an ordinary error screen, not the notice. That is why the owner's health check below is a hard gate.
 - **Last answer wins.** If one endpoint fails while others answer, the notice can come and go. That is accepted, and noted in the code.
+- **Back in the app** (code review): stale and failed queries load again. TanStack's React Native focus set-up, `focusManager` fed by `AppState`, goes in `startNetworkWatch()`. Without it, the notice could stay up for hours after the shop was back.
 - **Mutations** (log in, checkout, forms) don't use the query cache and don't feed the flag. They already say "We couldn't reach the shop to …" themselves.
 
-**`useRelated` stops swallowing errors.** Its `.catch(() => [])` reported a failure as a success, which would clear the flag. It gets `retry: false` instead, and the product screen already shows "No related products found." when there is no data. The timing and the screen stay the same.
+**`useRelated` stops swallowing errors.** Its `.catch(() => [])` reported a failure as a success, which would clear the flag.
+
+- It gets `retry: false` instead, and the product screen already shows "No related products found." when there is no data. The timing and the screen stay the same.
+- Its failures now reach `reportLoadFailure`: the Metro console, and Sentry for the server's faults, grouped per family.
 
 **One notice, announced once.**
 
 - The connection notice is `offline`, `unreachable` or none.
-- `watchConnectionNotices()` is started once in `app/_layout.tsx`, next to `startNetworkWatch()`. It clears the flag when the phone goes offline, and announces each new notice once, wherever it is shown.
-- `OfflineBanner` only shows the notice:
+- The first banner that shows a notice announces it. A module-level "last announced" keeps it to one, whatever the number of screens.
+- It speaks only once a screen is up, so an announcement during the splash, when launched offline, isn't lost (code review).
+- `watchConnectionNotices()` is started once in `app/_layout.tsx`, next to `startNetworkWatch()`. It clears the flag when the phone goes offline. When no notice is left, the next one is said again, even if no banner saw the old one go.
+- `OfflineBanner`:
   - offline: the wifi-off glyph and the existing message;
   - online and unreachable: the cloud-off glyph and `UNREACHABLE_MESSAGE = "We can't reach the shop right now"`. It makes no claim about saved items, because a screen may have none.
   - Same colours (tokens), role alert and position.
 - This also fixes the offline message being announced once per mounted screen. Every tab root keeps its own banner.
+- In development, `env.problems` are logged once (`[env] …`), so a refused `EXPO_PUBLIC_SITE_URL` is seen.
 
 ### 3. Docs
 
@@ -142,9 +146,10 @@ Once `docs/APP` is on the website's `main` (W2), run `npm run api:sync -- <that 
 
 1. In the Vercel project, add `api.<domain>` as a second domain, with its DNS record. It is the same deployment, so there is no downtime.
 2. **Hard gate:** `https://api.<domain>/api/health` must answer 200 with `"status":"ok"` before any build uses the new host. A host Vercel doesn't know answers 404, and the app would show ordinary errors, not the notice.
-3. For the next store build, set these in the EAS `preview` and `production` environments:
+3. For the next store build, set these in the EAS `production` environment (`preview` keeps the test backend):
    - `EXPO_PUBLIC_API_BASE_URL=https://api.<domain>`;
-   - `EXPO_PUBLIC_SITE_URL=https://<domain>`.
+   - `EXPO_PUBLIC_SITE_URL`: exactly the website's `NEXT_PUBLIC_SITE_URL` (the host of `APP_LINKS_HOST`).
+   - `EXPO_PUBLIC_APP_ENV` in each EAS environment: `eas update --environment` reads only those, not `eas.json`'s build `env`.
 4. Keep `APP_LINKS_HOST` and the website's `NEXT_PUBLIC_SITE_URL` on the website's host.
 
 Installed apps keep the host they were built with, so both hosts must keep working.

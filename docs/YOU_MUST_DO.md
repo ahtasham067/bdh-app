@@ -21,10 +21,14 @@ The details are elsewhere, kept current:
 1. Decide the domain. Set the website's `NEXT_PUBLIC_SITE_URL` to it (Vercel).
 2. Optional, recommended: add `api.<domain>` to the same Vercel project as a second domain, with its DNS record. It is the same deployment, so nothing goes down.
 3. **Hard gate:** `https://api.<domain>/api/health` must answer 200 with `"status":"ok"` before any build uses the new host. A host Vercel doesn't know answers 404, and the app would then show ordinary errors, not its "We can't reach the shop right now" notice.
-4. In the EAS environments `preview` and `production`:
-   - `EXPO_PUBLIC_API_BASE_URL`: `https://api.<domain>` if steps 2 and 3 were done, else `https://<domain>`;
-   - `EXPO_PUBLIC_SITE_URL`: `https://<domain>`, the website itself, for help pages, tracking and shared links. Needed only when the API address differs from the website's. An origin only, no path; the build refuses http.
-5. App links (website addresses opening the app). These stay on the website's host, never `api.`:
+4. In the EAS environment `production`:
+   - `EXPO_PUBLIC_API_BASE_URL`: `https://api.<domain>` if steps 2 and 3 were done, else the website's address;
+   - `EXPO_PUBLIC_SITE_URL`: exactly the website's `NEXT_PUBLIC_SITE_URL` (the same host as `APP_LINKS_HOST`, `www` or not), for help pages, tracking and shared links. Needed only when the API address differs from the website's. An origin only, no path; the build refuses http.
+
+   The `preview` environment keeps the **test backend** (RELEASE_PLAN "The test backend"): internal and closed testing must never place orders or register phones on the live shop. Set `EXPO_PUBLIC_SITE_URL` there only if the test backend's API has a host of its own too.
+
+5. `EXPO_PUBLIC_APP_ENV` in each EAS environment as well: `preview` in preview, `production` in production. `eas update --environment …` reads only the EAS environment's variables, not `eas.json`'s build `env`, so without it an update would be built as `development`.
+6. App links (website addresses opening the app). These stay on the website's host, never `api.`:
    - `APP_LINKS_HOST` in the production EAS environment;
    - the website's `APPLE_TEAM_ID`;
    - the Play app-signing SHA-256 in the website's `public/.well-known/assetlinks.json`.

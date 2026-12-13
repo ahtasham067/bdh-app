@@ -16,6 +16,9 @@ Every step below is yours to run: builds, submissions, updates and store console
 5. **EAS environment variables** (expo.dev → the project → Environment variables, or the commands below). Names only here; you type the values. Never paste a key into a chat.
 
    ```bash
+   # eas update reads only these, not eas.json's build env: the app's environment must be here too
+   eas env:create --name EXPO_PUBLIC_APP_ENV --value production --environment production --visibility plaintext
+   eas env:create --name EXPO_PUBLIC_APP_ENV --value preview --environment preview --visibility plaintext
    eas env:create --name EXPO_PUBLIC_API_BASE_URL --value https://<site> --environment production --visibility plaintext
    eas env:create --name EXPO_PUBLIC_API_BASE_URL --value https://<test backend> --environment preview --visibility plaintext
    # Only if the API has its own host (https://api.<domain>, docs/YOU_MUST_DO.md "Addresses"): the website's address

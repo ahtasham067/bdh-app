@@ -35,7 +35,7 @@ Status: TODO, IN PROGRESS, MERGED (pull request, merge commit), BLOCKED, SUPERSE
 | M6 hardening and release                                      | app        | MERGED      | #5 `30c7931`                 |
 | Leopards city list, CI minutes change                         | website    | MERGED      | #28 `8cec2c1`                |
 | W1 Vercel CI                                                  | website    | MERGED      | #30 `2049480` (Deploy green) |
-| W2 `docs/APP` specs and designs onto `main`                   | website    | IN PROGRESS |                              |
+| W2 `docs/APP` specs and designs onto `main`                   | website    | MERGED      | #35 `515b07b`                |
 | A1 `api.` hostname support (site URL, unreachable notice)     | app        | IN PROGRESS |                              |
 | A2 live end-to-end runs of the API layer                      | app        | TODO        |                              |
 | A3 help and info pages, footer, contact, home copy            | app        | TODO        |                              |
@@ -56,4 +56,4 @@ The parity audit (2026-12-13, four independent reviews of the app against the we
 
 ## Next action
 
-W2: push `docs/app-spec-pack`, open its pull request with the `run-e2e` label, wait for every check, merge, watch Deploy. Then A1: re-pin the contract to W2's merge commit (`npm run api:sync -- <commit>`, `npm run api:check`), code review, pull request.
+A1: code review findings fixed; full checks, then push `feature/api-hostname`, open its pull request, wait for CI, merge. Then A2 (live end-to-end runs; plan draft ready, test stack on :3100).

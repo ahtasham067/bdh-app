@@ -1,11 +1,11 @@
 // One order, as the website's order page shows it (app/order-confirmation/[orderId]/client.tsx), in two
 // modes:
-// - confirmation (designs 21 and 21b): "Order confirmed!", the WhatsApp note while the shop confirms
-//   orders that way, and for a guest Copy link;
+// - confirmation (designs 21 and 21b): "Order confirmed!", the status pill, the WhatsApp note while the
+//   shop confirms orders that way, and for a guest Copy link;
 // - details (design 23, from My orders): "Thank you for your order", "Order #121 · 2 Jan 2026" and the
 //   status pill.
 // Then "Your parcel" once the courier has it, the items, the address (or the pickup outlet) with the
-// delivery and payment, the server's bill, the buttons ("Track your order" on delivery orders: the
+// delivery and payment, the instructions, the server's bill, the buttons ("Track your order" on delivery orders: the
 // website's /track page in the in-app browser) and what happens next.
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
@@ -117,9 +117,14 @@ export function OrderView({
   const pending = order.deliveryChargePending === true;
   const pickup = order.deliveryType === 'pickup';
   const address = order.shippingAddress;
-  const phone = address?.phone || order.userPhoneNumber || '';
-  const where = [address?.address, address?.city, address?.zipCode].filter(Boolean).join(', ');
+  // As the website's card: the address for a delivery only ("address, city zip"); a guest order's phone and
+  // email from the address, a customer's phone from the account (the email line only when there is one).
+  const where = pickup
+    ? ''
+    : `${address?.address ?? ''}${address?.city ? `, ${address.city}` : ''}${address?.zipCode ? ` ${address.zipCode}` : ''}`.replace(/^, /, '');
+  const phone = order.guest ? address?.phone : order.userPhoneNumber;
   const pill = statusPill(order.status);
+  const statusName = `Order status: ${pill.label}`;
 
   const copyLink = async () => {
     const link = guestToken ? siteUrl(`/order-confirmation/${order.id}#t=${guestToken}`) : null;
@@ -142,7 +147,7 @@ export function OrderView({
             <Text style={[type.body, styles.soft]}>
               {[`Order #${order.id}`, order.createdAt ? formatOrderDay(order.createdAt) : null].filter(Boolean).join(' · ')}
             </Text>
-            <Pill label={pill.label} tone={pill.tone} style={styles.pill} />
+            <Pill label={pill.label} tone={pill.tone} name={statusName} style={styles.pill} />
           </>
         ) : (
           <>
@@ -150,6 +155,7 @@ export function OrderView({
               Order confirmed!
             </Text>
             <Text style={[type.body, styles.soft]}>Thank you for your order · Order #{order.id}</Text>
+            <Pill label={pill.label} tone={pill.tone} name={statusName} style={styles.pill} />
           </>
         )}
       </View>
@@ -182,10 +188,12 @@ export function OrderView({
         </Text>
         {pickup ? <PickupDetails pickup={pickupOutlet} hours={hours} /> : null}
         {address ? (
-          <>
-            <Text style={type.body}>{[address.name, phone].filter(Boolean).join(' · ')}</Text>
+          <View testID="order-address">
+            {address.name ? <Text style={[type.body, styles.bold]}>{address.name}</Text> : null}
             {where ? <Text style={[type.body, styles.soft]}>{where}</Text> : null}
-          </>
+            {phone ? <Text style={[type.body, styles.soft]}>Phone: {phone}</Text> : null}
+            {address.email ? <Text style={[type.body, styles.soft]}>Email: {address.email}</Text> : null}
+          </View>
         ) : (
           <Text style={[type.body, styles.soft]}>
             No shipping address was saved with this order. Please contact us if you need to change the delivery details.
@@ -197,13 +205,15 @@ export function OrderView({
         <Text style={type.body}>{formatDeliverySlot(order.deliverySlot)}</Text>
         <Text style={[styles.labelSm, styles.gap]}>Payment method</Text>
         <Text style={type.body}>{paymentMethodLabel(order.paymentMethod)}</Text>
-        {order.instructions ? (
-          <>
-            <Text style={[styles.labelSm, styles.gap]}>Your order instructions</Text>
-            <Text style={type.body}>{order.instructions}</Text>
-          </>
-        ) : null}
       </View>
+      {order.instructions ? (
+        <View style={styles.card} testID="order-instructions">
+          <Text style={type.cardTitle} accessibilityRole="header">
+            Your order instructions
+          </Text>
+          <Text style={[type.body, styles.soft]}>{order.instructions}</Text>
+        </View>
+      ) : null}
       <View style={styles.card}>
         <Text style={type.cardTitle} accessibilityRole="header">
           Order summary

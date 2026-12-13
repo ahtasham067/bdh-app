@@ -25,9 +25,10 @@ const PILL: Record<PillTone, { bg: string; dot: string }> = {
   neutral: { bg: colors.skySoft, dot: colors.inkMuted },
 };
 
-export function Pill({ label, tone, style }: { label: string; tone: PillTone; style?: StyleProp<ViewStyle> }) {
+/** A status pill. `name` is what a screen reader says for it ("Order status: Pending"); its label otherwise. */
+export function Pill({ label, tone, name, style }: { label: string; tone: PillTone; name?: string; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[styles.pill, { backgroundColor: PILL[tone].bg }, style]}>
+    <View style={[styles.pill, { backgroundColor: PILL[tone].bg }, style]} accessible accessibilityLabel={name ?? label}>
       <View style={[styles.dot, { backgroundColor: PILL[tone].dot }]} />
       <Text style={styles.pillText}>{label}</Text>
     </View>

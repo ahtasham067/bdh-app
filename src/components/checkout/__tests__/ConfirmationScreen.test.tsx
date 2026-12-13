@@ -1,14 +1,18 @@
-import { screen, userEvent } from '@testing-library/react-native';
+import { dehydrate, hydrate, onlineManager } from '@tanstack/react-query';
+import { act, screen, userEvent } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 
 import { saveGuestToken, saveSession, __resetSessionForTests } from '@/auth/session';
+import { redirectSystemPath } from '@/navigation/incomingLink';
+import { CACHE_SCHEMA_VERSION, deserializeCache, persistOptions, serializeCache } from '@/offline/queryClient';
 import { ConfirmationScreen } from '@/components/checkout/ConfirmationScreen';
-import { renderWithProviders, reply, serveApi, servedRequests } from '@/test/render';
+import { renderWithProviders, reply, serveApi, servedRequests, testQueryClient } from '@/test/render';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
-  useLocalSearchParams: () => ({ orderId: '128' }),
+  useLocalSearchParams: () => mockParams,
 }));
+const mockParams = { orderId: '128' };
 const { router } = jest.requireMock('expo-router') as { router: { navigate: jest.Mock } };
 
 const TOKEN = 'g'.repeat(43);
@@ -37,6 +41,7 @@ beforeEach(() => {
   (jest.requireMock('expo-secure-store') as { __reset: () => void }).__reset();
   __resetSessionForTests();
   router.navigate.mockReset();
+  mockParams.orderId = '128';
 });
 
 test('a guest’s order, read with its link’s token in the body, and Copy link', async () => {
@@ -49,7 +54,9 @@ test('a guest’s order, read with its link’s token in the body, and Copy link
   expect(asked.body).toEqual({ token: TOKEN });
   expect(asked.url.search).toBe('');
   expect(screen.getByText(/We’ll send you a WhatsApp message to confirm your order/)).toBeOnTheScreen();
-  expect(screen.getByText('Sara Ahmed · 03001234567')).toBeOnTheScreen();
+  // The status, and the address card as the website's: a guest order's phone from the address, no email line without one.
+  expect(screen.getByLabelText('Order status: Pending')).toBeOnTheScreen();
+  expect(screen.getByTestId('order-address')).toHaveTextContent('Sara AhmedHouse 12, Street 4, Farid Town, SahiwalPhone: 03001234567', { exact: true });
   expect(screen.getByText('Normal delivery (within 7 days)')).toBeOnTheScreen();
   expect(screen.getByText('Cash on delivery')).toBeOnTheScreen();
   expect(screen.getByLabelText('Rounding adjustment, −₨0.50')).toBeOnTheScreen();
@@ -68,11 +75,21 @@ test('a guest’s order, read with its link’s token in the body, and Copy link
 test('a customer’s older order with their session; its charge still to be confirmed', async () => {
   await saveSession({ token: 'customer-token', expiresAt: Math.floor(Date.now() / 1000) + 3600 });
   serveApi({
-    'GET /api/orders/128': order({ guest: undefined, deliveryCharges: '0.0', deliveryChargePending: true, roundingAdjustment: undefined, total: 880 }),
+    'GET /api/orders/128': order({
+      guest: undefined,
+      userPhoneNumber: '03111234567',
+      shippingAddress: { name: 'Ali Raza', email: 'ali@example.com', phone: '03001234567', address: 'House 12', city: 'Sahiwal', zipCode: '57000' },
+      deliveryCharges: '0.0',
+      deliveryChargePending: true,
+      roundingAdjustment: undefined,
+      total: 880,
+    }),
     '/api/settings': { whatsappConfirmation: false },
   });
   await renderWithProviders(<ConfirmationScreen />);
   expect(await screen.findByText('Order confirmed!')).toBeOnTheScreen();
+  // A customer's phone is the account's, as the website's card; the address as "address, city zip".
+  expect(screen.getByTestId('order-address')).toHaveTextContent('Ali RazaHouse 12, Sahiwal 57000Phone: 03111234567Email: ali@example.com', { exact: true });
   expect(
     servedRequests()
       .find((entry) => entry.url.pathname === '/api/orders/128')!
@@ -111,7 +128,7 @@ test('a pickup order: the outlet instead of an address, and a free pickup', asyn
       deliveryCharges: '0.0',
       roundingAdjustment: undefined,
       total: 880,
-      shippingAddress: { name: 'Sara Ahmed', email: null, phone: '03001234567', address: null, city: null, zipCode: null },
+      shippingAddress: { name: 'Sara Ahmed', email: 'sara@example.com', phone: '03001234567', address: 'House 12', city: 'Sahiwal', zipCode: null },
     }),
     '/api/settings': { whatsappConfirmation: false },
   });
@@ -122,5 +139,97 @@ test('a pickup order: the outlet instead of an address, and a free pickup', asyn
   expect(screen.getByText('Delivery')).toBeOnTheScreen();
   expect(screen.getAllByText('Pickup from shop').length).toBeGreaterThan(1);
   expect(screen.getByLabelText('Delivery charges, Free (pickup)')).toBeOnTheScreen();
-  expect(screen.getByText('Sara Ahmed · 03001234567')).toBeOnTheScreen();
+  // A pickup shows no address, as the website's card.
+  expect(screen.getByTestId('order-address')).toHaveTextContent('Sara AhmedPhone: 03001234567Email: sara@example.com', { exact: true });
+});
+
+describe('a website order link (#t=) opening the app', () => {
+  const OTHER = 'h'.repeat(43);
+
+  test('while the screen asks to log in for that order: the order shows', async () => {
+    serveApi({ 'POST /api/orders/128/guest': order(), '/api/settings': { whatsappConfirmation: false } });
+    await renderWithProviders(<ConfirmationScreen />);
+    expect(await screen.findByTestId('confirmation-login')).toBeOnTheScreen();
+    await act(async () => {
+      await redirectSystemPath({ path: `bdh://order-confirmation/128#t=${TOKEN}`, initial: false });
+    });
+    expect(await screen.findByText('Order confirmed!')).toBeOnTheScreen();
+    expect(servedRequests().find((entry) => entry.url.pathname === '/api/orders/128/guest')!.body).toEqual({ token: TOKEN });
+  });
+
+  test('the screen reused for another order never asks with the last order’s token', async () => {
+    await saveGuestToken('128', TOKEN);
+    serveApi({
+      'POST /api/orders/128/guest': order(),
+      'POST /api/orders/129/guest': order({ id: '129' }),
+      '/api/settings': { whatsappConfirmation: false },
+    });
+    await renderWithProviders(<ConfirmationScreen />);
+    expect(await screen.findByText('Thank you for your order · Order #128')).toBeOnTheScreen();
+    mockParams.orderId = '129';
+    await act(async () => {
+      await redirectSystemPath({ path: `bdh://order-confirmation/129#t=${OTHER}`, initial: false });
+    });
+    expect(await screen.findByText('Thank you for your order · Order #129')).toBeOnTheScreen();
+    const asked = servedRequests().filter((entry) => entry.url.pathname === '/api/orders/129/guest');
+    expect(asked.map((entry) => entry.body)).toEqual([{ token: OTHER }]);
+  });
+});
+
+describe('offline and refresh', () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  test('a customer’s order opened before shows offline from the copy saved on the phone; a guest’s is never saved', async () => {
+    await saveSession({ token: 'customer-token', expiresAt: Math.floor(Date.now() / 1000) + 3600 });
+    serveApi({ 'GET /api/orders/128': order({ guest: undefined }), '/api/settings': { whatsappConfirmation: false } });
+    const first = await renderWithProviders(<ConfirmationScreen />);
+    expect(await screen.findByText('Order confirmed!')).toBeOnTheScreen();
+    // What the app writes to the phone (its own persist options), read back as at the next start.
+    const saved = serializeCache({
+      timestamp: Date.now(),
+      buster: CACHE_SCHEMA_VERSION,
+      clientState: dehydrate(first.client, persistOptions.dehydrateOptions),
+    });
+    await first.unmount();
+    const restored = testQueryClient();
+    hydrate(restored, deserializeCache(saved).clientState);
+    await act(async () => onlineManager.setOnline(false));
+    const before = servedRequests().length;
+    await renderWithProviders(<ConfirmationScreen />, restored);
+    expect(await screen.findByText('Order confirmed!')).toBeOnTheScreen();
+    expect(screen.queryByTestId('offline-nothing')).toBeNull();
+    expect(servedRequests()).toHaveLength(before);
+    await act(async () => onlineManager.setOnline(true));
+    await first.client.cancelQueries();
+
+    // A guest's order (their name, phone and address) stays in memory only.
+    __resetSessionForTests();
+    (jest.requireMock('expo-secure-store') as { __reset: () => void }).__reset();
+    await saveGuestToken('128', TOKEN);
+    serveApi({ 'POST /api/orders/128/guest': order(), '/api/settings': { whatsappConfirmation: false } });
+    const guest = await renderWithProviders(<ConfirmationScreen />);
+    expect(await screen.findByText('Order confirmed!')).toBeOnTheScreen();
+    const kept = dehydrate(guest.client, persistOptions.dehydrateOptions).queries.map((query) => query.queryKey[0]);
+    expect(kept).not.toContain('order');
+    expect(kept).not.toContain('my-order');
+  });
+
+  test('pull to refresh asks again; nothing to pull before the order can be asked for', async () => {
+    serveApi({ 'POST /api/orders/128/guest': order(), '/api/settings': { whatsappConfirmation: false } });
+    await renderWithProviders(<ConfirmationScreen />);
+    expect(await screen.findByTestId('confirmation-login')).toBeOnTheScreen();
+    expect(screen.getByTestId('confirmation-scroll').props.refreshControl).toBeUndefined();
+    await act(async () => {
+      await saveGuestToken('128', TOKEN);
+      await redirectSystemPath({ path: `bdh://order-confirmation/128#t=${TOKEN}`, initial: false });
+    });
+    expect(await screen.findByText('Order confirmed!')).toBeOnTheScreen();
+    const asked = () => servedRequests().filter((entry) => entry.url.pathname === '/api/orders/128/guest').length;
+    expect(asked()).toBe(1);
+    await act(async () => {
+      screen.getByTestId('confirmation-scroll').props.refreshControl.props.onRefresh();
+    });
+    await act(async () => {});
+    expect(asked()).toBe(2);
+  });
 });

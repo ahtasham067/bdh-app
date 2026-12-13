@@ -2,21 +2,24 @@
 // 21b; the website's app/order-confirmation/[orderId]/client.tsx): "Order confirmed!", the WhatsApp note
 // (while the shop confirms orders that way), the items, the shipping address with the delivery and
 // payment, the server's bill, then what to do next. A guest's order is read with its link's token,
-// kept in the phone's secure store only (never in a URL here, a log or a crash report); Copy link puts
-// the website's link to this page on the clipboard. A customer's is read with their session. The order
+// kept in the phone's secure store only (never in a URL here, a log or a crash report: a website link's
+// token is saved by src/navigation/incomingLink.ts before the screen opens); Copy link puts the website's
+// link to this page on the clipboard. A customer's is read with their session, as Order details reads it
+// (`['my-order', id]`, saved on the phone: offline, an order opened before still shows). The order
 // itself is drawn by OrderView (shared with My orders' order details). After the first order placed on
 // this phone, the notification explainer asks about order updates (NotificationExplainer).
 import { router, useLocalSearchParams } from 'expo-router';
 import Package from 'lucide-react-native/icons/package';
-import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ApiError, userMessage } from '@/api/errors';
 import { useSettings } from '@/api/queries';
 import { loginHref } from '@/auth/redirect';
 import { getGuestToken } from '@/auth/session';
 import { useSessionStatus } from '@/auth/useSession';
-import { useOrder } from '@/checkout/hooks';
+import { checkoutKeys, useOrder } from '@/checkout/hooks';
 import { ScreenHeader } from '@/components/AppHeader';
 import { OrderView } from '@/components/orders/OrderView';
 import { NotificationExplainer } from '@/components/push/NotificationExplainer';
@@ -24,7 +27,9 @@ import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState, LoadError, OfflineNothing } from '@/components/ui/States';
+import { guestLinkVersion, subscribeToGuestLinks } from '@/navigation/incomingLink';
 import { useOnline } from '@/offline/network';
+import { useMyOrder } from '@/orders/hooks';
 import { colors } from '@/theme/tokens';
 
 const LOAD_ORDER = { action: 'load your order' };
@@ -36,24 +41,52 @@ export function ConfirmationScreen() {
   const signedIn = useSessionStatus() === 'signedIn';
   const settings = useSettings().data;
   const whatsapp = Boolean(settings?.whatsappConfirmation);
-  // The guest's token for this order, from the secure store (undefined while it is read).
-  const [token, setToken] = useState<string | null | undefined>(undefined);
+  // The guest's token for this order, from the secure store. It counts only for the order it was read for
+  // (undefined until then): a screen reused for another order never asks with the last order's token. It is
+  // read again when a link has saved one (src/navigation/incomingLink.ts), and a guest answer cached under
+  // a token that has changed is dropped first.
+  const client = useQueryClient();
+  const links = useSyncExternalStore(subscribeToGuestLinks, guestLinkVersion);
+  const [read, setRead] = useState<{ id: string; token: string | null } | null>(null);
+  const last = useRef(read);
+  useEffect(() => {
+    last.current = read;
+  }, [read]);
   useEffect(() => {
     let live = true;
-    void getGuestToken(id).then((value) => {
-      if (live) setToken(value);
-    });
+    void Promise.resolve()
+      .then(() => getGuestToken(id))
+      .catch(() => null)
+      .then((token) => {
+        if (!live) return;
+        const before = last.current;
+        if (token && before?.id === id && before.token !== token) client.removeQueries({ queryKey: checkoutKeys.order(id, true) });
+        setRead({ id, token });
+      });
     return () => {
       live = false;
     };
-  }, [id]);
+  }, [id, links, client]);
+  const token = read?.id === id ? read.token : undefined;
   const needsLogin = token === null && !signedIn;
-  const order = useOrder(id, token, token !== undefined && !needsLogin);
-  const notFound = order.error instanceof ApiError && (order.error.status === 404 || order.error.status === 401);
+  const guestOrder = useOrder(id, token, Boolean(token));
+  const customerOrder = useMyOrder(id, token === null && signedIn);
+  const order = token ? guestOrder : customerOrder;
+  // A refetch ignores `enabled`: pull to refresh only once the order can be asked for.
+  const refreshable = Boolean(token) || (token === null && signedIn);
+  const notFound = order.error instanceof ApiError && [401, 403, 404].includes(order.error.status);
 
   return (
     <Screen header={<ScreenHeader title="Order confirmation" />} testID="screen-order-confirmation">
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        testID="confirmation-scroll"
+        contentContainerStyle={styles.content}
+        refreshControl={
+          refreshable ? (
+            <RefreshControl refreshing={order.isRefetching} onRefresh={() => void order.refetch()} tintColor={colors.navy} colors={[colors.navy]} />
+          ) : undefined
+        }
+      >
         {order.data ? (
           <OrderView
             mode="confirmation"

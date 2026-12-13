@@ -4,7 +4,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import Package from 'lucide-react-native/icons/package';
 import { useEffect } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ApiError, userMessage } from '@/api/errors';
 import { useSettings } from '@/api/queries';
@@ -35,7 +35,16 @@ export function OrderDetailsScreen() {
 
   return (
     <Screen header={<ScreenHeader title={`Order #${id}`} back />} testID="screen-order-details">
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        testID="order-details-scroll"
+        contentContainerStyle={styles.content}
+        refreshControl={
+          // A refetch ignores `enabled`: pull to refresh only while logged in.
+          status === 'signedIn' ? (
+            <RefreshControl refreshing={order.isRefetching} onRefresh={() => void order.refetch()} tintColor={colors.navy} colors={[colors.navy]} />
+          ) : undefined
+        }
+      >
         {order.data ? (
           <OrderView mode="details" order={order.data} pickupOutlet={settings?.pickup} hours={settings?.storeHours} />
         ) : notFound ? (

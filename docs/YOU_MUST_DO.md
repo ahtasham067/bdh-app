@@ -1,0 +1,53 @@
+# What only the owner can do
+
+Everything the app needs that code can't do: accounts, keys, domains, store consoles and real phones. In order. Variable names only: values go into EAS environment variables (`eas env:create`, visibility "secret" for keys), the website's Vercel project or `.env.local`, never into git or a chat.
+
+The details are elsewhere, kept current:
+
+- the website side: the specification's [docs/spec/YOU_MUST_DO.md](spec/YOU_MUST_DO.md);
+- the store steps and their commands: [docs/release/RELEASE_PLAN.md](release/RELEASE_PLAN.md);
+- the release gate: [README "Release checklist"](../README.md#release-checklist-m6).
+
+## 1. Accounts and keys
+
+1. Apple Developer Program (the Team ID), then an APNs key uploaded to EAS (`npx eas-cli@latest credentials`).
+2. Google Play: finish the identity and phone verifications, then create the app `pk.bdh.app`.
+3. Firebase project with the Android app `pk.bdh.app`; its `google-services.json` as the EAS file variable `GOOGLE_SERVICES_JSON`; the FCM v1 key through `npx eas-cli@latest credentials`.
+4. Sentry project `bdh-app`: `EXPO_PUBLIC_SENTRY_DSN`, and `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` (secret) in EAS.
+5. The website: `EXPO_ACCESS_TOKEN` in Vercel Production, so order updates are really pushed.
+
+## 2. Addresses
+
+1. Decide the domain. Set the website's `NEXT_PUBLIC_SITE_URL` to it (Vercel).
+2. Optional, recommended: add `api.<domain>` to the same Vercel project as a second domain, with its DNS record. It is the same deployment, so nothing goes down.
+3. **Hard gate:** `https://api.<domain>/api/health` must answer 200 with `"status":"ok"` before any build uses the new host. A host Vercel doesn't know answers 404, and the app would then show ordinary errors, not its "We can't reach the shop right now" notice.
+4. In the EAS environments `preview` and `production`:
+   - `EXPO_PUBLIC_API_BASE_URL`: `https://api.<domain>` if steps 2 and 3 were done, else `https://<domain>`;
+   - `EXPO_PUBLIC_SITE_URL`: `https://<domain>`, the website itself, for help pages, tracking and shared links. Needed only when the API address differs from the website's. An origin only, no path; the build refuses http.
+5. App links (website addresses opening the app). These stay on the website's host, never `api.`:
+   - `APP_LINKS_HOST` in the production EAS environment;
+   - the website's `APPLE_TEAM_ID`;
+   - the Play app-signing SHA-256 in the website's `public/.well-known/assetlinks.json`.
+
+Installed apps keep the addresses they were built with. Changing them needs a new build, and the old address must keep working.
+
+One deployment means one outage. When Vercel or the website is down, `api.<domain>` is down too. The app then shows its saved data with the notice "We can't reach the shop right now". A second, separate deployment for the API would be a project of its own, if it is ever needed.
+
+## 3. The website's own loose ends
+
+- The deploy workflow's email (`scripts/ci/notify.ts email`) fails with **Resend HTTP 403** on every deploy, seen since at least 11 December 2026. The deploys themselves succeed; only the email is lost. In Resend, verify the sending domain of the repository variable `NOTIFY_EMAIL_FROM`, or check that the secret `RESEND_API_KEY` may send from it. While Resend is in test mode, it only sends to the account's own address.
+- The website's privacy policy still has to say two things (docs/APP/YOU_MUST_DO.md, "Privacy policy URL"): crash reports (Sentry, scrubbed), and that the app itself does no tracking. The autopilot adds them in a website change (docs/AUTOPILOT_STATE.md); read the new wording on the live page before filling in the store forms.
+
+## 4. Before the first store build
+
+The list in [README "Release checklist"](../README.md#release-checklist-m6), "Also before the first store build": the test backend for preview, the store listing and privacy forms, the demo account, the SDK patch updates.
+
+## 5. Builds, testing and release
+
+[RELEASE_PLAN.md](release/RELEASE_PLAN.md), in order: preview builds and internal testing, then the Play closed test (12 testers for 14 days in a row), Apply for production, and the staged rollout. Never run by the autopilot: `eas build`, `eas submit`, `eas update`.
+
+## 6. Real phones
+
+- The checks in README "Check M2" to "Check M6 on the phone" on your Android phone (over Wi-Fi, no cable) and an iPhone.
+- The Maestro flows in `maestro/`, once a phone or emulator is available (README "Maestro on the phone, without a cable").
+- VoiceOver and TalkBack, the device targets and the picture-cache cap: README "Release checklist".

@@ -58,7 +58,8 @@ test('a guest’s order, read with its link’s token in the body, and Copy link
   expect(screen.getByText('Keep this page’s link: it is how you can see your order again')).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: 'View my orders' })).toBeNull();
   await userEvent.press(screen.getByRole('button', { name: 'Copy link' }));
-  expect(Clipboard.setStringAsync).toHaveBeenCalledWith(`http://127.0.0.1:3100/order-confirmation/128#t=${TOKEN}`);
+  // The website's address (jest.env.ts), not the API's.
+  expect(Clipboard.setStringAsync).toHaveBeenCalledWith(`https://www.example.com/order-confirmation/128#t=${TOKEN}`);
   expect(screen.getByText('Link copied')).toBeOnTheScreen();
   await userEvent.press(screen.getByRole('button', { name: 'Continue shopping' }));
   expect(router.navigate).toHaveBeenCalledWith('/products');

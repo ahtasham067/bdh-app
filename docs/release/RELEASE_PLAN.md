@@ -18,6 +18,8 @@ Every step below is yours to run: builds, submissions, updates and store console
    ```bash
    eas env:create --name EXPO_PUBLIC_API_BASE_URL --value https://<site> --environment production --visibility plaintext
    eas env:create --name EXPO_PUBLIC_API_BASE_URL --value https://<test backend> --environment preview --visibility plaintext
+   # Only if the API has its own host (https://api.<domain>, docs/YOU_MUST_DO.md "Addresses"): the website's address
+   eas env:create --name EXPO_PUBLIC_SITE_URL --value https://<site> --environment production --visibility plaintext
    eas env:create --name EXPO_PUBLIC_SENTRY_DSN --value <the app DSN> --environment preview --environment production --visibility plaintext
    eas env:create --name SENTRY_ORG --value <org> --environment preview --environment production --visibility plaintext
    eas env:create --name SENTRY_PROJECT --value bdh-app --environment preview --environment production --visibility plaintext

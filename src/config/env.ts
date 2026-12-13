@@ -7,8 +7,13 @@ export type AppEnv = 'development' | 'preview' | 'production';
 
 export interface Env {
   appEnv: AppEnv;
-  /** The site's address without a trailing slash (NEXT_PUBLIC_SITE_URL), or null when not set. */
+  /** The API's address without a trailing slash, or null when not set. Only the API layer reads it. */
   apiBaseUrl: string | null;
+  /**
+   * The website's address for its pages and shared links (the website's NEXT_PUBLIC_SITE_URL): the API's
+   * address unless EXPO_PUBLIC_SITE_URL names another one (the API on `api.<domain>`).
+   */
+  siteUrl: string | null;
   /** Sentry's DSN, or null: crash reporting stays off without one. */
   sentryDsn: string | null;
   /**
@@ -23,6 +28,7 @@ export interface Env {
 export interface RawEnv {
   appEnv?: string;
   apiBaseUrl?: string;
+  siteUrl?: string;
   sentryDsn?: string;
   pushTestToken?: string;
 }
@@ -47,6 +53,19 @@ export function parseEnv(raw: RawEnv): Env {
     apiBaseUrl = url.replace(/\/+$/, '');
   }
 
+  // Optional: blank means the API's address. Only an origin: the app adds the paths.
+  let siteUrl = apiBaseUrl;
+  const site = raw.siteUrl?.trim();
+  if (site) {
+    if (!/^https?:\/\/[^/?#@\s]+\/*$/i.test(site)) {
+      problems.push('EXPO_PUBLIC_SITE_URL must be an http(s) address with no path, such as https://www.example.com.');
+    } else if (appEnv !== 'development' && !site.toLowerCase().startsWith('https://')) {
+      problems.push(`EXPO_PUBLIC_SITE_URL must use https in ${appEnv} builds.`);
+    } else {
+      siteUrl = site.replace(/\/+$/, '');
+    }
+  }
+
   const sentryDsn = raw.sentryDsn?.trim() || null;
 
   let pushTestToken: string | null = null;
@@ -55,12 +74,13 @@ export function parseEnv(raw: RawEnv): Env {
     if (validPushToken(stand)) pushTestToken = stand;
     else problems.push('EXPO_PUBLIC_PUSH_TEST_TOKEN must look like ExponentPushToken[bdh-dev-phone].');
   }
-  return { appEnv, apiBaseUrl, sentryDsn, pushTestToken, problems };
+  return { appEnv, apiBaseUrl, siteUrl, sentryDsn, pushTestToken, problems };
 }
 
 export const env: Env = parseEnv({
   appEnv: process.env.EXPO_PUBLIC_APP_ENV,
   apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL,
+  siteUrl: process.env.EXPO_PUBLIC_SITE_URL,
   sentryDsn: process.env.EXPO_PUBLIC_SENTRY_DSN,
   pushTestToken: process.env.EXPO_PUBLIC_PUSH_TEST_TOKEN,
 });

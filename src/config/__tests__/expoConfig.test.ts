@@ -45,8 +45,20 @@ describe('release builds refuse an unsafe or missing site address', () => {
     expect(config({ EXPO_PUBLIC_APP_ENV: appEnv, EXPO_PUBLIC_API_BASE_URL: 'https://www.example.com' }).name).toBe('BDH');
   });
 
+  test.each(['preview', 'production'])('%s: the website’s address is optional, but https and without a path when set', (appEnv) => {
+    const api = { EXPO_PUBLIC_APP_ENV: appEnv, EXPO_PUBLIC_API_BASE_URL: 'https://api.example.com' };
+    expect(config({ ...api, EXPO_PUBLIC_SITE_URL: undefined }).name).toBe('BDH');
+    expect(config({ ...api, EXPO_PUBLIC_SITE_URL: ' ' }).name).toBe('BDH');
+    expect(config({ ...api, EXPO_PUBLIC_SITE_URL: 'https://www.example.com/' }).name).toBe('BDH');
+    expect(() => config({ ...api, EXPO_PUBLIC_SITE_URL: 'http://www.example.com' })).toThrow(/EXPO_PUBLIC_SITE_URL must be an https address/);
+    expect(() => config({ ...api, EXPO_PUBLIC_SITE_URL: 'https://www.example.com/shop' })).toThrow(/EXPO_PUBLIC_SITE_URL must be an https address/);
+  });
+
   test('development may use the local test stack over http', () => {
     expect(config({ EXPO_PUBLIC_APP_ENV: 'development', EXPO_PUBLIC_API_BASE_URL: 'http://192.168.1.20:3100' }).name).toBe('BDH');
+    expect(config({ EXPO_PUBLIC_APP_ENV: 'development', EXPO_PUBLIC_API_BASE_URL: 'http://192.168.1.20:3100', EXPO_PUBLIC_SITE_URL: 'http://x' }).name).toBe(
+      'BDH',
+    );
   });
 
   test('an unknown app environment stops the build', () => {

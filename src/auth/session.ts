@@ -20,7 +20,9 @@ export interface SessionTokens {
 export type SessionStatus = 'loading' | 'signedOut' | 'signedIn';
 
 const KEYS = { token: 'auth.token', refreshToken: 'auth.refreshToken', expiresAt: 'auth.expiresAt' } as const;
-const OPTIONS: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
+/** How the app keeps anything in secure-store (the tokens; a guest's remembered details): this phone only, no backups. */
+export const SECURE_STORE_OPTIONS: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
+const OPTIONS = SECURE_STORE_OPTIONS;
 const REFRESH_MARGIN_SECONDS = 60;
 
 let current: SessionTokens | null | undefined; // undefined: not read from secure-store yet

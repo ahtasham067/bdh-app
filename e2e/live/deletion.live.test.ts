@@ -4,7 +4,7 @@
 import * as Notifications from 'expo-notifications';
 
 import { serverMessage } from '@/api/errors';
-import { apiBaseUrl } from '@/api/http';
+import { apiBaseUrl, appHeaders } from '@/api/http';
 import { deleteAccount, login, register } from '@/auth/account';
 import { loadSession, sessionStatus } from '@/auth/session';
 import { syncPush, __resetPushForTests } from '@/push/register';
@@ -37,11 +37,11 @@ test('the account is closed: its sessions and phones go, its email and phone are
   expect(sessionStatus()).toBe('signedOut');
 
   // The old session is over on the server: its access token and its refresh token are refused.
-  const me = await fetch(`${apiBaseUrl()}/api/me`, { headers: { Authorization: `Bearer ${old.token}` } });
+  const me = await fetch(`${apiBaseUrl()}/api/me`, { headers: { ...appHeaders(), Authorization: `Bearer ${old.token}` } });
   expect(me.status).toBe(401);
   const refresh = await fetch(`${apiBaseUrl()}/api/auth/refresh`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...appHeaders(), 'Content-Type': 'application/json' },
     body: JSON.stringify({ refreshToken: old.refreshToken }),
   });
   expect(refresh.status).toBe(401);
@@ -49,7 +49,7 @@ test('the account is closed: its sessions and phones go, its email and phone are
   const refused = await login(customer.email, customer.password).catch((error: unknown) => error);
   expect(refused).toMatchObject({ status: 401 });
   expect(serverMessage(refused)).toBe('Invalid email/phone number or password');
-  expect((await pushDevices()).filter((device) => device.userId === id)).toEqual([]);
+  expect((await pushDevices()).find((device) => device.token === TOKEN)).toBeUndefined();
 
   const again = await register(customer);
   expect(again.id).not.toBe(id);

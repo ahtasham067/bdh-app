@@ -3,10 +3,11 @@
 // (docs/plans/live-api-e2e.md).
 import { fetchAddresses, fetchMe, removeAddress, saveAddress, setAddressCity } from '@/api/checkout';
 import { ApiError, serverMessage } from '@/api/errors';
-import { apiBaseUrl } from '@/api/http';
+import { apiBaseUrl, appHeaders } from '@/api/http';
 import { changePassword, forgotPassword, login, logout, register, resetPassword } from '@/auth/account';
 import { loadSession, saveSession, sessionStatus } from '@/auth/session';
 
+import { answerCount } from './recorder';
 import { emailsTo, freshEmail, freshPhone, freshStack } from './stack';
 
 const first = { name: 'Live Customer', email: freshEmail('account'), phone: freshPhone(), address: '12 Mall Road', password: 'first-pass-123' };
@@ -14,7 +15,11 @@ let password = first.password;
 
 /** The refresh token's own answer, sent as the app's session code sends it. */
 const refreshWith = (refreshToken: string) =>
-  fetch(`${apiBaseUrl()}/api/auth/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken }) });
+  fetch(`${apiBaseUrl()}/api/auth/refresh`, {
+    method: 'POST',
+    headers: { ...appHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken }),
+  });
 
 beforeAll(async () => {
   await freshStack();
@@ -30,7 +35,9 @@ test('register: the customer is logged in, and the server knows them', async () 
 test('a refused access token is refreshed once with the refresh token, and the request goes through', async () => {
   const session = (await loadSession())!;
   await saveSession({ ...session, token: 'expired-or-forged-token' });
+  const refreshes = answerCount('POST', '/api/auth/refresh');
   expect((await fetchMe()).email).toBe(first.email);
+  expect(answerCount('POST', '/api/auth/refresh') - refreshes).toBe(1);
   const renewed = (await loadSession())!;
   expect(renewed.token).not.toBe('expired-or-forged-token');
   expect(renewed.refreshToken).not.toBe(session.refreshToken);

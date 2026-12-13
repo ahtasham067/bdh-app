@@ -11,5 +11,8 @@ module.exports = {
   setupFilesAfterEnv: [...base.setupFilesAfterEnv, '<rootDir>/e2e/live/afterEnv.ts'],
   testMatch: ['<rootDir>/e2e/live/**/*.live.test.ts'],
   testPathIgnorePatterns: ['/node_modules/'],
+  // One file at a time, however Jest is started: each file resets the stack the others use.
+  maxWorkers: 1,
+  globalSetup: '<rootDir>/e2e/live/globalSetup.js',
   testTimeout: 60_000,
 };

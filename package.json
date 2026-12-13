@@ -100,7 +100,7 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/docs/spec/",
-      "/e2e/",
+      "<rootDir>/e2e/",
       "/android/",
       "/ios/"
     ],

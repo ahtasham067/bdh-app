@@ -3,7 +3,13 @@
 // (LIVE_CONTROL_URL), which resets the seed data and reads what the mocks received (emails, WhatsApp
 // messages, pushes). Local test data only: the stack never talks to the real Leopards, PayFast,
 // WhatsApp, Expo or Resend, and nothing here runs unless both are on this computer.
+import { writeFileSync } from 'node:fs';
+
+import { appHeaders } from '@/api/http';
 import { env } from '@/config/env';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- shared with the plain-Node teardown
+const { RESET_MARKER } = require('./marker') as { RESET_MARKER: string };
 
 export const CONTROL = (process.env.LIVE_CONTROL_URL ?? 'http://127.0.0.1:4012').replace(/\/+$/, '');
 
@@ -55,7 +61,7 @@ export async function requireStack(): Promise<void> {
   }
   let answer = '';
   try {
-    const response = await fetch(`${api}/api/health`);
+    const response = await fetch(`${api}/api/health`, { headers: appHeaders() });
     answer = response.ok ? JSON.stringify(await response.json()) : `HTTP ${response.status}`;
   } catch (error) {
     answer = error instanceof Error ? error.message : String(error);
@@ -70,11 +76,12 @@ export async function requireStack(): Promise<void> {
 export async function freshStack(): Promise<void> {
   await requireStack();
   await control('/reset', {});
+  writeFileSync(RESET_MARKER, new Date().toISOString());
   await control('/courier-cities', { cities: CITIES });
   await control('/delivery/flat', { charge: FLAT_CHARGE });
 }
 
-/** The seed's brands are hidden; this shows the first `count`. */
+/** The brands replaced by `count` new ones ("Brand 001"…) sharing every live product. */
 export const showBrands = (count: number) => control('/brands', { count });
 
 export interface MockEmail {

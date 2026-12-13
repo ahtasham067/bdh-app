@@ -4,7 +4,7 @@
 import { fetchOrdering, fetchProductById } from '@/api/catalog';
 import { fetchCustomerOrder, fetchGuestOrder, fetchQuote, type OrderBody, type ShippingAddress } from '@/api/checkout';
 import { serverMessage } from '@/api/errors';
-import { apiBaseUrl } from '@/api/http';
+import { apiBaseUrl, appHeaders } from '@/api/http';
 import { fetchOrders } from '@/api/orders';
 import { login, logout, register } from '@/auth/account';
 import { getGuestToken, saveGuestToken } from '@/auth/session';
@@ -50,7 +50,7 @@ async function orderBody(shippingAddress: ShippingAddress, guest = false): Promi
 
 /** The website's tracking page's lookup (the app opens that page: trackHref). */
 const track = (body: unknown) =>
-  fetch(`${apiBaseUrl()}/api/track`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  fetch(`${apiBaseUrl()}/api/track`, { method: 'POST', headers: { ...appHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 let pen: CartItem;
 let box: CartItem;
@@ -158,7 +158,10 @@ test('a delivery charge that is no longer right is refused with the website’s 
   const stale = { ...body, deliveryCharges: FLAT_CHARGE + 100, total: (body.total ?? 0) + 100 };
   const refused = await sendAttempt(newAttempt(stale, true));
   expect(refused).toMatchObject({ kind: 'refused', error: { status: 422 } });
-  if (refused.kind === 'refused') expect(serverMessage(refused.error)).toEqual(expect.any(String));
+  if (refused.kind !== 'refused') return;
+  // The website's changedChargeMessage (lib/server/backend/delivery.ts); a schedule refusal would carry a code.
+  expect(serverMessage(refused.error)).toMatch(new RegExp(`delivery charge to ${city} is now .*${FLAT_CHARGE}`));
+  expect(refused.error.code).toBeUndefined();
   expect((await fetchOrders(1)).orders).toHaveLength(1);
   await logout();
 });

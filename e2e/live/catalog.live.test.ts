@@ -60,8 +60,11 @@ describe('catalog', () => {
     expect(brands.length).toBeGreaterThan(0);
     const brand = await fetchBrand(brands[0].slug);
     expect(brand.slug).toBe(brands[0].slug);
-    const inCategory = await fetchBrands({ category: categories[0].name });
-    expect(Array.isArray(inCategory)).toBe(true);
+    // The brands with products on sale in a category that has products.
+    const [onSale] = (await fetchProducts({ page: 1, perPage: 1 })).products;
+    const inCategory = await fetchBrands({ category: onSale.category! });
+    expect(inCategory.length).toBeGreaterThan(0);
+    expect(inCategory.every((entry) => entry.productCount > 0)).toBe(true);
   });
 
   test('products: a page, a category, a brand, sorted', async () => {
@@ -77,8 +80,10 @@ describe('catalog', () => {
     expect(prices.length).toBeGreaterThan(2);
     expect(prices).toEqual([...prices].sort((a, b) => a - b));
     const brands = await fetchBrands();
-    const byBrand = await fetchProducts({ brand: brands[0].slug, page: 1, perPage: 5 });
-    expect(Array.isArray(byBrand.products)).toBe(true);
+    // Every live product has one of the shown brands: one brand has some of them, not all.
+    const byBrand = await fetchProducts({ brand: brands[0].slug, page: 1, perPage: 50 });
+    expect(byBrand.products.length).toBeGreaterThan(0);
+    expect(byBrand.pagination.totalCount).toBeLessThan(page.pagination.totalCount as number);
   });
 
   test('a product by slug, by id, by ids, its related products; suggestions', async () => {
@@ -87,7 +92,9 @@ describe('catalog', () => {
     expect(bySlug.id).toBe(first.id);
     expect((await fetchProductById(first.id)).id).toBe(first.id);
     expect((await fetchProductsByIds([first.id])).map((product) => product.id)).toEqual([first.id]);
-    expect(Array.isArray(await fetchRelated(first.id))).toBe(true);
+    const related = await fetchRelated(first.id);
+    expect(related.length).toBeGreaterThan(0);
+    expect(related.every((product) => product.category === first.category && product.id !== first.id)).toBe(true);
     const words = first.name.split(/\s+/)[0];
     const suggestions = await fetchSuggestions({ q: words });
     expect(suggestions.products.length).toBeGreaterThan(0);

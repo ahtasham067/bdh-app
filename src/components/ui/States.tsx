@@ -1,6 +1,8 @@
 // The app-wide states (SCREENS_AND_FLOWS "App-wide states"; designs 40–48): an empty state card, a
 // load error with Try again, offline with nothing saved, and the "Saved 2 h ago" badge.
-import { CloudOff, History, RefreshCw } from 'lucide-react-native';
+import CloudOff from 'lucide-react-native/icons/cloud-off';
+import History from 'lucide-react-native/icons/rotate-ccw-clock';
+import RefreshCw from 'lucide-react-native/icons/refresh-cw';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 

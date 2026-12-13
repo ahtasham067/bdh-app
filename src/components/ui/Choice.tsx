@@ -1,7 +1,7 @@
 // Choices (screen.css .option/.radio/.check): an option card (a title and a line under it, the radio on
 // the right; chosen: navy rim on butter; off: faded), a radio row (the payment method), and a checkbox
 // ("Save this address to my account"). Each is one target of at least 48 pt.
-import { Check } from 'lucide-react-native';
+import Check from 'lucide-react-native/icons/check';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 

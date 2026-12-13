@@ -1,7 +1,7 @@
 // The day-off notice (components/ink/closure-notice.tsx; design 51-day-off): on a day the shop takes
 // no orders, once per day, "The shop is closed today." with the admin's message; OK hides it for the
 // rest of that day (remembered on the phone). Browsing stays open.
-import { Clock } from 'lucide-react-native';
+import Clock from 'lucide-react-native/icons/clock';
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 

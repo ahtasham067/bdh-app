@@ -4,7 +4,7 @@
 // bar with the total and Proceed to checkout. Checkout waits while a line needs attention, the items
 // are below the minimum order, the shop is closed today, or the phone is offline.
 import { router } from 'expo-router';
-import { WifiOff } from 'lucide-react-native';
+import WifiOff from 'lucide-react-native/icons/wifi-off';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 

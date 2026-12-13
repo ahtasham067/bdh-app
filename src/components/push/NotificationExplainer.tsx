@@ -6,7 +6,7 @@
 // - the system has never asked (Android 7 to 12 need no permission; a "no" is never asked again).
 // Turn on shows the system prompt (designs 57 and 58), then registers this phone. Turn on, Not now and
 // ✕ all answer it: it doesn't come back (Account → Notifications still can).
-import { Bell } from 'lucide-react-native';
+import Bell from 'lucide-react-native/icons/bell';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 

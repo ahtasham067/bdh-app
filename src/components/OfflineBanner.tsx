@@ -1,6 +1,6 @@
 // The offline banner under the header on every screen (NON_FUNCTIONAL "Network state"; kit.css
 // .offline-bar, design 47–49): amber, the wifi-off glyph, an alert announced once per offline spell.
-import { WifiOff } from 'lucide-react-native';
+import WifiOff from 'lucide-react-native/icons/wifi-off';
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 

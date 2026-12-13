@@ -2,7 +2,7 @@
 // OrderView as the website's order page draws it. While it loads, the copy from My orders shows; it is
 // saved 3 days for offline (the 20 newest), and forgotten on logout. Logged out: Log in, then back here.
 import { router, useLocalSearchParams } from 'expo-router';
-import { Package } from 'lucide-react-native';
+import Package from 'lucide-react-native/icons/package';
 import { useEffect } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 

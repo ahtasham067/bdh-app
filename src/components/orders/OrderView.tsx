@@ -9,7 +9,8 @@
 // website's /track page in the in-app browser) and what happens next.
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
-import { CircleCheck, Copy } from 'lucide-react-native';
+import CircleCheck from 'lucide-react-native/icons/circle-check';
+import Copy from 'lucide-react-native/icons/copy';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 

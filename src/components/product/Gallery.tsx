@@ -4,7 +4,9 @@
 // (none on one that failed or isn't saved offline), and a tap opens the large view. The cover loads
 // first and the next one once it has; the others as they are swiped near.
 import { Image } from 'expo-image';
-import { ChevronLeft, ChevronRight, ZoomIn } from 'lucide-react-native';
+import ChevronLeft from 'lucide-react-native/icons/chevron-left';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import ZoomIn from 'lucide-react-native/icons/zoom-in';
 import { useCallback, useState } from 'react';
 import {
   FlatList,

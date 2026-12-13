@@ -1,7 +1,7 @@
 // The website's pink header, running under the status bar (screen.css .app-head, app.js homeHeader
 // and innerHeader): rounded bottom corners, the card shadow. Home shows the logo lockup, the wishlist
 // heart with its count and the search; other screens their title, with Back below a tab's root.
-import { ArrowLeft } from 'lucide-react-native';
+import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';

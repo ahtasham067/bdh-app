@@ -5,7 +5,7 @@
 // Send message waits, while Call and WhatsApp still work.
 // Not drawn from design 34: the embedded map (a map module and a new build; Open in Google Maps covers
 // it) and the FAQ answers (the website words them with its own address): Help > FAQ opens them.
-import { Send } from 'lucide-react-native';
+import Send from 'lucide-react-native/icons/send';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 

@@ -1,6 +1,6 @@
 // A category or brand that no longer exists (or a wrong link): the website's 404 wording and a way on.
 import { router } from 'expo-router';
-import { Package } from 'lucide-react-native';
+import Package from 'lucide-react-native/icons/package';
 
 import { ScreenHeader } from '@/components/AppHeader';
 import { Screen } from '@/components/Screen';

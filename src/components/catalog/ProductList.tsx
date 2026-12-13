@@ -9,7 +9,8 @@
 // - empty, error and offline states with the website's words.
 import { FlashList } from '@shopify/flash-list';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CloudOff, RefreshCw } from 'lucide-react-native';
+import CloudOff from 'lucide-react-native/icons/cloud-off';
+import RefreshCw from 'lucide-react-native/icons/refresh-cw';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 

@@ -4,7 +4,20 @@
 // Delete account. Logged out: "Log in to see your orders" with Log in and Create account, then Wishlist
 // and Notifications (this phone's guest-order updates), Shop and Help.
 import { router } from 'expo-router';
-import { Bell, BookOpen, CircleHelp, Heart, Info, Lock, LogOut, Package, Phone, RotateCcw, ShieldCheck, Star, Store, UserRoundX } from 'lucide-react-native';
+import Bell from 'lucide-react-native/icons/bell';
+import BookOpen from 'lucide-react-native/icons/book-open';
+import CircleHelp from 'lucide-react-native/icons/circle-question-mark';
+import Heart from 'lucide-react-native/icons/heart';
+import Info from 'lucide-react-native/icons/info';
+import Lock from 'lucide-react-native/icons/lock';
+import LogOut from 'lucide-react-native/icons/log-out';
+import Package from 'lucide-react-native/icons/package';
+import Phone from 'lucide-react-native/icons/phone';
+import RotateCcw from 'lucide-react-native/icons/rotate-ccw';
+import ShieldCheck from 'lucide-react-native/icons/shield-check';
+import Star from 'lucide-react-native/icons/star';
+import Store from 'lucide-react-native/icons/store';
+import UserRoundX from 'lucide-react-native/icons/user-round-x';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 

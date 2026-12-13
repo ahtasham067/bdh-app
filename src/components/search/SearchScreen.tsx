@@ -5,7 +5,7 @@
 // suggestions and the results to that choice. Offline, the suggestions are off; the results come from
 // the lists saved on the phone. No recent searches (the website has none).
 import { router, useFocusEffect } from 'expo-router';
-import { Store } from 'lucide-react-native';
+import Store from 'lucide-react-native/icons/store';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 

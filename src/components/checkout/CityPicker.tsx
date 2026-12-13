@@ -2,7 +2,8 @@
 // searchable list in a sheet ("Search cities..."). A name that starts with what is typed comes first,
 // then names that contain it; dots and extra spaces don't count. The city is kept as the list writes it.
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
-import { Check, ChevronDown } from 'lucide-react-native';
+import Check from 'lucide-react-native/icons/check';
+import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 

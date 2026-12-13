@@ -1,6 +1,6 @@
 // Cards or list (the website's ViewToggle; design: the white pill with two 40×38 buttons, the chosen
 // one navy). The choice is remembered on the phone (src/storage/prefs.ts).
-import { LayoutGrid } from 'lucide-react-native';
+import LayoutGrid from 'lucide-react-native/icons/layout-grid';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { MenuIcon } from '@/components/ink/icons';

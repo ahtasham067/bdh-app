@@ -1,6 +1,9 @@
 // Notices (kit.css .notice, the website's Notice): error, success, info, warning, with their icon, an
 // optional bold title, and an action (Try again).
-import { CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react-native';
+import CircleAlert from 'lucide-react-native/icons/circle-exclamation-point';
+import CircleCheck from 'lucide-react-native/icons/circle-check';
+import Info from 'lucide-react-native/icons/info';
+import TriangleAlert from 'lucide-react-native/icons/triangle-exclamation-point';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 

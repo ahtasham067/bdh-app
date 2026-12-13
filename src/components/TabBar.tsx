@@ -1,7 +1,8 @@
 // The bottom tab bar (DESIGN_HANDOFF difference 2; kit.css .tabbar, app.js tabBar): Home,
 // Categories, Search, Cart and Account on white; the active tab navy on a butter pad.
 import type { BottomTabBarProps } from 'expo-router/tabs';
-import { House, LayoutGrid } from 'lucide-react-native';
+import House from 'lucide-react-native/icons/house';
+import LayoutGrid from 'lucide-react-native/icons/layout-grid';
 import type { ComponentType } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 

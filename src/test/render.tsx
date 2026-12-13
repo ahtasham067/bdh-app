@@ -62,8 +62,9 @@ export const servedRequests = (): Served[] => served;
 
 /**
  * Answers fetches by path (first matching prefix; a route may start with the method, "POST /api/orders");
- * anything else is a 404. An answer may be a Reply (a status), or a function that throws (no
- * connection). Returns the URLs asked; servedRequests() has the bodies.
+ * anything else is a 404. An answer may be a Reply (a status), a function that throws (no
+ * connection), or a function returning a promise (an answer held until the test lets it go). Returns
+ * the URLs asked; servedRequests() has the bodies.
  */
 export function serveApi(routes: Record<string, Answer>): URL[] {
   const calls: URL[] = [];
@@ -85,7 +86,7 @@ export function serveApi(routes: Record<string, Answer>): URL[] {
       });
     if (!match) return new Response(JSON.stringify({ status: 404, error: 'Not Found' }), { status: 404, headers: { 'Content-Type': 'application/json' } });
     const answer = routes[match];
-    const body = typeof answer === 'function' ? (answer as (url: URL, request: Served) => unknown)(url, entry) : answer;
+    const body: unknown = typeof answer === 'function' ? await (answer as (url: URL, request: Served) => unknown)(url, entry) : answer;
     if (body instanceof Reply) {
       const status = body.status;
       const payload = status === 204 ? null : JSON.stringify(body.body);

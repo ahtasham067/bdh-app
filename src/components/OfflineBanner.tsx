@@ -1,36 +1,28 @@
-// The offline banner under the header on every screen (NON_FUNCTIONAL "Network state"; kit.css
-// .offline-bar, design 47–49): amber, the wifi-off glyph, an alert announced once per offline spell.
+// The connection banner under the header on every screen (NON_FUNCTIONAL "Network state"; kit.css
+// .offline-bar, design 47–49): amber, with the wifi-off glyph while the phone is offline, or the
+// cloud-off glyph while it is online but the shop doesn't answer (src/offline/reachability.ts). It only
+// shows the notice: watchConnectionNotices() announces it, once for all the screens that show it.
+import CloudOff from 'lucide-react-native/icons/cloud-off';
 import WifiOff from 'lucide-react-native/icons/wifi-off';
-import { useEffect, useRef } from 'react';
-import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { useOnline } from '@/offline/network';
+import { NOTICE_MESSAGES, useConnectionNotice } from '@/offline/reachability';
 import { font } from '@/theme/fonts';
 import { colors } from '@/theme/tokens';
 
-export const OFFLINE_MESSAGE = 'You are offline, showing saved items';
+export { OFFLINE_MESSAGE, UNREACHABLE_MESSAGE } from '@/offline/reachability';
 
 /** How far the banner runs up under the header's rounded corners (its radius). */
 const UNDER_HEADER = 24;
 
 export function OfflineBanner() {
-  const online = useOnline();
-  const announced = useRef(false);
-
-  useEffect(() => {
-    if (online) {
-      announced.current = false;
-    } else if (!announced.current) {
-      announced.current = true;
-      AccessibilityInfo.announceForAccessibility(OFFLINE_MESSAGE);
-    }
-  }, [online]);
-
-  if (online) return null;
+  const notice = useConnectionNotice();
+  if (!notice) return null;
+  const Icon = notice === 'offline' ? WifiOff : CloudOff;
   return (
-    <View style={styles.bar} accessible accessibilityRole="alert" testID="offline-banner">
-      <WifiOff size={18} color={colors.tintAmberInk} strokeWidth={2} />
-      <Text style={styles.text}>{OFFLINE_MESSAGE}</Text>
+    <View style={styles.bar} accessible accessibilityRole="alert" testID={notice === 'offline' ? 'offline-banner' : 'unreachable-banner'}>
+      <Icon size={18} color={colors.tintAmberInk} strokeWidth={2} />
+      <Text style={styles.text}>{NOTICE_MESSAGES[notice]}</Text>
     </View>
   );
 }

@@ -1,6 +1,8 @@
 // The query cache (NON_FUNCTIONAL "Offline and cache"): TanStack Query, persisted to MMKV.
 // - GETs retry twice with backoff, only for a lost connection, a time-out or a 5xx; never a 4xx
 //   (429 included: the customer sees the message, the app doesn't loop). Mutations never retry.
+// - A load that still fails, or succeeds, tells src/offline/reachability.ts whether the shop answers
+//   (the "We can't reach the shop right now" notice).
 // - Only the families in src/offline/cachePolicy.ts are saved, each for its own time and within its
 //   cap; never secrets, quotes, ordering status or places.
 // - The saved cache stays under 5 MB (lists give way first, then products), is forgotten after 30
@@ -12,6 +14,7 @@ import type { PersistedClient, PersistQueryClientOptions } from '@tanstack/react
 import { isRetryable } from '@/api/errors';
 import { familyOf, FAMILIES, serializeWithinCap } from '@/offline/cachePolicy';
 import { clearPictureCache } from '@/offline/pictureCache';
+import { noteLoadFailure, noteLoadSuccess } from '@/offline/reachability';
 import { reportLoadFailure } from '@/observability/sentry';
 import { createStore } from '@/storage/kv';
 
@@ -34,8 +37,15 @@ export function retryDelay(attempt: number): number {
 
 export function createQueryClient(): QueryClient {
   const client = new QueryClient({
-    // Every load that fails (after its retries) goes to the Metro console and, the server's faults only, to Sentry.
-    queryCache: new QueryCache({ onError: (error, query) => reportLoadFailure(error, String(query.queryKey[0])) }),
+    // Every load that fails (after its retries) goes to the Metro console and, the server's faults only, to
+    // Sentry; then it and every answer from the network say whether the shop can be reached.
+    queryCache: new QueryCache({
+      onError: (error, query) => {
+        reportLoadFailure(error, String(query.queryKey[0]));
+        noteLoadFailure(error);
+      },
+      onSuccess: () => noteLoadSuccess(),
+    }),
     defaultOptions: {
       queries: {
         retry: (failureCount, error) => failureCount < 2 && isRetryable(error),

@@ -58,13 +58,13 @@ The parity audit (2026-12-13) found one correctness bug and several gaps between
 
 **5. Cart lines.**
 
-- **The product's name opens its page** (`/products/{product_id}`, as the website), as a link with a 48-point minimum height. Cart lines carry no slug, so offline the product screen may not find its saved copy (which is kept by slug) and shows its "not saved" state. That is accepted.
+- **The product's name opens its page** (`/products/{product_id}`, as the website), as a link with a 48-point target (24 high plus 12 points of hitSlop above and below, so the line's layout doesn't grow). Cart lines carry no slug, so offline the product screen may not find its saved copy (which is kept by slug) and shows its "not saved" state. That is accepted.
 - **Typed quantity** (the website's number input, "Quantity of {title}"):
   - The stepper's number becomes an editable field (`keyboardType="number-pad"`) when the stepper is given an input. Only the cart gives one; the product picker's stepper stays as it is.
   - **Draft:** the cart keeps what is typed per line (`draft: string | null`). The field shows `draft ?? String(quantity)`. Digits only: anything else is dropped as it is typed, so a pasted "-3" can't reach the rules.
   - **Commit:** the draft goes through the cart's own quantity rules (the stock limit and the bulk minimum, with their messages, as − and + use) on `onEndEditing`, when the keyboard hides (Android's back closes it without a blur), and before Proceed to checkout opens checkout (that button is outside the list, so its tap can come before the blur). Every commit and every − or + clears the draft, so the field never keeps a number the rules refused.
   - An empty entry becomes the line's minimum (the website's `parseInt(value) || least`).
-  - **iOS:** the number pad has no return key, so a "Done" bar (`InputAccessoryView`) closes it. The cart's list gets `automaticallyAdjustKeyboardInsets` (as AuthKit) so the keyboard doesn't cover the lower lines.
+  - **iOS:** the number pad has no return key. Dragging the list (`keyboardDismissMode="on-drag"`) or tapping outside the field (`keyboardShouldPersistTaps="handled"`) closes it. A "Done" bar was planned, but React Native 0.88 marks `InputAccessoryView` deprecated, so it is not used. The cart's list gets `automaticallyAdjustKeyboardInsets` (as AuthKit) so the keyboard doesn't cover the lower lines.
   - **Size:** the field is at least 48 × 48. The accessibility audit doesn't check text inputs, so a test checks it.
   - **Recorded difference:** the app applies the number when editing ends; the website applies it on every keystroke.
 - **The cart's minimum notice** ends with " Delivery charges don't count toward it." (website `cart/client.tsx:282`).

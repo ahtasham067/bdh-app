@@ -16,7 +16,7 @@ import { renderWithProviders, serveApi } from '@/test/render';
 
 import HomeScreen from '../../../../app/(tabs)/(home)/index';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), canGoBack: () => false, replace: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), canGoBack: () => false, replace: jest.fn() }, useIsFocused: () => true }));
 const { router } = jest.requireMock('expo-router') as { router: { push: jest.Mock } };
 
 const brands = (count: number): BrandSummary[] =>
@@ -118,8 +118,8 @@ test('Home’s hero, WhatsApp band, hours and footer say what the website’s do
   await renderWithProviders(<HomeScreen />);
   expect(await screen.findByText('Sahiwal, Punjab')).toBeOnTheScreen();
   expect(screen.getByText(/Get it delivered to your door, or send us your list on WhatsApp\./)).toBeOnTheScreen();
-  // The phone under the WhatsApp band's button, and in the footer.
-  expect(screen.getAllByText(STORE_CONTACT.phoneDisplay).length).toBeGreaterThanOrEqual(2);
+  // The phone under the WhatsApp band's button.
+  expect(within(screen.getByTestId('whatsapp-band')).getByText(STORE_CONTACT.phoneDisplay)).toBeOnTheScreen();
   expect(await screen.findByText(hoursNote(DEFAULT_STORE_HOURS))).toBeOnTheScreen();
 
   const footer = within(screen.getByTestId('home-footer'));

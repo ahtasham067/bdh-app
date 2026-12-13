@@ -1,4 +1,4 @@
-import { act, screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { onlineManager } from '@tanstack/react-query';
 
 import { __resetSessionForTests } from '@/auth/session';
@@ -119,9 +119,11 @@ describe('Contact us', () => {
     expect(faqSettingsOf({ ...SETTINGS } as never)).toEqual({ freeDeliveryThreshold: 4000, minimumOrderAmount: 0, storeHours: DEFAULT_STORE_HOURS });
   });
 
-  test('settings not loaded: the general answers, no amount guessed', async () => {
+  test('settings not loaded: the screen still shows the general answers', async () => {
     serveApi({ '/api/settings': reply(500, {}) });
     await renderWithProviders(<ContactScreen />);
+    await waitFor(() => expect(servedRequests().some((request) => request.url.pathname === '/api/settings')).toBe(true));
+    await act(async () => {});
     const general = faqEntries({ settings: null }).filter((entry) => CONTACT_FAQ_IDS.includes(entry.id));
     for (const entry of general) expect(await screen.findByText(faqText(entry))).toBeOnTheScreen();
   });

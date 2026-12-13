@@ -104,6 +104,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 4,
+    marginBottom: 12,
     overflow: 'hidden',
   },
   banner: { borderRadius: 28, paddingVertical: 22, paddingHorizontal: 18, overflow: 'hidden', backgroundColor: colors.banner2, ...shadowCard },

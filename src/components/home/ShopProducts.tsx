@@ -39,7 +39,7 @@ export function ShopProducts({ categories }: { categories: Category[] }) {
       <SectionHead title="Shop our products" />
       <View style={styles.tools}>
         <Text style={[type.small, styles.muted]}>
-          {list.data && products.length > 0 ? `Showing ${products.length} of ${total} product${total !== 1 ? 's' : ''}` : ''}
+          {list.data && !list.isPlaceholderData && products.length > 0 ? `Showing ${products.length} of ${total} product${total !== 1 ? 's' : ''}` : ''}
         </Text>
         <ViewToggle view={view} onChange={setView} />
       </View>

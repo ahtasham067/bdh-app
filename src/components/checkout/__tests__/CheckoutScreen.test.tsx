@@ -311,6 +311,20 @@ test('offline: Place order waits, with the cart’s message', async () => {
   expect(screen.getByTestId('order-agreement')).toBeOnTheScreen();
 });
 
+test('the order needs a log in (401): Log in instead of Place order, and no terms line', async () => {
+  stack({ 'POST /api/orders': reply(401, { message: 'Unauthorized' }) });
+  await renderWithProviders(<CheckoutScreen />);
+  await screen.findByLabelText('Delivery charges, Choose your city');
+  await userEvent.press(screen.getByRole('radio', { name: 'Pickup from shop' }));
+  await fillDetails();
+  await userEvent.press(screen.getByRole('button', { name: 'Place order' }));
+  // On top, and in place of Place order.
+  expect(await screen.findAllByText('Please log in to place your order.')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: 'Log in' })).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Place order' })).toBeNull();
+  expect(screen.queryByTestId('order-agreement')).toBeNull();
+});
+
 test('under Place order, the website’s line: the terms and the return policy it is placed on', async () => {
   stack();
   await renderWithProviders(<CheckoutScreen />);

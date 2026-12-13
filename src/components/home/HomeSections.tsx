@@ -37,7 +37,7 @@ export function FeaturedRail({ products }: { products: CatalogProduct[] }) {
 /** "Short on time? Send us your list and we'll pack it." (components/home/whatsapp-band.tsx). */
 export function WhatsAppBand() {
   return (
-    <View style={[styles.card, styles.pink]}>
+    <View style={[styles.card, styles.pink]} testID="whatsapp-band">
       <View style={styles.bandHead}>
         <Ring size={52} background={colors.navy}>
           <WhatsAppIcon size={28} color={colors.surface} />
@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  bandPhone: { ...font(800), fontSize: 14, textAlign: 'center', color: colors.navy },
+  bandPhone: { ...font(800), fontSize: 14, textAlign: 'center', color: colors.inkSoft },
   footerGroup: { marginTop: 14 },
   locations: { gap: 6 },
   caps: { ...type.caps, color: colors.onDeepMuted, marginBottom: 6 },

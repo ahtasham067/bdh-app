@@ -122,7 +122,7 @@ React Native Testing Library, per screen:
   - "Contact".
 - **Contact:**
   - the lead, the hours note, the email;
-  - the four FAQ questions in `CONTACT_FAQ_IDS` order, as `faqText` words them;
+  - the four `CONTACT_FAQ_IDS` questions in the FAQ page's order (as the website's `app/contact/page.tsx` filters them), as `faqText` words them;
   - the payment answer when the server's settings say `onlinePayments: {enabled: false}` (cash on delivery, not online);
   - no amounts guessed while the settings are missing;
   - "Find us", with the addresses;

@@ -149,7 +149,9 @@ export function ContactScreen() {
         </Text>
         {faq.map((entry) => (
           <View key={entry.id} style={styles.card} testID={`faq-${entry.id}`}>
-            <Text style={styles.question}>{entry.question}</Text>
+            <Text style={styles.question} accessibilityRole="header">
+              {entry.question}
+            </Text>
             <Text style={[type.body, styles.soft]}>{faqText(entry)}</Text>
           </View>
         ))}

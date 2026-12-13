@@ -15,6 +15,8 @@ export interface AppConfig {
   latestVersion?: string | null;
   message?: string | null;
   storeUrl?: string | null;
+  /** push: the server sends order updates (ask for the permission only while it is true). */
+  flags?: { push?: boolean; onlinePayments?: boolean; courierTracking?: boolean } | null;
 }
 
 const platform = Platform.OS === 'ios' ? 'ios' : 'android';
@@ -42,11 +44,15 @@ export function updateState(config: AppConfig | undefined, build = APP_VERSION):
   };
 }
 
-export function useUpdateState(): UpdateState {
-  const { data } = useQuery({
+/** The server's answer (undefined while unknown: loading, offline, or refused). */
+export function useAppConfig(): AppConfig | undefined {
+  return useQuery({
     queryKey: ['app-config', platform, APP_VERSION],
     queryFn: ({ signal }) => fetchAppConfig({ signal }),
     staleTime: 10 * 60 * 1000,
-  });
-  return updateState(data);
+  }).data;
+}
+
+export function useUpdateState(): UpdateState {
+  return updateState(useAppConfig());
 }

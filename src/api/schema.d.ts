@@ -1787,10 +1787,18 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * (proposed) Register or refresh this device's push token; link it to the customer and/or guest orders
-         * @description Anonymous allowed (guest orders). With a bearer token the device is linked to the customer (one
-         *     device row per token; a new login moves it). `guestOrders` subscribes the device to guest orders,
-         *     each proven by its guest token. Idempotent: the same token updates its row. 60 an hour per IP.
+         * Register or refresh this device's push token; link it to the customer and/or guest orders
+         * @description Call it on every launch while permission is granted (the token can change), after a login and after
+         *     a guest order. One device row per token: the same token updates its row (idempotent).
+         *     - With a customer's bearer token the device follows that customer's orders (a new login moves it to
+         *       the new customer). Without one it belongs to nobody, so a registration after logout unlinks it.
+         *       An expired token, an admin's token or a closed account's answers 401: refresh, or register without it.
+         *     - `guestOrders` subscribes the device to guest orders, each proven by its own guest token. A wrong
+         *       token links nothing and says nothing; `orders` counts the orders linked. A guest's "placed" push
+         *       usually goes out before the device is linked, so guests hear from "confirmed" on.
+         *     - Rate limit: 60 an hour per IP, counted together with DELETE.
+         *     - Order events, texts and `data` are in API_CONTRACT.md § 2. Android: the app creates the channel
+         *       `order-updates` ("Order updates", importance high); every push names it.
          */
         post: {
             parameters: {
@@ -1807,11 +1815,13 @@ export interface paths {
                         /** @enum {string} */
                         platform: "ios" | "android";
                         /** @example 1.0.0 */
-                        appVersion?: string;
+                        appVersion?: string | null;
                         guestOrders?: {
-                            orderId: string;
+                            /** @description The guest order's id (a string of digits, or an integer) */
+                            orderId: string | number;
+                            /** @description The order link's guest token (POST /api/orders answered it) */
                             guestToken: string;
-                        }[];
+                        }[] | null;
                     };
                 };
             };
@@ -1824,13 +1834,26 @@ export interface paths {
                     content: {
                         "application/json": {
                             /** @constant */
-                            registered?: true;
-                            /** @description Guest orders now linked */
-                            orders?: number;
+                            registered: true;
+                            /** @description Guest orders linked by this call */
+                            orders: number;
                         };
                     };
                 };
-                422: components["responses"]["Invalid"];
+                401: components["responses"]["Unauthorized"];
+                /**
+                 * @description Refused. `errors` lists every problem, `message` joins them. The messages, word for word:
+                 *     "The push token is not an Expo push token.", "The platform must be ios or android.",
+                 *     "The app version must look like 1.2.0.", "Send at most 20 guest orders, each with its orderId and guestToken."
+                 */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageAndErrors"];
+                    };
+                };
                 429: components["responses"]["TooManyRequests"];
             };
         };
@@ -1851,8 +1874,11 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * (proposed) Unsubscribe this device (logout, or notifications turned off in the app). The token is URL-encoded in the path (ExponentPushToken[…] holds brackets).
-         * @description Always 200, so nobody can tell which tokens exist. On logout the app calls it before ending the session; the server also drops tokens Expo reports as DeviceNotRegistered.
+         * Unsubscribe this device (logout, or notifications turned off in the app). The token is URL-encoded in the path (ExponentPushToken[…] holds brackets).
+         * @description Removes the device and its guest-order links. Always 200 with `{}` (an unknown or malformed token
+         *     too), so nobody can tell which tokens exist; only the rate limit (60 an hour per IP, counted
+         *     together with POST) answers 429. On logout the app calls it before ending the session. The server
+         *     also drops tokens Expo reports as DeviceNotRegistered, and every device of a closed account.
          */
         delete: {
             parameters: {
@@ -1870,8 +1896,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
                 };
+                429: components["responses"]["TooManyRequests"];
             };
         };
         options?: never;
@@ -2398,7 +2427,9 @@ export interface components {
          * @description Read from the server's environment per platform: APP_IOS_LATEST_VERSION,
          *     APP_IOS_MINIMUM_VERSION, APP_ANDROID_LATEST_VERSION, APP_ANDROID_MINIMUM_VERSION (semver; unset means
          *     no prompt), APP_UPDATE_MESSAGE (optional), APP_IOS_STORE_URL and APP_ANDROID_STORE_URL. flags.push is
-         *     true while push sending is configured (EXPO_ACCESS_TOKEN, or PUSH_API_BASE on the test stack).
+         *     true while push sending is configured: EXPO_ACCESS_TOKEN is set (the test stack sets a mock token and
+         *     PUSH_API_BASE, its Expo mock; PUSH_API_BASE on the live site turns push off). Ask for the
+         *     notification permission only while it is true.
          */
         AppConfig: {
             /** @description Forced update. Below it the app blocks checkout ("Please update the app to place an order."); raised only for a critical security fix or a breaking API change, never to a version released less than 90 days ago except for security. */

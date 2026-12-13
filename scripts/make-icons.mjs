@@ -5,6 +5,8 @@
 // - assets/adaptive-icon.png, assets/monochrome-icon.png: the letters alone on transparent, inside the
 //   adaptive icon's safe zone (a 66 dp circle of 108 dp); the navy comes from app.config.ts.
 // - assets/splash-icon.png: the rounded tile, shown centred on sky #DCEBF7.
+// - assets/notification-icon.png: 96 px, the letters alone in white on transparent (Android's status
+//   bar draws only the shape; expo-notifications tints it navy, app.config.ts).
 import { Buffer } from 'node:buffer';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -37,3 +39,5 @@ await save('icon.png', markTile(1024, { rounded: false }), true);
 await save('adaptive-icon.png', letters(1024, ADAPTIVE_SCALE));
 await save('monochrome-icon.png', letters(1024, ADAPTIVE_SCALE));
 await save('splash-icon.png', markTile(1024));
+// The letters reach about 25 units from the centre; at 1.2 that is 30 of 32: the icon's whole square.
+await save('notification-icon.png', letters(96, 1.2));

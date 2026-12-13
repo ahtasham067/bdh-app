@@ -1,10 +1,13 @@
 // The customer's account calls (API_CONTRACT "Auth"; the website's login, register, forgot-password,
 // reset-password and change-password pages, and /account/delete). Tokens go to the secure store only
 // (src/auth/session.ts), never to MMKV, logs or crash reports. Logging in, registering or closing the
-// account changes the session; src/auth/accountData.ts then forgets or loads the customer's data.
+// account changes the session; src/auth/accountData.ts then forgets or loads the customer's data, and
+// src/push/register.ts moves this phone's order updates to the customer. Logging out unsubscribes the
+// phone first; a closed account's phones are removed by the server.
 import type { Customer } from '@/api/checkout';
 import { api, authApi, call, passwordApi } from '@/api/client';
 import { clearSession, saveSession } from '@/auth/session';
+import { forgetPushToken, unsubscribePush } from '@/push/register';
 
 interface LoginAnswer {
   user: Customer;
@@ -36,8 +39,12 @@ export async function register(details: Registration): Promise<Customer> {
   return signIn((await call(api.POST('/api/auth/user-register', { body: details }))) as unknown as LoginAnswer);
 }
 
-/** Ends this session on the server (its refresh token stops working), then on the phone. */
+/**
+ * Unsubscribes this phone from order updates (before the session ends; offline, later), then ends this
+ * session on the server (its refresh token stops working), then on the phone.
+ */
 export async function logout(): Promise<void> {
+  await unsubscribePush().catch(() => undefined);
   try {
     await call(authApi.POST('/api/auth/logout'));
   } catch {
@@ -73,6 +80,7 @@ export async function changePassword(currentPassword: string, newPassword: strin
  */
 export async function deleteAccount(password: string): Promise<string> {
   const message = messageOf(await call(passwordApi.DELETE('/api/account', { body: { password } })), 'Your account has been closed.');
+  await forgetPushToken();
   await clearSession();
   return message;
 }

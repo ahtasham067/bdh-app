@@ -25,7 +25,7 @@ PARITY_NEXT_PORT=3100 npm run parity:serve   # app on :3100, control server on :
   - PayFast (mock, sandbox mode)
   - courier (`COURIER_PROVIDER=mock`)
   - fixed shop clock (`STORE_CLOCK_TIME=08:00`)
-  - NEW: an Expo Push mock (`EXPO_PUSH_API_BASE`) that records what would be sent
+  - Expo Push mock (`PUSH_API_BASE`, with a mock `EXPO_ACCESS_TOKEN`): control `GET /push` (what was sent, with `data`, `channelId`, `tag` and `threadId`), `GET /push/devices` (the registered devices and the guest orders each follows), `POST /push/overdue` (makes the receipts due now); a token containing `Unregistered` gets a `DeviceNotRegistered` receipt
 - **Seed data:**
   - 6 categories (Stationery, Art Supplies, General Store, and 3 legacy rows)
   - 15 products

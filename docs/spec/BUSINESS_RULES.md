@@ -137,12 +137,7 @@ Sources: `lib/server/whatsapp.ts`, `docs/WHATSAPP.md`.
 - **When:** after a customer's or guest's **cash-on-delivery** order, the server sends an approved template to the order's phone. An order whose delivery charge is to be confirmed gets it once staff set the charge. Staff's phone orders get nothing.
 - **Template body** (4 variables): {{1}} name, {{2}} order number (`#123`), {{3}} delivery charge (`Free` or `₨150`), {{4}} total.
 - **Confirmation only (decided):** one quick reply, **Confirm**.
-  - **Gap with today's website** (not changed in this task): the approved template and the code have a second button. `TEMPLATE_SHAPE` in `lib/server/whatsapp.ts` expects 2 quick replies, and the webhook (`applyAnswer`) handles that button's tap by marking the order for a call.
-  - **NEW (M0):**
-    - a Confirm-only template approved in Meta
-    - `TEMPLATE_SHAPE` and the Settings health check at 1 quick reply
-    - the second button's webhook path removed, with its tests
-    - `docs/WHATSAPP.md` updated
+  - **Done (M0e, website PR #33):** the template `order_confirmation_v2` (approved by Meta) has only Confirm; `TEMPLATE_SHAPE` and the Settings health check expect 1 quick reply; the webhook's Cancel path is gone. A Cancel tap on a message sent with the older two-button template is ignored (no reply; the order stays Pending for staff to call). Details: [API_CONTRACT.md](API_CONTRACT.md#11-whatsapp-confirmation-only).
 - **Replies:**
   - Confirm: "Thank you! Your order #123 is confirmed. We'll deliver it as planned." The order becomes `approved`.
   - Confirm again: "Your order #123 is already confirmed. Thank you!"

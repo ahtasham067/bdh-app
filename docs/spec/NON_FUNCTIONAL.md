@@ -127,13 +127,14 @@ This is NEW server work ([API_CONTRACT.md](API_CONTRACT.md#2-push-notifications)
 - **Events** (decided; order updates only):
   - order placed
   - order confirmed
-  - shipped (with the tracking number when a courier booked it)
+  - on the way: staff set On the way, or the courier reports pickup (with the tracking number once booked; a booking alone sends nothing)
   - delivered
-  - delivery charge set (orders outside the radius)
+  - delivery charge set (when staff set or correct an order's charge; once per order)
+  - texts, `data` and where each fires: [API_CONTRACT.md § 2](API_CONTRACT.md#2-push-notifications) (M0d, live)
 - **No marketing pushes**, and **no quiet hours**: the customer is waiting for these.
 - **Message content:** English, short, the order number and amounts only. No name, phone or address. Each carries `data.url`, so a tap opens the order.
 - **Android:**
-  - channel "Order updates", importance high
+  - channel id `order-updates` (the server names it in every push), shown as "Order updates", importance high
   - grouping by order (`tag`)
 - **iOS:**
   - `threadIdentifier` per order (supported from Expo SDK 58)

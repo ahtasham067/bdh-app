@@ -165,6 +165,15 @@ describe('My orders', () => {
 });
 
 describe('Order details', () => {
+  test('opened by a push while logged out: Log in first, then back to this order', async () => {
+    const { clearSession } = jest.requireActual('@/auth/session') as typeof import('@/auth/session');
+    await clearSession();
+    mockParams = { id: '121' };
+    serveApi({});
+    await renderWithProviders(<OrderDetailsScreen />);
+    expect(router.replace).toHaveBeenCalledWith('/login?redirect=%2Forders%2F121');
+  });
+
   test('a delivery order with its parcel: Copy, the events, Track your parcel and Track your order', async () => {
     mockParams = { id: '121' };
     serveApi({ 'GET /api/orders/121': order(121, { status: 'on_the_way', shipment: parcel }), '/api/settings': {} });

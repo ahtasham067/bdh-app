@@ -17,12 +17,12 @@ Audited on 21 November 2026, as the developer who must build the app from these 
 - **Executable now:** **62 of the 73 features** in [FEATURES.md](FEATURES.md) (**85%**) can be built and accepted today against the existing server. **9 (12%)** need server work first (4 of them can be built now with today's behaviour and finished after their milestone). **2 (3%)** are "later" and stay switched off (PayFast, Leopards). Leaving the two later ones out of the first release: 62 of 71, **87%**.
 - **Not 100%:** the missing 13 to 15% is the NEW server work below, plus the owner items. Nothing in the app may be released before M0a to M0d and M0f are live.
 
-| Count | Features                                                                                                                              | Status                                                    |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| 62    | Everything marked Exists or Flag (live), plus the app-only Share and "disabled offline"                                               | Ready now                                                 |
-| 4     | Reset link opening the app (M0f), push link for a guest order (M0d), idempotent Place order (M0b), phone required for customers (M0b) | Server work first (build now, finish after the milestone) |
-| 5     | `GET /api/me` (M0a), update prompts (M0a), Delete my account (M0c), push (M0d), notification settings (M0d)                           | Server work first                                         |
-| 2     | Online payments (PayFast), courier tracking (Leopards)                                                                                | Later, behind their flags                                 |
+| Count | Features                                                                                                                              | Status                                                                 |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 62    | Everything marked Exists or Flag (live), plus the app-only Share and "disabled offline"                                               | Ready now                                                              |
+| 4     | Reset link opening the app (M0f), push link for a guest order (M0d), idempotent Place order (M0b), phone required for customers (M0b) | Server work first (build now, finish after the milestone); M0d is live |
+| 5     | `GET /api/me` (M0a), update prompts (M0a), Delete my account (M0c), push (M0d), notification settings (M0d)                           | Server work first; M0d is live                                         |
+| 2     | Online payments (PayFast), courier tracking (Leopards)                                                                                | Later, behind their flags                                              |
 
 ## 1. Product pictures (multiple images) in the pack
 
@@ -79,7 +79,7 @@ The website's model (`lib/product-images.ts`, `lib/server/backend/product-galler
 | Decision                                                         | Status                     | Where (and fix)                                                                                                                                                                                                                                                    |
 | ---------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | No cancel option, no cancelled push                              | Applied                    | FEATURES owner decisions; BUSINESS_RULES § Order statuses; API_CONTRACT § 2 events (no cancel event), § 7; COVERAGE "Not in the designs"; `00b` "no Cancelled pill". `cancelled` appears only as PayFast's unpaid-order API value, shown "Payment expired" (later) |
-| WhatsApp message is a confirmation only                          | Applied, wording **fixed** | BUSINESS_RULES § WhatsApp; API_CONTRACT § 11 (M0e). SCREENS_AND_FLOWS and FEATURES now use the website's note "We'll send you a WhatsApp message to confirm your order. Tap Confirm and we'll get it ready."                                                       |
+| WhatsApp message is a confirmation only                          | Applied, wording **fixed** | BUSINESS_RULES § WhatsApp; API_CONTRACT § 11 (M0e, done). SCREENS_AND_FLOWS and FEATURES now use the website's note "We'll send you a WhatsApp message to confirm your order. Tap Confirm and we'll get it ready."                                                 |
 | Email optional, phone mandatory for ordering                     | Applied                    | FEATURES, BUSINESS_RULES § Phone and email, SCREENS § Checkout, API_CONTRACT § 8 (M0b), designs 13, 14, 14b                                                                                                                                                        |
 | Guest checkout kept                                              | Applied, design **added**  | `14-checkout-guest-full.png`; NEW `21b-order-confirmation-guest-full.png`, flow 5 ends there                                                                                                                                                                       |
 | Delete account = disable; same email or phone may register again | Applied                    | FEATURES, SCREENS § Account, API_CONTRACT § 4 (M0c), DATA_AND_SECURITY risk 3, YOU_MUST_DO, `32-delete-account.png`                                                                                                                                                |
@@ -134,8 +134,8 @@ The website's model (`lib/product-images.ts`, `lib/server/backend/product-galler
 | S7  | Phone on customer orders                   | Logged-in checkout needs an email and doesn't check the phone                         | M0b (API and website checkout)                                        |
 | S8  | Delivered is final                         | `PATCH /orders/:id` can change a delivered order                                      | API check + trigger (M0b)                                             |
 | S9  | Delete my account                          | No `DELETE /api/account`, `users.disabled_at`, `/account/delete`, privacy-policy text | M0c                                                                   |
-| S10 | Push                                       | No tables, endpoints, sender or event hooks; no test mock                             | M0d (needs `EXPO_ACCESS_TOKEN` in production)                         |
-| S11 | WhatsApp Confirm-only                      | The template and code have a second button                                            | M0e (needs Meta's approval)                                           |
+| S10 | Push                                       | Done: tables, endpoints, sender, event hooks and the test mock (PRs #31 and #33)      | M0d, live; sends once `EXPO_ACCESS_TOKEN` is set in production        |
+| S11 | WhatsApp Confirm-only                      | Done: one Confirm button, template `order_confirmation_v2` (PR #33)                   | M0e, live; the template is approved                                   |
 | S12 | Links open the app                         | No `apple-app-site-association`; `assetlinks.json` is `[]`                            | M0f (needs domain, Team ID, Play SHA-256)                             |
 | S13 | Picture files used by orders (recommended) | Deleting a picture can break order, cart and wishlist thumbnails                      | Follow-up S1 in API_CONTRACT; the app shows the placeholder meanwhile |
 
@@ -153,7 +153,7 @@ The website's model (`lib/product-images.ts`, `lib/server/backend/product-galler
 | O8  | Shop pin, outlet street addresses | `STORE_PIN` is a placeholder; outlet pins unconfirmed; no street addresses                                     | Owner; the app shows only what is stored meanwhile                     |
 | O9  | Supabase Auth switches            | The live sign-up and confirm-email values aren't visible from the repo                                         | Read only, YOU_MUST_DO section 3                                       |
 | O10 | Store material                    | Listings, screenshots, privacy forms, App Review demo account                                                  | YOU_MUST_DO section 7 (the developer drafts the text)                  |
-| O11 | WhatsApp template                 | Meta must approve the one-button template                                                                      | Owner submits it in Meta (M0e)                                         |
+| O11 | WhatsApp template                 | Done: Meta approved `order_confirmation_v2`                                                                    | Keep the older `order_confirmation` approved for a rollback            |
 
 ### Unclear
 

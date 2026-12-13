@@ -4,7 +4,8 @@
 //   Android Keystore), never in MMKV, logs or crash reports;
 // - refreshed 60 s before it expires, one refresh at a time (refresh tokens rotate);
 // - a refresh the server refuses (401) logs the customer out on this phone.
-// Guest order tokens live here too, keyed by order id. The login screens arrive in M4.
+// Guest order tokens live here too, keyed by order id, with the list of the guest orders placed on this
+// phone (newest first, at most 20), which push registration sends (src/push/register.ts).
 import * as SecureStore from 'expo-secure-store';
 
 import { apiBaseUrl, appHeaders, timedFetch } from '@/api/http';
@@ -152,8 +153,31 @@ function guestKey(orderId: string | number): string {
   return `guest.${id}`;
 }
 
+/** The most guest orders one push registration may link (the server's MAX_GUEST_ORDERS). */
+export const MAX_GUEST_ORDERS = 20;
+const GUEST_INDEX = 'guest.index';
+const ORDER_ID = /^[1-9]\d{0,17}$/;
+
+async function guestIndex(): Promise<string[]> {
+  try {
+    const list: unknown = JSON.parse((await SecureStore.getItemAsync(GUEST_INDEX, OPTIONS)) ?? '[]');
+    return Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string' && ORDER_ID.test(id)) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeGuestIndex(ids: string[]): Promise<void> {
+  await SecureStore.setItemAsync(GUEST_INDEX, JSON.stringify(ids.slice(0, MAX_GUEST_ORDERS)), OPTIONS);
+}
+
 export function saveGuestToken(orderId: string | number, token: string): Promise<void> {
-  return SecureStore.setItemAsync(guestKey(orderId), token, OPTIONS);
+  const key = guestKey(orderId);
+  return (async () => {
+    await SecureStore.setItemAsync(key, token, OPTIONS);
+    const id = String(orderId);
+    if (ORDER_ID.test(id)) await writeGuestIndex([id, ...(await guestIndex()).filter((entry) => entry !== id)]);
+  })();
 }
 
 export function getGuestToken(orderId: string | number): Promise<string | null> {
@@ -161,7 +185,23 @@ export function getGuestToken(orderId: string | number): Promise<string | null> 
 }
 
 export function deleteGuestToken(orderId: string | number): Promise<void> {
-  return SecureStore.deleteItemAsync(guestKey(orderId), OPTIONS);
+  const key = guestKey(orderId);
+  return (async () => {
+    await SecureStore.deleteItemAsync(key, OPTIONS);
+    const id = String(orderId);
+    const index = await guestIndex();
+    if (index.includes(id)) await writeGuestIndex(index.filter((entry) => entry !== id));
+  })();
+}
+
+/** The guest orders placed on this phone with their tokens, newest first (at most 20). */
+export async function listGuestOrders(): Promise<{ orderId: string; guestToken: string }[]> {
+  const orders: { orderId: string; guestToken: string }[] = [];
+  for (const orderId of await guestIndex()) {
+    const guestToken = await getGuestToken(orderId);
+    if (guestToken && guestToken.length <= 100) orders.push({ orderId, guestToken });
+  }
+  return orders;
 }
 
 /** Tests only: forget the in-memory copy so the next call reads secure-store again. */

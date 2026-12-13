@@ -9,6 +9,7 @@ import type { Breadcrumb, ErrorEvent } from '@sentry/react-native';
 
 import { ApiError, failureKind, NetworkError } from '@/api/errors';
 import { env } from '@/config/env';
+import { withoutPushTokens } from '@/push/token';
 
 const FILTERED = '[Filtered]';
 
@@ -29,9 +30,9 @@ const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 // Pakistani numbers as people type them: 03001234567, 0300-1234567, +92 300 1234567, 923001234567.
 const PHONE = /(?:\+?92[\s-]?|0)3\d{2}[\s-]?\d{7}\b/g;
 
-/** Free text with email addresses and phone numbers masked. */
+/** Free text with email addresses and phone numbers masked, and push tokens cut to their first 4 characters. */
 export function scrubText(text: string): string {
-  return text.replace(EMAIL, FILTERED).replace(PHONE, FILTERED);
+  return withoutPushTokens(text.replace(EMAIL, FILTERED).replace(PHONE, FILTERED));
 }
 
 /** A URL without its query and fragment (`?search=`, `#t=<guest token>`). */

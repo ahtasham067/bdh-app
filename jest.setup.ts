@@ -86,3 +86,56 @@ jest.mock('react-native-reanimated', () => {
 }
 
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
+
+// expo-notifications: the permission, the push token, the tap that launched the app and the listeners,
+// in memory (src/test/push.ts types them for the tests).
+jest.mock('expo-notifications', () => {
+  const fresh = () => ({
+    permission: { status: 'undetermined', granted: false, canAskAgain: true, expires: 'never' } as Record<string, unknown>,
+    answer: { status: 'denied', granted: false, canAskAgain: true, expires: 'never' } as Record<string, unknown>,
+    token: 'ExponentPushToken[test-phone-0001]',
+    tokenError: null as Error | null,
+    last: null as unknown,
+  });
+  type MockListener = (mockValue: unknown) => void;
+  const state = fresh();
+  const listeners = { token: new Set<MockListener>(), response: new Set<MockListener>(), received: new Set<MockListener>() };
+  const subscribe = (set: Set<MockListener>) =>
+    jest.fn((listener: MockListener) => {
+      set.add(listener);
+      return { remove: () => set.delete(listener) };
+    });
+  return {
+    AndroidImportance: { UNKNOWN: 0, UNSPECIFIED: 1, NONE: 2, MIN: 3, LOW: 4, DEFAULT: 5, HIGH: 6, MAX: 7 },
+    IosAuthorizationStatus: { NOT_DETERMINED: 0, DENIED: 1, AUTHORIZED: 2, PROVISIONAL: 3, EPHEMERAL: 4 },
+    DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
+    setNotificationChannelAsync: jest.fn(async () => null),
+    getPermissionsAsync: jest.fn(async () => state.permission),
+    requestPermissionsAsync: jest.fn(async () => {
+      state.permission = state.answer;
+      return state.permission;
+    }),
+    getExpoPushTokenAsync: jest.fn(async () => {
+      if (state.tokenError) throw state.tokenError;
+      return { type: 'expo', data: state.token };
+    }),
+    addPushTokenListener: subscribe(listeners.token),
+    addNotificationResponseReceivedListener: subscribe(listeners.response),
+    addNotificationReceivedListener: subscribe(listeners.received),
+    getLastNotificationResponse: jest.fn(() => state.last),
+    clearLastNotificationResponse: jest.fn(() => {
+      state.last = null;
+    }),
+    setNotificationHandler: jest.fn(),
+    scheduleNotificationAsync: jest.fn(async () => 'local-notification'),
+    __state: state,
+    __reset: () => {
+      Object.assign(state, fresh());
+      for (const set of Object.values(listeners)) set.clear();
+      jest.clearAllMocks();
+    },
+    __emitToken: (data: string) => listeners.token.forEach((listener) => listener({ type: 'android', data })),
+    __emitResponse: (response: unknown) => listeners.response.forEach((listener) => listener(response)),
+    __emitReceived: (notification: unknown) => listeners.received.forEach((listener) => listener(notification)),
+  };
+});

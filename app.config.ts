@@ -3,6 +3,8 @@
 // - EXPO_PUBLIC_APP_ENV: development | preview | production (cleartext HTTP only in development)
 // - EXPO_PUBLIC_API_BASE_URL: the site (the test stack in development); https outside development
 // - SENTRY_ORG, SENTRY_PROJECT (+ SENTRY_AUTH_TOKEN as an EAS secret): source maps at build time
+// - GOOGLE_SERVICES_JSON: an EAS file variable, the path of Firebase's google-services.json, so Android
+//   can get push tokens (FCM). Without it the build still works, but gets no push token.
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 /** The Expo project's id, printed by `eas init` (not a secret). Empty until the owner links the project. */
@@ -66,6 +68,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         backgroundColor: NAVY,
       },
       predictiveBackGestureEnabled: false,
+      // Firebase only delivers Android's pushes (FCM): no other Firebase SDK (NON_FUNCTIONAL "Notifications").
+      ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
     },
     plugins: [
       'expo-router',
@@ -74,6 +78,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       'expo-image',
       'expo-web-browser',
       ['expo-build-properties', { android: { usesCleartextTraffic: env === 'development' } }],
+      // Order updates (M5): the status-bar icon (white letters, tinted navy) and the channel every push
+      // names; the app creates it as "Order updates", importance high (src/push/permission.ts).
+      ['expo-notifications', { icon: './assets/notification-icon.png', color: NAVY, defaultChannel: 'order-updates' }],
       [
         '@sentry/react-native/expo',
         {

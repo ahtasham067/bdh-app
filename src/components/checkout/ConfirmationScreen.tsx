@@ -4,7 +4,8 @@
 // payment, the server's bill, then what to do next. A guest's order is read with its link's token,
 // kept in the phone's secure store only (never in a URL here, a log or a crash report); Copy link puts
 // the website's link to this page on the clipboard. A customer's is read with their session. The order
-// itself is drawn by OrderView (shared with My orders' order details).
+// itself is drawn by OrderView (shared with My orders' order details). After the first order placed on
+// this phone, the notification explainer asks about order updates (NotificationExplainer).
 import { router, useLocalSearchParams } from 'expo-router';
 import { Package } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -18,6 +19,7 @@ import { useSessionStatus } from '@/auth/useSession';
 import { useOrder } from '@/checkout/hooks';
 import { ScreenHeader } from '@/components/AppHeader';
 import { OrderView } from '@/components/orders/OrderView';
+import { NotificationExplainer } from '@/components/push/NotificationExplainer';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -82,6 +84,7 @@ export function ConfirmationScreen() {
           </View>
         )}
       </ScrollView>
+      {order.data ? <NotificationExplainer /> : null}
     </Screen>
   );
 }

@@ -1,10 +1,10 @@
 // The Account tab (designs 28-account and 28b-account-logged-out; SCREENS_AND_FLOWS "Account"): the
 // website header's Account menu and its footer's links. Logged in: the customer's name and contact
-// details, then Account (My orders, Wishlist, Change password, Log out), Shop, Help and Delete account.
-// Logged out: "Log in to see your orders" with Log in and Create account, then Wishlist, Shop and Help.
-// (Notifications is M5: its row comes with its screen.)
+// details, then Account (My orders, Wishlist, Change password, Notifications, Log out), Shop, Help and
+// Delete account. Logged out: "Log in to see your orders" with Log in and Create account, then Wishlist
+// and Notifications (this phone's guest-order updates), Shop and Help.
 import { router } from 'expo-router';
-import { BookOpen, CircleHelp, Heart, Info, Lock, LogOut, Package, Phone, RotateCcw, ShieldCheck, Star, Store, UserRoundX } from 'lucide-react-native';
+import { Bell, BookOpen, CircleHelp, Heart, Info, Lock, LogOut, Package, Phone, RotateCcw, ShieldCheck, Star, Store, UserRoundX } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -38,6 +38,7 @@ export function AccountScreen() {
   };
 
   const wishlist = <MenuRow icon={<Heart {...ICON} />} label="Wishlist" right={wishlistCount} onPress={() => router.push('/wishlist')} />;
+  const notifications = <MenuRow icon={<Bell {...ICON} />} label="Notifications" onPress={() => router.push('/notifications')} />;
 
   return (
     <Screen header={<ScreenHeader title="Account" />} testID="screen-account">
@@ -50,6 +51,7 @@ export function AccountScreen() {
               <MenuRow icon={<Package {...ICON} />} label="My orders" onPress={() => router.push('/orders')} />
               {wishlist}
               <MenuRow icon={<Lock {...ICON} />} label="Change password" onPress={() => router.push('/change-password')} />
+              {notifications}
               <MenuRow
                 icon={<LogOut {...ICON} />}
                 label={leaving ? 'Logging out...' : 'Log out'}
@@ -67,7 +69,10 @@ export function AccountScreen() {
               <Button label="Log in" tone="navy" size="lg" block onPress={() => router.push('/login')} />
               <Button label="Create account" tone="outline" size="lg" block onPress={() => router.push('/register')} />
             </View>
-            <MenuList>{wishlist}</MenuList>
+            <MenuList>
+              {wishlist}
+              {notifications}
+            </MenuList>
           </>
         )}
         <MenuLabel>Shop</MenuLabel>

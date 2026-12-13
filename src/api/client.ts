@@ -14,6 +14,7 @@ import type { paths } from '@/api/schema';
 import { clearSession, getAccessToken, refreshSession } from '@/auth/session';
 import { env } from '@/config/env';
 import { addApiBreadcrumb } from '@/observability/sentry';
+import { withoutPushTokens } from '@/push/token';
 
 function withHeaders(request: Request, token: string | null): Request {
   const headers = new Headers(request.headers);
@@ -32,8 +33,9 @@ const PRIVATE_PATHS = /^\/api\/(auth|me|orders|addresses|account|payments|push)\
 /** One line in the Metro console (development only): what failed and why. */
 async function devLog(request: Request, path: string, outcome: Response | NetworkError) {
   if (!devConsole) return;
+  const url = withoutPushTokens(request.url); // DELETE /api/push/devices/<token>
   if (outcome instanceof NetworkError) {
-    console.log(`[api] ${request.method} ${request.url} -> no answer (${outcome.kind}). Is the website's test stack running and reachable? (npm run lan)`);
+    console.log(`[api] ${request.method} ${url} -> no answer (${outcome.kind}). Is the website's test stack running and reachable? (npm run lan)`);
     return;
   }
   let excerpt = '';
@@ -44,7 +46,7 @@ async function devLog(request: Request, path: string, outcome: Response | Networ
       excerpt = '';
     }
   }
-  console.log(`[api] ${request.method} ${request.url} -> HTTP ${outcome.status}${excerpt ? ` ${excerpt}` : ''}`);
+  console.log(`[api] ${request.method} ${url} -> HTTP ${outcome.status}${excerpt ? ` ${excerpt}` : ''}`);
 }
 
 async function codeOf(response: Response): Promise<string | undefined> {
@@ -62,7 +64,7 @@ type Auth = 'none' | 'session' | 'password';
 
 async function send(request: Request, auth: Auth): Promise<Response> {
   apiBaseUrl(); // throws ConfigError when the build has no API address
-  const path = pathOf(request.url);
+  const path = withoutPushTokens(pathOf(request.url)); // a push token in the path is never reported whole
   const token = auth === 'none' ? null : await getAccessToken();
   const spare = token ? request.clone() : null; // the body can be sent only once
 
@@ -122,7 +124,7 @@ export async function call<T>(pending: Promise<{ data?: T; error?: unknown; resp
   if (response.ok) return data as T;
   throw new ApiError({
     status: response.status,
-    path: pathOf(response.url),
+    path: withoutPushTokens(pathOf(response.url)),
     body: error ?? null,
     retryAfter: parseRetryAfter(response.headers.get('Retry-After')),
   });

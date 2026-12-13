@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
+import { targetSlop } from '@/components/ui/target';
 import { colors } from '@/theme/tokens';
 
 export interface IconButtonProps {
@@ -37,7 +38,7 @@ export function IconButton({
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled, ...accessibilityState }}
-      hitSlop={Math.max(0, (48 - size) / 2)}
+      hitSlop={targetSlop(size)}
       testID={testID}
       style={({ pressed }) => [
         styles.base,

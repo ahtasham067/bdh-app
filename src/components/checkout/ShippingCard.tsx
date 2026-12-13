@@ -4,7 +4,7 @@
 // Remove; an address without a listed city asks for one), "City *" from the courier's list, "Address *",
 // and "Save this address to my account" with "Name it" (at most 5). Each field says what is wrong under it.
 import { router } from 'expo-router';
-import { X } from 'lucide-react-native';
+import X from 'lucide-react-native/icons/x';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { MAX_SAVED_ADDRESSES, type SavedAddress } from '@/api/checkout';

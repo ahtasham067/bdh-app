@@ -4,7 +4,8 @@
 // when the shop still sets it, the courier parcel with Track, the total and View details. Logged out:
 // Log in, then back here. Offline: the last list loaded (saved 3 days), with when it was saved.
 import { router } from 'expo-router';
-import { ChevronDown, Package } from 'lucide-react-native';
+import ChevronDown from 'lucide-react-native/icons/chevron-down';
+import Package from 'lucide-react-native/icons/package';
 import { useEffect } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 

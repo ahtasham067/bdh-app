@@ -36,3 +36,38 @@ test('Firebase’s google-services.json only from the EAS file variable, and no 
   const names = (config().plugins ?? []).map((entry) => (Array.isArray(entry) ? entry[0] : entry));
   expect(names.filter((name) => String(name).includes('firebase'))).toEqual([]);
 });
+
+describe('release builds refuse an unsafe or missing site address', () => {
+  test.each(['preview', 'production'])('%s: no address, or an http one, stops the build', (appEnv) => {
+    expect(() => config({ EXPO_PUBLIC_APP_ENV: appEnv, EXPO_PUBLIC_API_BASE_URL: undefined })).toThrow(/must be an https address for/);
+    expect(() => config({ EXPO_PUBLIC_APP_ENV: appEnv, EXPO_PUBLIC_API_BASE_URL: '  ' })).toThrow(/must be an https address for/);
+    expect(() => config({ EXPO_PUBLIC_APP_ENV: appEnv, EXPO_PUBLIC_API_BASE_URL: 'http://www.example.com' })).toThrow(/EAS environment variable of the "/);
+    expect(config({ EXPO_PUBLIC_APP_ENV: appEnv, EXPO_PUBLIC_API_BASE_URL: 'https://www.example.com' }).name).toBe('BDH');
+  });
+
+  test('development may use the local test stack over http', () => {
+    expect(config({ EXPO_PUBLIC_APP_ENV: 'development', EXPO_PUBLIC_API_BASE_URL: 'http://192.168.1.20:3100' }).name).toBe('BDH');
+  });
+
+  test('an unknown app environment stops the build', () => {
+    expect(() => config({ EXPO_PUBLIC_APP_ENV: 'staging' })).toThrow(/must be development, preview or production/);
+  });
+
+  test('cleartext HTTP is allowed in development builds only', () => {
+    const cleartext = (appEnv: string) =>
+      (
+        plugin(config({ EXPO_PUBLIC_APP_ENV: appEnv, EXPO_PUBLIC_API_BASE_URL: 'https://www.example.com' }), 'expo-build-properties')![1].android as {
+          usesCleartextTraffic: boolean;
+        }
+      ).usesCleartextTraffic;
+    expect(cleartext('development')).toBe(true);
+    expect(cleartext('preview')).toBe(false);
+    expect(cleartext('production')).toBe(false);
+  });
+});
+
+test('EAS Update: the project’s update URL and the fingerprint runtime version', () => {
+  const expo = config();
+  expect(expo.updates).toEqual({ url: `https://u.expo.dev/${expo.extra?.eas?.projectId}` });
+  expect(expo.runtimeVersion).toEqual({ policy: 'fingerprint' });
+});

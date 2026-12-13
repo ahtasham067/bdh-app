@@ -2,3 +2,6 @@
 process.env.EXPO_PUBLIC_APP_ENV = 'development';
 process.env.EXPO_PUBLIC_API_BASE_URL = 'http://127.0.0.1:3100';
 process.env.EXPO_PUBLIC_SENTRY_DSN = '';
+// RNTL's own cleanup after each test is turned off: jest.setup.ts audits the rendered screen's
+// accessibility first, then cleans up.
+process.env.RNTL_SKIP_AUTO_CLEANUP = 'true';

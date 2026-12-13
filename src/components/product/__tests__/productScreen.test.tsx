@@ -125,7 +125,11 @@ test('no picture: the placeholder, no hint and nothing to open', async () => {
 function OpenButton({ onAdded }: { onAdded: () => void }) {
   const open = useOpenOptions();
   return (
-    <Pressable accessibilityRole="button" onPress={() => open({ product: { ...pencil, colors: pencil.colors!.slice(0, 2) }, onAdded })}>
+    <Pressable
+      accessibilityRole="button"
+      style={{ minHeight: 48 }}
+      onPress={() => open({ product: { ...pencil, colors: pencil.colors!.slice(0, 2) }, onAdded })}
+    >
       <Text>Open options</Text>
     </Pressable>
   );

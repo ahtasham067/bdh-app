@@ -13,6 +13,7 @@ import { TagIcon } from '@/components/ink/icons';
 import { sizedPicture } from '@/components/product/pictureSize';
 import { Screen } from '@/components/Screen';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { MIN_TARGET } from '@/components/ui/target';
 import { LoadError, OfflineNothing } from '@/components/ui/States';
 import { brandPath, type BrandSummary } from '@/lib/brands';
 import { useOnline } from '@/offline/network';
@@ -105,7 +106,7 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingTop: 12, paddingBottom: 24, gap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   cell: { width: '48.5%', flexGrow: 1, maxWidth: '50%' },
-  tile: { alignItems: 'center', gap: 8, backgroundColor: colors.surface, borderRadius: 22, padding: 14 },
+  tile: { alignItems: 'center', gap: 8, minHeight: MIN_TARGET, backgroundColor: colors.surface, borderRadius: 22, padding: 14 },
   pressed: { backgroundColor: colors.skySoft },
   mark: { width: 56, height: 56, borderRadius: 999, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   logoMark: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },

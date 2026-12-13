@@ -25,11 +25,11 @@ interface SearchFieldProps {
 export type SearchFieldRef = ComponentRef<typeof TextInput>;
 
 export const SearchField = forwardRef<SearchFieldRef, SearchFieldProps>(function SearchField(
-  { value, onChangeText, onSubmit, autoFocus, height = 46, placeholder = PLACEHOLDER, style, testID },
+  { value, onChangeText, onSubmit, autoFocus, height = 48, placeholder = PLACEHOLDER, style, testID },
   ref,
 ) {
   return (
-    <View style={[styles.pill, { height }, style]}>
+    <View style={[styles.pill, { minHeight: height }, style]}>
       <TextInput
         ref={ref}
         value={value}
@@ -51,7 +51,7 @@ export const SearchField = forwardRef<SearchFieldRef, SearchFieldProps>(function
           <CloseIcon size={18} color={colors.navy} />
         </IconButton>
       ) : null}
-      <Pressable onPress={onSubmit} accessibilityRole="button" accessibilityLabel="Search" style={[styles.go, { height }]}>
+      <Pressable onPress={onSubmit} accessibilityRole="button" accessibilityLabel="Search" style={[styles.go, { minHeight: height }]}>
         <SearchIcon size={20} color={colors.surface} strokeWidth={2.2} />
       </Pressable>
     </View>
@@ -61,9 +61,15 @@ export const SearchField = forwardRef<SearchFieldRef, SearchFieldProps>(function
 /** The same pill as a button: Home's header search, which opens the Search tab. */
 export function SearchButton({ onPress, height = 48 }: { onPress: () => void; height?: number }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="search" accessibilityLabel="Search products" style={[styles.pill, { height }]} testID="home-search">
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="search"
+      accessibilityLabel="Search products"
+      style={[styles.pill, { minHeight: height }]}
+      testID="home-search"
+    >
       <Text style={[styles.input, styles.placeholder]}>{PLACEHOLDER}</Text>
-      <View style={[styles.go, { height, width: 56 }]}>
+      <View style={[styles.go, { minHeight: height, width: 56 }]}>
         <SearchIcon size={22} color={colors.surface} strokeWidth={2.2} />
       </View>
     </Pressable>
@@ -74,5 +80,13 @@ const styles = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', borderRadius: 999, backgroundColor: colors.surface, paddingLeft: 18, overflow: 'hidden' },
   input: { flex: 1, ...font(500), fontSize: 16, color: colors.navy, paddingVertical: 0 },
   placeholder: { color: colors.inkMuted },
-  go: { width: 52, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center', borderTopRightRadius: 999, borderBottomRightRadius: 999 },
+  go: {
+    width: 52,
+    alignSelf: 'stretch',
+    backgroundColor: colors.navy,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderTopRightRadius: 999,
+    borderBottomRightRadius: 999,
+  },
 });

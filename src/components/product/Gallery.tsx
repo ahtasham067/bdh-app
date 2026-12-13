@@ -4,7 +4,9 @@
 // (none on one that failed or isn't saved offline), and a tap opens the large view. The cover loads
 // first and the next one once it has; the others as they are swiped near.
 import { Image } from 'expo-image';
-import { ChevronLeft, ChevronRight, ZoomIn } from 'lucide-react-native';
+import ChevronLeft from 'lucide-react-native/icons/chevron-left';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import ZoomIn from 'lucide-react-native/icons/zoom-in';
 import { useCallback, useState } from 'react';
 import {
   FlatList,
@@ -27,6 +29,7 @@ import { sizedPicture } from '@/components/product/pictureSize';
 import { ProductImage } from '@/components/product/ProductImage';
 import { IconButton } from '@/components/ui/IconButton';
 import { galleryUrls } from '@/lib/product-images';
+import { connectionIsExpensive } from '@/offline/network';
 import { font } from '@/theme/fonts';
 import { alpha, colors } from '@/theme/tokens';
 
@@ -48,6 +51,12 @@ const MAX_ZOOM = 4;
 /** A sideways swipe this long moves the large view to the next or previous picture. */
 const SWIPE = 60;
 
+/** Saves the next picture at the gallery's size, unless the connection costs data (then it loads on swipe). */
+export function prefetchNextPicture(next: string | undefined, width: number): void {
+  if (!next || width <= 0 || connectionIsExpensive()) return;
+  void Image.prefetch(sizedPicture(next, width), 'memory-disk').catch(() => {});
+}
+
 export function Gallery({ name, category, image, images }: GalleryProps) {
   const urls = galleryUrls({ image, images });
   const count = urls.length;
@@ -64,13 +73,7 @@ export function Gallery({ name, category, image, images }: GalleryProps) {
     if (index !== active) setActive(index);
   };
   // The next picture loads once this one has.
-  const loaded = useCallback(
-    (index: number) => {
-      const next = urls[index + 1];
-      if (next && width > 0) void Image.prefetch(sizedPicture(next, width), 'memory-disk').catch(() => {});
-    },
-    [urls, width],
-  );
+  const loaded = useCallback((index: number) => prefetchNextPicture(urls[index + 1], width), [urls, width]);
 
   if (count === 0) {
     return (

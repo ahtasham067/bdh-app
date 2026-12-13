@@ -44,6 +44,7 @@ jest.mock('@sentry/react-native', () => ({
   captureException: jest.fn(() => 'event-id'),
   captureMessage: jest.fn(() => 'event-id'),
   setUser: jest.fn(),
+  setTags: jest.fn(),
 }));
 
 // Nitro is "ready" under Jest, so the stores use the MMKV stand-in above (src/storage/kv.ts).
@@ -138,4 +139,16 @@ jest.mock('expo-notifications', () => {
     __emitResponse: (response: unknown) => listeners.response.forEach((listener) => listener(response)),
     __emitReceived: (notification: unknown) => listeners.received.forEach((listener) => listener(notification)),
   };
+});
+
+// Accessibility (NON_FUNCTIONAL "Accessibility", TEST_PLAN "Accessibility"): after every test that
+// rendered a screen, each control a screen reader reaches must have a name, a role and a 48 × 48 touch
+// target (src/test/a11y.ts). Then the rendered tree is cleaned up (RNTL's auto cleanup is off,
+// jest.env.ts, so the audit sees the screen as the test left it).
+afterEach(async () => {
+  const { cleanup } = jest.requireActual<typeof import('@testing-library/react-native')>('@testing-library/react-native');
+  const { renderedA11yProblems } = jest.requireActual<typeof import('@/test/a11y')>('@/test/a11y');
+  const problems = renderedA11yProblems();
+  await cleanup();
+  expect(problems).toEqual([]);
 });

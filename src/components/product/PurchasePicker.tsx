@@ -10,6 +10,7 @@ import type { Purchase } from '@/components/product/usePurchase';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { Stepper } from '@/components/ui/Stepper';
+import { targetSlop } from '@/components/ui/target';
 import { Pill } from '@/components/ui/Tag';
 import { listingPrice, listingUnitText, offerName, offersOf, unitName, unitsAvailable, stockLimitMessage } from '@/lib/client/purchase';
 import { formatCurrency } from '@/lib/currency';
@@ -190,6 +191,7 @@ export function PickerChoices({ purchase, layout = 'page' }: { purchase: Purchas
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
                   accessibilityLabel={option.name}
+                  hitSlop={targetSlop(44)}
                   style={[styles.swatch, on && styles.swatchOn]}
                 >
                   <View style={[styles.dot, { backgroundColor: option.hex }]} />

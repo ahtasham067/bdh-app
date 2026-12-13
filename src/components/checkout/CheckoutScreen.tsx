@@ -8,7 +8,8 @@
 // waits with the cart's message.
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { RefreshCw, WifiOff } from 'lucide-react-native';
+import RefreshCw from 'lucide-react-native/icons/refresh-cw';
+import WifiOff from 'lucide-react-native/icons/wifi-off';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

@@ -19,6 +19,7 @@ import { WishlistHeart } from '@/components/product/WishlistHeart';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Tag } from '@/components/ui/Tag';
+import { MIN_TARGET, targetSlop } from '@/components/ui/target';
 import { brandPath } from '@/lib/brands';
 import {
   cartItemFor,
@@ -164,22 +165,19 @@ export function ProductCard({ product, index = 0, layout = 'grid', details, seco
       />
     ) : null;
 
+  // "PENS · DOLLAR": the brand is a link inside the line (an inline link takes the line's height).
   const meta = (
-    <View style={styles.meta}>
-      <Text style={layout === 'list' ? styles.metaList : type.caps} numberOfLines={1}>
-        {category || 'General'}
-      </Text>
+    <Text style={layout === 'list' ? styles.metaList : type.caps} numberOfLines={1}>
+      {category || 'General'}
       {brand ? (
         <>
-          <Text style={layout === 'list' ? styles.metaList : type.caps}> · </Text>
-          <Pressable onPress={() => router.push(brandPath(brand.slug) as `/brands/${string}`)} accessibilityRole="link" hitSlop={8}>
-            <Text style={[layout === 'list' ? styles.metaList : type.caps, styles.brand]} numberOfLines={1}>
-              {brand.name}
-            </Text>
-          </Pressable>
+          {' · '}
+          <Text style={styles.brand} onPress={() => router.push(brandPath(brand.slug) as `/brands/${string}`)} accessibilityRole="link">
+            {brand.name}
+          </Text>
         </>
       ) : null}
-    </View>
+    </Text>
   );
 
   const showInCartTag = !cart.soldOut && cart.choice && cart.inCartUnits > 0;
@@ -193,7 +191,7 @@ export function ProductCard({ product, index = 0, layout = 'grid', details, seco
     return (
       <View style={[styles.row, style]} testID={`product-row-${id}`}>
         <View>
-          <Pressable onPress={open} accessibilityRole="link" accessibilityLabel={name}>
+          <Pressable onPress={open} accessibilityRole="link" accessibilityLabel={name} style={styles.wellLink}>
             <ProductImage
               name={name}
               category={category}
@@ -214,7 +212,7 @@ export function ProductCard({ product, index = 0, layout = 'grid', details, seco
         <View style={styles.rowBody}>
           {meta}
           {showInCartTag ? <Tag label={`${cart.inCartUnits} in cart`} tone="navy" /> : null}
-          <Pressable onPress={open} accessibilityRole="link">
+          <Pressable onPress={open} accessibilityRole="link" hitSlop={targetSlop(NAME_LINE)} style={styles.rowName}>
             <Text style={type.name} numberOfLines={2}>
               {name}
             </Text>
@@ -252,8 +250,8 @@ export function ProductCard({ product, index = 0, layout = 'grid', details, seco
       <WishlistHeart product={{ id, name, slug: product.slug, image }} style={styles.heart} />
       <View style={styles.body}>
         {meta}
-        <Pressable onPress={open} accessibilityRole="link">
-          <Text style={[type.name, styles.name]} numberOfLines={2}>
+        <Pressable onPress={open} accessibilityRole="link" hitSlop={targetSlop(CARD_NAME)} style={styles.name}>
+          <Text style={type.name} numberOfLines={2}>
             {name}
           </Text>
         </Pressable>
@@ -278,10 +276,14 @@ function SoldOutVeil() {
   );
 }
 
+const CARD_NAME = 40;
+const NAME_LINE = type.name.lineHeight ?? 20;
+
 const styles = StyleSheet.create({
   card: { flex: 1, borderRadius: 22, overflow: 'hidden', ...shadowCard },
   rail: { width: 160, flex: 0 },
-  wellBox: { marginTop: 8, marginHorizontal: 8, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.surface },
+  wellBox: { marginTop: 8, marginHorizontal: 8, minHeight: MIN_TARGET, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.surface },
+  wellLink: { minHeight: MIN_TARGET },
   well: { aspectRatio: 5 / 4, width: '100%' },
   disc: { position: 'absolute', top: 16, left: 16 },
   heart: { position: 'absolute', top: 10, right: 10 },
@@ -297,10 +299,11 @@ const styles = StyleSheet.create({
     backgroundColor: alpha(colors.skySoft, 0.6),
   },
   body: { flex: 1, padding: 10, gap: 4 },
-  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', overflow: 'hidden' },
   metaList: { ...font(600), fontSize: 13, lineHeight: 18, color: colors.inkMuted },
   brand: { color: colors.inkSoft, ...font(800) },
-  name: { minHeight: 40 },
+  // Two lines' room on a card; a row's name is at least one line. Taps reach 48 with a hitSlop.
+  name: { minHeight: CARD_NAME },
+  rowName: { minHeight: NAME_LINE },
   bottom: { marginTop: 'auto', gap: 6, paddingTop: 2 },
   button: { marginTop: 6 },
   inCart: {
@@ -308,7 +311,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    height: 44,
+    minHeight: 44,
     borderRadius: 999,
     borderWidth: 1.5,
     borderColor: colors.navy,

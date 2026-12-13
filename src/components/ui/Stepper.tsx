@@ -1,6 +1,7 @@
 // The quantity stepper (app.js stepper(); the website's QuantityStepper): − value + in a navy rim,
 // 46 high, 44 pt buttons; each end disabled at its limit.
-import { Minus, Plus } from 'lucide-react-native';
+import Minus from 'lucide-react-native/icons/minus';
+import Plus from 'lucide-react-native/icons/plus';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { IconButton } from '@/components/ui/IconButton';
@@ -47,7 +48,7 @@ const styles = StyleSheet.create({
   box: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 46,
+    minHeight: 46,
     borderRadius: 999,
     borderWidth: 1.5,
     borderColor: colors.navy,

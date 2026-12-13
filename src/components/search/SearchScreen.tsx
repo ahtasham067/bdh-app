@@ -5,7 +5,7 @@
 // suggestions and the results to that choice. Offline, the suggestions are off; the results come from
 // the lists saved on the phone. No recent searches (the website has none).
 import { router, useFocusEffect } from 'expo-router';
-import { Store } from 'lucide-react-native';
+import Store from 'lucide-react-native/icons/store';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -20,6 +20,7 @@ import { Screen } from '@/components/Screen';
 import { SearchField, type SearchFieldRef } from '@/components/ui/SearchField';
 import { Sheet, type SheetHandle } from '@/components/ui/Sheet';
 import { Ring } from '@/components/ui/States';
+import { targetSlop } from '@/components/ui/target';
 import { brandPath } from '@/lib/brands';
 import type { ProductJson } from '@/lib/client/purchase';
 import { parseSearchTerm, scopedSearchHref, type SearchScope } from '@/lib/listing-query';
@@ -176,6 +177,7 @@ export function SearchScreen() {
                   onPress={() => sheet.current?.open()}
                   accessibilityRole="button"
                   accessibilityLabel={`Search in: ${scopeLabel}`}
+                  hitSlop={targetSlop(40)}
                   style={styles.scopeChip}
                 >
                   <Text style={styles.scopeText} numberOfLines={1}>
@@ -216,7 +218,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: 40,
+    minHeight: 40,
     paddingHorizontal: 14,
     borderRadius: 999,
     backgroundColor: colors.surface,

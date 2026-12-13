@@ -1,7 +1,8 @@
 // The Account tab's lists (screen.css .list/.li, screens-b.js menuRow): white cards of 56 dp rows, each
 // with its icon in a pink ring, the label, and on the right a chevron, an "opens outside" mark, a count,
 // or nothing (Log out). A small grey label names each group.
-import { ChevronRight, ExternalLink } from 'lucide-react-native';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import ExternalLink from 'lucide-react-native/icons/external-link';
 import { Children, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 

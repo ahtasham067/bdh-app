@@ -7,7 +7,7 @@
 // itself is drawn by OrderView (shared with My orders' order details). After the first order placed on
 // this phone, the notification explainer asks about order updates (NotificationExplainer).
 import { router, useLocalSearchParams } from 'expo-router';
-import { Package } from 'lucide-react-native';
+import Package from 'lucide-react-native/icons/package';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 

@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    height: 46,
+    minHeight: 46,
     paddingHorizontal: 14,
     borderRadius: 14,
     borderWidth: 1.5,

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { CloseIcon } from '@/components/ink/icons';
+import { targetSlop } from '@/components/ui/target';
 import { font } from '@/theme/fonts';
 import { colors } from '@/theme/tokens';
 
@@ -31,6 +32,7 @@ export function Chip({ label, onPress, selected = false, count, variant = 'plain
       accessibilityLabel={accessibilityLabel ?? (count !== undefined ? `${label}, ${count}` : label)}
       accessibilityState={{ selected }}
       testID={testID}
+      hitSlop={targetSlop(CHIP_HEIGHT)}
       style={({ pressed }) => [
         styles.chip,
         variant !== 'plain' && styles.borderless,
@@ -56,6 +58,7 @@ export function ActiveFilterChip({ name, value, onRemove }: { name: string; valu
       onPress={onRemove}
       accessibilityRole="button"
       accessibilityLabel={`Remove filter ${name}: ${value}`}
+      hitSlop={targetSlop(CHIP_HEIGHT)}
       style={({ pressed }) => [styles.chip, styles.on, styles.active, pressed && styles.activePressed]}
     >
       <Text style={styles.activeKey}>{name}:</Text>
@@ -76,12 +79,15 @@ export const chipStyles = StyleSheet.create({
   initial: { ...font(900), fontSize: 12, color: colors.navy },
 });
 
+/** The website's 44 px chips; a hitSlop takes taps on the rest of the 48 × 48 target. */
+const CHIP_HEIGHT = 44;
+
 const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    minHeight: 44,
+    minHeight: CHIP_HEIGHT,
     paddingHorizontal: 16,
     borderRadius: 999,
     backgroundColor: colors.surface,

@@ -5,6 +5,16 @@
 // - SENTRY_ORG, SENTRY_PROJECT (+ SENTRY_AUTH_TOKEN as an EAS secret): source maps at build time
 // - GOOGLE_SERVICES_JSON: an EAS file variable, the path of Firebase's google-services.json, so Android
 //   can get push tokens (FCM). Without it the build still works, but gets no push token.
+// - APP_LINKS_HOST: the production site's host (www.example.com) once it is decided. Set, the website's
+//   addresses open the app (Android App Links, iOS universal links); unset, they open in the browser.
+//   The website must answer for it too: APPLE_TEAM_ID (its apple-app-site-association) and the Play
+//   app-signing SHA-256 in public/.well-known/assetlinks.json.
+// Versions: `version` is the store version, changed by hand for each release; the build numbers
+// (android.versionCode, ios.buildNumber) live on EAS (eas.json appVersionSource "remote") and go up by
+// themselves on every preview and production build.
+// Updates: JavaScript-only fixes can go out by EAS Update to builds with the same runtime version,
+// which the `fingerprint` policy derives from everything native (a new native module or permission
+// means a new store build).
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 /** The Expo project's id, printed by `eas init` (not a secret). Empty until the owner links the project. */
@@ -17,6 +27,63 @@ const SKY = '#dcebf7';
 const SPLASH_TILE = 112;
 
 type AppEnv = 'development' | 'preview' | 'production';
+
+/**
+ * The website addresses that open the app: exactly the website's own list (bdh lib/server/app-links.ts,
+ * its apple-app-site-association), as path (exact) or pathPrefix (and everything below).
+ */
+export const APP_LINK_PATHS: { path?: string; pathPrefix?: string }[] = [
+  { path: '/' },
+  { path: '/products' },
+  { pathPrefix: '/products/' },
+  { pathPrefix: '/categories/' },
+  { pathPrefix: '/brands/' },
+  { pathPrefix: '/order-confirmation/' },
+  { path: '/reset-password' },
+  { path: '/cart' },
+  { path: '/wishlist' },
+  { path: '/orders' },
+  { path: '/contact' },
+];
+
+/**
+ * Permissions the app never uses, removed from what libraries and the template add: no files in shared
+ * storage, no biometrics (NON_FUNCTIONAL: later, if ever), and outside development no drawing over
+ * other apps (the developer menu's overlay).
+ */
+function blockedPermissions(env: AppEnv): string[] {
+  return [
+    'android.permission.READ_EXTERNAL_STORAGE',
+    'android.permission.WRITE_EXTERNAL_STORAGE',
+    'android.permission.USE_BIOMETRIC',
+    'android.permission.USE_FINGERPRINT',
+    ...(env === 'development' ? [] : ['android.permission.SYSTEM_ALERT_WINDOW']),
+  ];
+}
+
+/**
+ * iOS privacy manifest: the "required reason" APIs the app's native code uses, as the installed packages
+ * declare them in their own PrivacyInfo.xcprivacy (React Native, Expo modules). Apple doesn't read every
+ * library's file in a static CocoaPods build, so the app repeats them (docs.expo.dev/guides/apple-privacy).
+ * A test fails when an installed package declares one that is missing here. No tracking, no tracking
+ * domains; what the app collects is declared in App Store Connect (docs/release/PRIVACY_ANSWERS.md).
+ */
+export const PRIVACY_ACCESSED_APIS: { NSPrivacyAccessedAPIType: string; NSPrivacyAccessedAPITypeReasons: string[] }[] = [
+  { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1'] },
+  { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1', '0A2A.1', '3B52.1'] },
+  { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategorySystemBootTime', NSPrivacyAccessedAPITypeReasons: ['35F9.1'] },
+  { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryDiskSpace', NSPrivacyAccessedAPITypeReasons: ['E174.1', '85F4.1'] },
+];
+
+/** The production site's host for app links, or null while it isn't set. */
+function appLinksHost(): string | null {
+  const host = process.env.APP_LINKS_HOST?.trim().toLowerCase();
+  if (!host) return null;
+  if (!/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) {
+    throw new Error(`APP_LINKS_HOST must be a host name such as www.example.com, without https:// or a path (got "${host}").`);
+  }
+  return host;
+}
 
 function appEnv(): AppEnv {
   const value = process.env.EXPO_PUBLIC_APP_ENV?.trim() || 'development';
@@ -32,8 +99,9 @@ function checkApiBaseUrl(env: AppEnv): void {
   const url = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
   if (!url || !url.toLowerCase().startsWith('https://')) {
     throw new Error(
-      `EXPO_PUBLIC_API_BASE_URL must be an https address for ${env} builds. Set it in eas.json (build.${env}.env) once the ` +
-        'site address is decided (docs/spec/YOU_MUST_DO.md "Remaining open questions").',
+      `EXPO_PUBLIC_API_BASE_URL must be an https address for ${env} builds. Set it as an EAS environment variable of the ` +
+        `"${env}" environment (expo.dev, the project's Environment variables) once the site address is decided ` +
+        '(docs/spec/YOU_MUST_DO.md "Remaining open questions").',
     );
   }
 }
@@ -41,6 +109,7 @@ function checkApiBaseUrl(env: AppEnv): void {
 export default ({ config }: ConfigContext): ExpoConfig => {
   const env = appEnv();
   checkApiBaseUrl(env);
+  const linksHost = appLinksHost();
   return {
     ...config,
     name: 'BDH',
@@ -59,6 +128,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       supportsTablet: false,
       config: { usesNonExemptEncryption: false },
       infoPlist: { ITSAppUsesNonExemptEncryption: false },
+      privacyManifests: { NSPrivacyAccessedAPITypes: PRIVACY_ACCESSED_APIS, NSPrivacyTracking: false, NSPrivacyTrackingDomains: [] },
+      ...(linksHost ? { associatedDomains: [`applinks:${linksHost}`] } : {}),
     },
     android: {
       package: 'pk.bdh.app',
@@ -68,6 +139,19 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         backgroundColor: NAVY,
       },
       predictiveBackGestureEnabled: false,
+      blockedPermissions: blockedPermissions(env),
+      ...(linksHost
+        ? {
+            intentFilters: [
+              {
+                action: 'VIEW',
+                autoVerify: true,
+                data: APP_LINK_PATHS.map((entry) => ({ scheme: 'https', host: linksHost, ...entry })),
+                category: ['BROWSABLE', 'DEFAULT'],
+              },
+            ],
+          }
+        : {}),
       // Firebase only delivers Android's pushes (FCM): no other Firebase SDK (NON_FUNCTIONAL "Notifications").
       ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
     },
@@ -89,6 +173,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         },
       ],
     ],
+    // EAS Update: the build's channel (eas.json) picks the updates; a development build ignores them.
+    runtimeVersion: { policy: 'fingerprint' },
+    updates: { url: `https://u.expo.dev/${EAS_PROJECT_ID}` },
     experiments: { typedRoutes: true, reactCompiler: true },
     extra: {
       ...config.extra,

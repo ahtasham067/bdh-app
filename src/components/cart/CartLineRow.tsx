@@ -2,7 +2,8 @@
 // drawing when there is none or it fails), the name and choices, the unit price, the bin, the quantity
 // stepper (a bulk line never below its minimum, never above what can still be had) and the line total;
 // under it the server's problem with the line, or why the quantity couldn't change.
-import { CircleAlert, Trash2 } from 'lucide-react-native';
+import CircleAlert from 'lucide-react-native/icons/circle-exclamation-point';
+import Trash2 from 'lucide-react-native/icons/trash';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { QuotedLine } from '@/api/checkout';

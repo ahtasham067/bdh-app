@@ -5,7 +5,8 @@
 // bar at the bottom. Offline it shows the details saved on the phone, and Add to cart still works
 // (the cart is on the phone and is re-priced at checkout).
 import { router, useLocalSearchParams } from 'expo-router';
-import { Package, Share2 } from 'lucide-react-native';
+import Package from 'lucide-react-native/icons/package';
+import Share2 from 'lucide-react-native/icons/share-2';
 import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 

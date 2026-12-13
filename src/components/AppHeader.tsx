@@ -1,7 +1,7 @@
 // The website's pink header, running under the status bar (screen.css .app-head, app.js homeHeader
 // and innerHeader): rounded bottom corners, the card shadow. Home shows the logo lockup, the wishlist
 // heart with its count and the search; other screens their title, with Back below a tab's root.
-import { ArrowLeft } from 'lucide-react-native';
+import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -29,6 +29,7 @@ export function CountBadge({ count, style }: { count: number; style?: object }) 
   if (count <= 0) return null;
   return (
     <View style={[styles.badge, style]} pointerEvents="none">
+      {/* A badge on an icon keeps its size; the tab's label reads the count ("Cart, 2 items"). */}
       <Text style={styles.badgeText} allowFontScaling={false}>
         {count > 99 ? '99+' : count}
       </Text>

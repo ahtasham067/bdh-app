@@ -3,7 +3,7 @@ import { onlineManager } from '@tanstack/react-query';
 
 import { ApiError, NetworkError, UnexpectedResponseError } from '@/api/errors';
 
-import { initSentry, reportLoadFailure } from '../sentry';
+import { initSentry, reportLoadFailure, updateTags } from '../sentry';
 
 // A build with a DSN (a made-up one): Sentry is on.
 jest.mock('@/config/env', () => ({
@@ -35,4 +35,8 @@ test('an offline phone and a refusal the customer reads are not reported', () =>
   onlineManager.setOnline(true);
   reportLoadFailure(new ApiError({ status: 404, path: '/api/products/x', body: null }), 'product');
   expect(capture).not.toHaveBeenCalled();
+});
+
+test('a build with a DSN tags every report with the JavaScript it runs (EAS Update)', () => {
+  expect(Sentry.setTags).toHaveBeenCalledWith(updateTags());
 });

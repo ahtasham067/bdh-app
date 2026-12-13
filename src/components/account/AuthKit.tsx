@@ -1,7 +1,8 @@
 // The account forms' frame (design screens-b.js authScreen: the title in the header, one white card with
 // a notice on top, the fields, the navy button and the links), the password field with its eye, and the
 // links under a form. The website's FormCard and PasswordInput, drawn for the phone.
-import { Eye, EyeOff } from 'lucide-react-native';
+import Eye from 'lucide-react-native/icons/eye';
+import EyeOff from 'lucide-react-native/icons/eye-off';
 import { forwardRef, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 

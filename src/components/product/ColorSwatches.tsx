@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { cardSwatches, type ProductJson } from '@/lib/client/purchase';
 import { font } from '@/theme/fonts';
+import { targetSlop } from '@/components/ui/target';
 import { colors } from '@/theme/tokens';
 
 /** Swatches in a card row on phones (the card is ~150 pt wide). */
@@ -30,7 +31,7 @@ export function ColorSwatches({ name, colors: options, value, onChange, onMore, 
             key={color.name}
             onPress={() => onChange(color.name)}
             disabled={disabled}
-            hitSlop={13}
+            hitSlop={targetSlop(SWATCH)}
             accessibilityRole="button"
             accessibilityLabel={color.name}
             accessibilityState={{ selected: picked, disabled }}
@@ -42,7 +43,8 @@ export function ColorSwatches({ name, colors: options, value, onChange, onMore, 
         <Pressable
           onPress={onMore}
           disabled={disabled}
-          hitSlop={13}
+          hitSlop={targetSlop(MORE_LINE)}
+          style={styles.moreBox}
           accessibilityRole="button"
           accessibilityLabel={`More colors of ${name}`}
           accessibilityHint={`${more} more ${more === 1 ? 'color' : 'colors'}`}
@@ -54,11 +56,15 @@ export function ColorSwatches({ name, colors: options, value, onChange, onMore, 
   );
 }
 
+/** A swatch's circle, and the "+N" line. Each takes taps on 48 × 48 (they overlap their neighbours' edges). */
+const SWATCH = 18;
+const MORE_LINE = 16;
+
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 22 },
   swatch: {
-    width: 18,
-    height: 18,
+    width: SWATCH,
+    height: SWATCH,
     borderRadius: 999,
     borderWidth: 2,
     borderColor: colors.surface,
@@ -68,5 +74,6 @@ const styles = StyleSheet.create({
   },
   picked: { outlineWidth: 2, outlineColor: colors.navy },
   disabled: { opacity: 0.4 },
-  more: { ...font(800), fontSize: 12, lineHeight: 16, color: colors.inkSoft, paddingHorizontal: 2 },
+  moreBox: { minHeight: MORE_LINE, justifyContent: 'center' },
+  more: { ...font(800), fontSize: 12, lineHeight: MORE_LINE, color: colors.inkSoft, paddingHorizontal: 2 },
 });

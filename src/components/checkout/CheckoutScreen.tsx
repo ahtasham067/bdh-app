@@ -22,7 +22,8 @@ import { saveGuestToken } from '@/auth/session';
 import { syncPush } from '@/push/register';
 import { markExplainerDue } from '@/push/settings';
 import { useSessionStatus } from '@/auth/useSession';
-import { clearCart, orderItem, useCartLines } from '@/cart/cart';
+import { clearCart, lineTitle, orderItem, useCartLines } from '@/cart/cart';
+import { forgetGuestDetails, readGuestDetails, saveGuestDetails, type GuestDetails } from '@/checkout/guestDetails';
 import { checkoutKeys, useAddresses, useCartQuote, useCities, useMe } from '@/checkout/hooks';
 import { newAttempt, sendAttempt, UNCONFIRMED_MESSAGE, type OrderAttempt } from '@/checkout/placeOrder';
 import { ScreenHeader } from '@/components/AppHeader';
@@ -85,7 +86,8 @@ export function CheckoutScreen() {
   const online = useOnline();
   const queryClient = useQueryClient();
   const lines = useCartLines();
-  const customer = useSessionStatus() === 'signedIn';
+  const status = useSessionStatus();
+  const customer = status === 'signedIn';
   const me = useMe(customer);
   const addresses = useAddresses(customer);
   const settings = useSettings().data;
@@ -110,6 +112,34 @@ export function CheckoutScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [attempt, setAttempt] = useState<OrderAttempt | null>(null);
   const [unconfirmed, setUnconfirmed] = useState(false);
+
+  // A guest's details from their last order on this phone (src/checkout/guestDetails.ts), once the session
+  // is known to be none. The read is async: it fills the form only if nothing has been typed (or cleared)
+  // yet, and "Not you? Clear saved details" shows only when it did.
+  const [guestSaved, setGuestSaved] = useState(false);
+  const touched = useRef(false);
+  useEffect(() => {
+    if (status !== 'signedOut') return;
+    let live = true;
+    void readGuestDetails().then((saved) => {
+      if (!live || !saved || touched.current) return;
+      setForm({ name: saved.name, email: saved.email, phone: saved.phone, address: saved.address, city: saved.city });
+      setGuestSaved(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [status]);
+  const clearSaved = () => {
+    touched.current = true;
+    void forgetGuestDetails();
+    setGuestSaved(false);
+    setForm(EMPTY_FORM);
+    setFieldErrors({});
+  };
+  // What a guest's order remembers once it is placed: the form as it was sent, address and city kept for a
+  // pickup too (as the website), not the order body.
+  const attemptDetails = useRef<GuestDetails | null>(null);
 
   // A logged-in customer's details fill the form once they arrive.
   const [filledFor, setFilledFor] = useState<number | null>(null);
@@ -164,6 +194,7 @@ export function CheckoutScreen() {
   };
 
   const change = (field: keyof ContactForm, value: string) => {
+    touched.current = true;
     setForm((current) => ({ ...current, [field]: value }));
     setFieldErrors((current) => ({ ...current, [field]: undefined }));
     // Typing the address leaves the saved one.
@@ -209,6 +240,7 @@ export function CheckoutScreen() {
           await setAddressCity(savedId, sentCity).catch(() => null);
         }
       }
+      if (!current.customer && attemptDetails.current) await saveGuestDetails(attemptDetails.current);
       clearCart();
       setAttempt(null);
       setSubmitting(false);
@@ -216,11 +248,15 @@ export function CheckoutScreen() {
       return;
     }
     setSubmitting(false);
-    if (result.kind === 'unknown') {
+    // No answer, or a server error: the order may exist. The attempt and its key are kept (dropped only on
+    // a 201 or a final 4xx: NON_FUNCTIONAL "Retry without duplicates"), so Try again either gets the order
+    // the server made (it recovers it by the key) or places it once.
+    if (result.kind === 'unknown' || result.kind === 'failed') {
+      if (result.kind === 'failed') showTop(userMessage(result.error, current.customer ? PLACE_ORDER : PLACE_GUEST_ORDER));
       setUnconfirmed(true);
       return;
     }
-    // A refusal or a server error: the attempt is over (no order was made); a new tap makes a new key.
+    // A refusal: the attempt is over (no order was made); a new tap makes a new key.
     setAttempt(null);
     const failure = result.error;
     if (failure.code === 'store_closed') {
@@ -297,6 +333,7 @@ export function CheckoutScreen() {
         total: latest.total,
       };
       const next = newAttempt(body, customer);
+      attemptDetails.current = customer ? null : { name: form.name, phone: form.phone, email: form.email, address: form.address, city: city || form.city };
       setAttempt(next);
       await send(next);
     } catch (failure) {
@@ -320,7 +357,7 @@ export function CheckoutScreen() {
                 {`• ${problem}`}
               </Text>
             ))}
-            {problems.length > 0 && error === CART_CHANGED ? (
+            {problems.length > 0 ? (
               <Text style={[styles.noticeText, styles.link]} accessibilityRole="link" onPress={() => router.navigate('/cart')}>
                 Review your cart
               </Text>
@@ -332,7 +369,7 @@ export function CheckoutScreen() {
             {closedMessage(ordering.data)}
           </Notice>
         ) : null}
-        <DetailsCard guest={!customer} form={form} errors={fieldErrors} onChange={change} />
+        <DetailsCard guest={!customer} form={form} errors={fieldErrors} onChange={change} saved={guestSaved} onClearSaved={clearSaved} />
         <DeliveryChoice
           value={deliveryType}
           onChange={(next) => {
@@ -383,12 +420,13 @@ export function CheckoutScreen() {
         </View>
         <View style={styles.card}>
           <TextField
-            label="Order instructions (optional)"
+            label="Order Instructions (Optional)"
             value={instructions}
             onChangeText={setInstructions}
-            placeholder="For example: call before coming"
+            placeholder="Any special instructions for your order?"
             multiline
-            counter={`${instructionsCount} / ${MAX_ORDER_INSTRUCTIONS}`}
+            maxLength={MAX_ORDER_INSTRUCTIONS}
+            counter={`${instructionsCount}/${MAX_ORDER_INSTRUCTIONS} characters`}
             counterError={tooLong}
             error={tooLong ? ORDER_INSTRUCTIONS_MESSAGES.tooLong : null}
             testID="order-instructions"
@@ -396,7 +434,12 @@ export function CheckoutScreen() {
         </View>
         {shortfall > 0 ? (
           <Notice tone="info" title={`Minimum order ${formatCurrency(minimum)}`}>
-            {`${minimumOrderHint(minimum, subtotal)} Delivery charges don't count toward it.`}
+            <Text style={styles.noticeText}>
+              {`${minimumOrderHint(minimum, subtotal)} Delivery charges don't count toward it. `}
+              <Text style={styles.link} accessibilityRole="link" onPress={() => router.navigate('/cart')}>
+                Back to your cart
+              </Text>
+            </Text>
           </Notice>
         ) : null}
         <View style={styles.card} testID="checkout-summary">
@@ -404,13 +447,15 @@ export function CheckoutScreen() {
             Order summary
           </Text>
           {lines.map((line, index) => {
-            const price = quote?.lines[index]?.unitPrice ?? Number(line.price ?? 0);
+            const quoted = quote?.lines[index];
+            const price = quoted?.unitPrice ?? Number(line.price ?? 0);
+            const pieces = line.purchase === 'pack' && line.packSize ? ` (${line.quantity * Number(line.packSize)} pieces)` : '';
             return (
               <View key={`${line.product_id ?? line.id}-${index}`} style={styles.line}>
                 <ProductImage name={line.name ?? ''} image={line.image} index={index} points={44} iconSize={22} style={styles.thumb} />
                 <View style={styles.grow}>
-                  <Text style={[type.small, styles.lineName]}>{line.name}</Text>
-                  <Text style={[type.small, styles.muted]}>× {line.quantity}</Text>
+                  <Text style={[type.small, styles.lineName]}>{`${lineTitle(line)} × ${line.quantity}${pieces}`}</Text>
+                  {quoted && quoted.problems.length > 0 ? <Text style={styles.lineProblem}>{quoted.problems.join(' ')}</Text> : null}
                 </View>
                 <Text style={type.label}>{formatCurrency(lineTotal(price, line.quantity))}</Text>
               </View>
@@ -434,6 +479,10 @@ export function CheckoutScreen() {
           {quote && !pickup && threshold > 0 && quote.subtotal < threshold ? (
             <Text style={styles.free}>{`Add ${formatCurrency(threshold - quote.subtotal)} more for free delivery.`}</Text>
           ) : null}
+          <View style={styles.notes}>
+            {minimum > 0 ? <Text style={[type.small, styles.muted]}>{`Minimum order: ${formatCurrency(minimum)} in items, before delivery`}</Text> : null}
+            <Text style={[type.small, styles.muted]}>Cash on delivery available</Text>
+          </View>
         </View>
       </ScrollView>
       <View style={[styles.sticky, { paddingBottom: Math.max(bottom, 12) }]}>
@@ -462,6 +511,13 @@ export function CheckoutScreen() {
         ) : unconfirmed && attempt ? (
           <>
             <Notice tone="warning">{UNCONFIRMED_MESSAGE}</Notice>
+            <Text style={[type.small, styles.muted, styles.center]} testID="try-again-note">
+              Try again sends your order as it was. To change it,{' '}
+              <Text style={styles.link} accessibilityRole="link" onPress={() => router.navigate('/cart')}>
+                go back to your cart
+              </Text>
+              .
+            </Text>
             <View style={styles.row}>
               {customer ? <Button label="My orders" tone="outline" size="lg" style={styles.grow} onPress={() => router.navigate('/orders')} /> : null}
               <Button label="Try again" size="lg" style={styles.grow} busy={submitting} onPress={() => void send(attempt)} testID="try-again" />
@@ -528,6 +584,8 @@ const styles = StyleSheet.create({
   lineName: { ...font(800) },
   grow: { flex: 1 },
   muted: { color: colors.inkMuted },
+  notes: { gap: 2 },
+  lineProblem: { ...font(700), fontSize: 13, lineHeight: 18, color: colors.sale },
   center: { textAlign: 'center' },
   soft: { color: colors.inkSoft },
   bold: { ...font(700), color: colors.navy },

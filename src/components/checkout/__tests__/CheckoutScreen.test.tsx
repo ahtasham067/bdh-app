@@ -3,7 +3,7 @@ import { act, screen, userEvent, waitFor, within } from '@testing-library/react-
 
 import * as SecureStore from 'expo-secure-store';
 
-import { getGuestToken, loadSession, saveSession, __resetSessionForTests } from '@/auth/session';
+import { clearSession, getGuestToken, loadSession, saveSession, __resetSessionForTests } from '@/auth/session';
 import { addToCart, readCart, type CartItem } from '@/cart/cart';
 import { GUEST_DETAILS_KEY } from '@/checkout/guestDetails';
 import { UNCONFIRMED_MESSAGE } from '@/checkout/placeOrder';
@@ -370,11 +370,20 @@ describe('a server error keeps the order’s key (NON_FUNCTIONAL "Retry without 
     await fillDetails();
     await userEvent.press(screen.getByRole('button', { name: 'Place order' }));
     expect(await screen.findByText(UNCONFIRMED_MESSAGE)).toBeOnTheScreen();
-    expect(screen.getByTestId('try-again-note')).toHaveTextContent('Try again sends your order as it was. To change it, go back to your cart.');
+    // The server's words on top (the 500's own text is not shown: the website's wording for it).
+    const failed = 'Something went wrong on our end while trying to place your order. Please try again in a moment.';
+    expect(screen.getByText(failed)).toBeOnTheScreen();
+    // A guest has no order list here: the order may exist, so changing it means asking the shop.
+    expect(screen.getByTestId('try-again-note')).toHaveTextContent(
+      'Try again sends your order as it was. It may already have been placed: to change it, call or WhatsApp us on 0324 7888 628.',
+    );
+    expect(screen.queryByRole('link', { name: 'go back to your cart' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Place order' })).toBeNull();
     await userEvent.press(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(orderRequests()).toHaveLength(2));
     expect(await screen.findByText(UNCONFIRMED_MESSAGE)).toBeOnTheScreen();
+    // The 409 is its own answer: the 500's words are gone.
+    expect(screen.queryByText(failed)).toBeNull();
     await userEvent.press(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/order-confirmation/131'));
     const requests = orderRequests();
@@ -474,8 +483,10 @@ describe('a guest’s details remembered on the phone (the website’s guest-det
     expect(await screen.findByText("Multan isn't on our delivery list any more: please choose your city again.")).toBeOnTheScreen();
   });
 
-  test('a logged-in customer never gets them', async () => {
+  test('a logged-in customer never gets them, not even when the session ends on checkout', async () => {
     await SecureStore.setItemAsync(GUEST_DETAILS_KEY, JSON.stringify(saved));
+    const secure = jest.requireMock('expo-secure-store') as { getItemAsync: jest.Mock };
+    secure.getItemAsync.mockClear();
     await saveSession({ token: 'customer-token', expiresAt: Math.floor(Date.now() / 1000) + 3600 });
     stack({
       '/api/me': { user: { id: 9, name: 'Ali Raza', email: null, phone_number: '0300 7654321', address: 'House 1, Model Town' } },
@@ -483,9 +494,15 @@ describe('a guest’s details remembered on the phone (the website’s guest-det
     });
     await renderWithProviders(<CheckoutScreen />);
     expect(await screen.findByDisplayValue('Ali Raza')).toBeOnTheScreen();
+    // A session that dies here (a refresh that fails) doesn't swap in a guest's details.
+    await act(async () => {
+      await clearSession();
+    });
     await act(async () => {});
+    expect(screen.getByDisplayValue('Ali Raza')).toBeOnTheScreen();
     expect(screen.queryByDisplayValue('Sara Ahmed')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Not you? Clear saved details' })).toBeNull();
+    expect(secure.getItemAsync.mock.calls.filter(([key]) => key === GUEST_DETAILS_KEY)).toEqual([]);
   });
 });
 

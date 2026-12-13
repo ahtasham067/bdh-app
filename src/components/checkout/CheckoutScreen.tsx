@@ -46,6 +46,7 @@ import { minimumOrderHint, minimumOrderMessage, minimumOrderShortfall } from '@/
 import { lineTotal } from '@/lib/money';
 import { instructionsLength, MAX_ORDER_INSTRUCTIONS, ORDER_INSTRUCTIONS_MESSAGES, parseOrderInstructions } from '@/lib/order-instructions';
 import { openExternal, openSitePage, SITE_PAGES } from '@/navigation/links';
+import { STORE_CONTACT } from '@/lib/store-contact';
 import { useOnline } from '@/offline/network';
 import { font } from '@/theme/fonts';
 import { colors, shadowCard } from '@/theme/tokens';
@@ -113,13 +114,24 @@ export function CheckoutScreen() {
   const [attempt, setAttempt] = useState<OrderAttempt | null>(null);
   const [unconfirmed, setUnconfirmed] = useState(false);
 
-  // A guest's details from their last order on this phone (src/checkout/guestDetails.ts), once the session
-  // is known to be none. The read is async: it fills the form only if nothing has been typed (or cleared)
-  // yet, and "Not you? Clear saved details" shows only when it did.
+  // Whether the form holds a guest's remembered details, and whether anyone has typed (or cleared) yet.
   const [guestSaved, setGuestSaved] = useState(false);
   const touched = useRef(false);
+
+  // A logged-in customer's details fill the form once they arrive.
+  const [filledFor, setFilledFor] = useState<number | null>(null);
+  if (me.data && filledFor !== me.data.id) {
+    setFilledFor(me.data.id);
+    setGuestSaved(false);
+    setForm({ name: me.data.name ?? '', email: me.data.email ?? '', phone: me.data.phone_number ?? '', address: me.data.address ?? '', city: '' });
+  }
+
+  // A guest's details from their last order on this phone (src/checkout/guestDetails.ts), once the session
+  // is known to be none, and never on a screen a customer's details have filled (a session that dies
+  // here keeps the customer's own). The read is async: it fills the form only if nothing has been typed
+  // (or cleared) yet, and "Not you? Clear saved details" shows only when it did.
   useEffect(() => {
-    if (status !== 'signedOut') return;
+    if (status !== 'signedOut' || filledFor !== null) return;
     let live = true;
     void readGuestDetails().then((saved) => {
       if (!live || !saved || touched.current) return;
@@ -129,7 +141,7 @@ export function CheckoutScreen() {
     return () => {
       live = false;
     };
-  }, [status]);
+  }, [status, filledFor]);
   const clearSaved = () => {
     touched.current = true;
     void forgetGuestDetails();
@@ -140,13 +152,6 @@ export function CheckoutScreen() {
   // What a guest's order remembers once it is placed: the form as it was sent, address and city kept for a
   // pickup too (as the website), not the order body.
   const attemptDetails = useRef<GuestDetails | null>(null);
-
-  // A logged-in customer's details fill the form once they arrive.
-  const [filledFor, setFilledFor] = useState<number | null>(null);
-  if (me.data && filledFor !== me.data.id) {
-    setFilledFor(me.data.id);
-    setForm({ name: me.data.name ?? '', email: me.data.email ?? '', phone: me.data.phone_number ?? '', address: me.data.address ?? '', city: '' });
-  }
 
   // An empty cart has nothing to check out (after an order, the confirmation replaces this screen).
   useEffect(() => {
@@ -222,6 +227,9 @@ export function CheckoutScreen() {
   const send = async (current: OrderAttempt) => {
     setSubmitting(true);
     setUnconfirmed(false);
+    // A Try again starts clean: its own answer says what happened.
+    setError(null);
+    setProblems([]);
     const result = await sendAttempt(current);
     if (result.kind === 'placed') {
       placed.current = true;
@@ -511,13 +519,21 @@ export function CheckoutScreen() {
         ) : unconfirmed && attempt ? (
           <>
             <Notice tone="warning">{UNCONFIRMED_MESSAGE}</Notice>
-            <Text style={[type.small, styles.muted, styles.center]} testID="try-again-note">
-              Try again sends your order as it was. To change it,{' '}
-              <Text style={styles.link} accessibilityRole="link" onPress={() => router.navigate('/cart')}>
-                go back to your cart
+            {/* Try again sends the order as it was. It may already exist: a customer can check My orders; a
+                guest has no order list here, so changing it means asking the shop. */}
+            {customer ? (
+              <Text style={[type.small, styles.muted, styles.center]} testID="try-again-note">
+                Try again sends your order as it was. To change it, check My orders first, then{' '}
+                <Text style={styles.link} accessibilityRole="link" onPress={() => router.navigate('/cart')}>
+                  go back to your cart
+                </Text>
+                .
               </Text>
-              .
-            </Text>
+            ) : (
+              <Text style={[type.small, styles.muted, styles.center]} testID="try-again-note">
+                {`Try again sends your order as it was. It may already have been placed: to change it, call or WhatsApp us on ${STORE_CONTACT.phoneDisplay}.`}
+              </Text>
+            )}
             <View style={styles.row}>
               {customer ? <Button label="My orders" tone="outline" size="lg" style={styles.grow} onPress={() => router.navigate('/orders')} /> : null}
               <Button label="Try again" size="lg" style={styles.grow} busy={submitting} onPress={() => void send(attempt)} testID="try-again" />

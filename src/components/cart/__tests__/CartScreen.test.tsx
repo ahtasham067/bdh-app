@@ -1,6 +1,6 @@
 import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, userEvent, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { Keyboard, StyleSheet } from 'react-native';
 
 import { addToCart, readCart, type CartItem } from '@/cart/cart';
 import { BillRows } from '@/components/cart/BillRows';
@@ -249,15 +249,50 @@ describe('a typed quantity (the website’s “Quantity of …” field)', () =>
     expect(readCart()[0].quantity).toBe(12);
   });
 
-  test('a number still being typed counts when Proceed to checkout is pressed', async () => {
+  test('Proceed to checkout with a number still being typed: applied, said why, and the cart stays', async () => {
     fill();
     stocked();
     await renderWithProviders(<CartScreen />);
     await screen.findByText("That's all we have: 4 pieces in stock.");
-    await typeIn('Red Notebook', '2');
+    await typeIn('Geometry Box', '9');
     await userEvent.press(screen.getByRole('button', { name: 'Proceed to checkout' }));
-    expect(readCart()[1].quantity).toBe(2);
+    expect(readCart()[0].quantity).toBe(4);
+    expect(screen.getByText('Only 4 pieces are available.')).toBeOnTheScreen();
+    expect(router.push).not.toHaveBeenCalled();
+    await userEvent.press(screen.getByRole('button', { name: 'Proceed to checkout' }));
     expect(router.push).toHaveBeenCalledWith('/checkout');
+  });
+
+  test('the keyboard closing (Android’s back) applies the number', async () => {
+    const listen = jest.spyOn(Keyboard, 'addListener');
+    try {
+      fill();
+      stocked();
+      await renderWithProviders(<CartScreen />);
+      await screen.findByText("That's all we have: 4 pieces in stock.");
+      await typeIn('Red Notebook', '2');
+      const hidden = listen.mock.calls.filter(([event]) => event === 'keyboardDidHide').at(-1)![1];
+      await act(async () => hidden({} as never));
+      expect(readCart()[1].quantity).toBe(2);
+      expect(field('Red Notebook').props.value).toBe('2');
+    } finally {
+      listen.mockRestore();
+    }
+  });
+
+  test('a removed line takes its typed number with it', async () => {
+    fill();
+    stocked();
+    await renderWithProviders(<CartScreen />);
+    await screen.findByText("That's all we have: 4 pieces in stock.");
+    await typeIn('Red Notebook', '9');
+    await userEvent.press(screen.getByRole('button', { name: 'Remove Red Notebook' }));
+    await act(async () => {
+      addToCart(notebook, 1);
+    });
+    expect(field('Red Notebook').props.value).toBe('1');
+    await userEvent.press(screen.getByRole('button', { name: 'Proceed to checkout' }));
+    expect(readCart()[1].quantity).toBe(1);
   });
 
   test('a 48-point field; the name opens the product', async () => {
@@ -267,7 +302,11 @@ describe('a typed quantity (the website’s “Quantity of …” field)', () =>
     const style = StyleSheet.flatten(field('Geometry Box').props.style);
     expect(style.width).toBeGreaterThanOrEqual(48);
     expect(style.minHeight).toBeGreaterThanOrEqual(48);
-    await userEvent.press(screen.getByRole('link', { name: 'Geometry Box' }));
+    const link = screen.getByRole('link', { name: 'Geometry Box' });
+    const linkStyle = StyleSheet.flatten(link.props.style);
+    expect(linkStyle.minHeight + link.props.hitSlop.top + link.props.hitSlop.bottom).toBeGreaterThanOrEqual(48);
+    expect(linkStyle.minWidth).toBeGreaterThanOrEqual(48);
+    await userEvent.press(link);
     expect(router.push).toHaveBeenCalledWith('/products/4');
   });
 });

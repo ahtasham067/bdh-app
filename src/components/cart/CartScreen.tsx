@@ -114,9 +114,19 @@ export function CartScreen() {
 
   // A quantity being typed, per line, until editing ends: then it goes through the same rules as − and +
   // (an empty entry is the line's minimum, as the website's `parseInt(value) || least`). The website
-  // applies every keystroke; the app waits for the end of editing, when the keyboard hides (Android's
-  // back closes it without ending the editing), or for Proceed to checkout.
+  // applies every keystroke; the app waits for the end of editing, or for the keyboard to hide (Android's
+  // back closes it without ending the editing). While the keyboard is up, a tap on the list only closes it
+  // (the default keyboardShouldPersistTaps), so −, +, the bin and the links never act on a half-typed
+  // number; Proceed to checkout, outside the list, applies it and stays (see the button).
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  // A line gone from the cart takes its draft with it (a line added again starts from its quantity).
+  const keys = lines.map(lineKey).join('|');
+  const [seenKeys, setSeenKeys] = useState(keys);
+  if (keys !== seenKeys) {
+    setSeenKeys(keys);
+    const live = new Set(lines.map(lineKey));
+    setDrafts((current) => Object.fromEntries(Object.entries(current).filter(([key]) => live.has(key))));
+  }
   const dropDraft = (key: string) =>
     setDrafts((current) => {
       if (!(key in current)) return current;
@@ -160,7 +170,6 @@ export function CartScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         // The number pad has no return key on iOS: dragging the list or tapping outside closes it.
-        keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
       >
@@ -203,7 +212,10 @@ export function CartScreen() {
                 dropDraft(lineKey(line));
                 setQuantity(line, quantity, quoted);
               }}
-              onRemove={() => removeLine(line)}
+              onRemove={() => {
+                dropDraft(lineKey(line));
+                removeLine(line);
+              }}
               draft={drafts[lineKey(line)] ?? null}
               onDraft={(text) => setDrafts((current) => ({ ...current, [lineKey(line)]: text }))}
               onCommit={() => commitDraft(line, quoted)}
@@ -265,9 +277,13 @@ export function CartScreen() {
           block
           disabled={!canCheckout}
           onPress={() => {
-            // A quantity still being typed counts: applied before checkout opens.
-            commitDrafts();
-            Keyboard.dismiss();
+            // A quantity still being typed is applied first, and the cart stays: the rules may change it
+            // (the stock, a bulk minimum) and say why here. The next tap goes on.
+            if (Object.keys(drafts).length > 0) {
+              commitDrafts();
+              Keyboard.dismiss();
+              return;
+            }
             router.push('/checkout');
           }}
           testID="proceed-to-checkout"

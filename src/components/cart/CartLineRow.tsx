@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   cover: { width: 72, height: 72, borderRadius: 16 },
   grow: { flex: 1, gap: 2 },
-  nameLink: { minHeight: 24, justifyContent: 'center', alignSelf: 'flex-start' },
+  nameLink: { minHeight: 24, minWidth: 48, justifyContent: 'center', alignSelf: 'flex-start' },
   muted: { color: colors.inkMuted },
   soft: { color: colors.inkSoft },
   sale: { ...font(800), color: colors.cobalt },

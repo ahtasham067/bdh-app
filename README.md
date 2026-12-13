@@ -529,14 +529,14 @@ in internal testing.
 The release gate of [TEST_PLAN.md](docs/spec/TEST_PLAN.md#release-gate), item by item. The order of
 the store steps and their commands are in [docs/release/RELEASE_PLAN.md](docs/release/RELEASE_PLAN.md).
 
-| Gate item                                                                                                   | Where it stands                                                                                                                                    | What is left                                                                                                                                                                 |
-| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| All **F** flows pass on the emulator and simulator matrix; the **S** subset passes on the physical devices  | Covered by Jest and React Native Testing Library; Maestro has only the M1 smoke flow                                                               | Write the flows ([End-to-end checks to add later](#end-to-end-checks-to-add-later)), then run them (Wireless debugging, or EAS Workflows)                                    |
-| Contract tests against the test stack and CI, parity included (176 match, 125 expected, 0 diff, 16 skipped) | This repo's CI: lint, formatting, types, Jest (with the accessibility audit) and the API types. `npm run push:check` passes against the test stack | Parity runs in the website repo's CI: check that it is green on the commit that goes live                                                                                    |
-| Crash-free sessions ≥ 99.5% in internal testing for 3 days                                                  | Sentry is wired, scrubbed, and tagged with the update id                                                                                           | Internal testing, then Sentry → Releases                                                                                                                                     |
-| Manual VoiceOver and TalkBack                                                                               | The audit checks names, roles and targets in every test                                                                                            | The checklist below, on one iPhone and one Android phone                                                                                                                     |
-| Manual check that nothing personal appears in Sentry                                                        | Scrubbing is tested per kind of data (`src/observability/__tests__/sentry.test.ts`)                                                                | Force an error on a preview build while logged in, after a guest order and with a search. In Sentry, check that no name, phone, email, address, token or search term appears |
-| Google Play, first release: closed test, 12+ testers for 14 days in a row, then Apply for production        | `eas.json` submit profiles `internal`, `closed`, `production`                                                                                      | [RELEASE_PLAN.md](docs/release/RELEASE_PLAN.md) steps 1 to 4                                                                                                                 |
+| Gate item                                                                                                   | Where it stands                                                                                                                                                                                                    | What is left                                                                                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| All **F** flows pass on the emulator and simulator matrix; the **S** subset passes on the physical devices  | Covered by Jest and React Native Testing Library; Maestro has only the M1 smoke flow                                                                                                                               | Write the flows ([End-to-end checks to add later](#end-to-end-checks-to-add-later)), then run them (Wireless debugging, or EAS Workflows)                                    |
+| Contract tests against the test stack and CI, parity included (176 match, 125 expected, 0 diff, 16 skipped) | This repo's CI: lint, formatting, types, Jest (with the accessibility audit) and the API types. `npm run e2e:api` (every answer checked against the contract) and `npm run push:check` pass against the test stack | Parity runs in the website repo's CI: check that it is green on the commit that goes live                                                                                    |
+| Crash-free sessions ≥ 99.5% in internal testing for 3 days                                                  | Sentry is wired, scrubbed, and tagged with the update id                                                                                                                                                           | Internal testing, then Sentry → Releases                                                                                                                                     |
+| Manual VoiceOver and TalkBack                                                                               | The audit checks names, roles and targets in every test                                                                                                                                                            | The checklist below, on one iPhone and one Android phone                                                                                                                     |
+| Manual check that nothing personal appears in Sentry                                                        | Scrubbing is tested per kind of data (`src/observability/__tests__/sentry.test.ts`)                                                                                                                                | Force an error on a preview build while logged in, after a guest order and with a search. In Sentry, check that no name, phone, email, address, token or search term appears |
+| Google Play, first release: closed test, 12+ testers for 14 days in a row, then Apply for production        | `eas.json` submit profiles `internal`, `closed`, `production`                                                                                                                                                      | [RELEASE_PLAN.md](docs/release/RELEASE_PLAN.md) steps 1 to 4                                                                                                                 |
 
 Also before the first store build:
 
@@ -635,29 +635,52 @@ Anything native needs a new store build ([RELEASE_PLAN.md](docs/release/RELEASE_
 
 ## Scripts
 
-| Script                         | What                                                                               |
-| ------------------------------ | ---------------------------------------------------------------------------------- |
-| `npm start`                    | Metro for the development build (Wi-Fi, prints the QR code)                        |
-| `npm run start:tunnel`         | Metro through a tunnel (when the router isolates devices; Metro only)              |
-| `npm run lan`                  | Print this computer's LAN IP and the phone's addresses; check the ports            |
-| `npm run lan:env`              | Also write `EXPO_PUBLIC_API_BASE_URL=http://<LAN IP>:3100` into `.env.local`       |
-| `npm run api:lan`              | Forward `http://<LAN IP>:3100` to the test stack on `127.0.0.1:3100`               |
-| `npm run lint`                 | ESLint                                                                             |
-| `npm run format:check`         | Prettier (the website's settings)                                                  |
-| `npm run typecheck`            | TypeScript                                                                         |
-| `npm test`                     | Jest + React Native Testing Library                                                |
-| `npm run api:sync -- <commit>` | Pin `openapi/openapi.yaml` from `bdh-app-design` at a commit, regenerate the types |
-| `npm run api:types`            | Generate `src/api/schema.d.ts` from the pinned contract                            |
-| `npm run api:check`            | Fail when the generated types are out of date (CI)                                 |
-| `npm run shared:check`         | Compare `src/shared/` with the website repo at the recorded commit                 |
-| `npm run assets:icons`         | Redraw the icon, splash and notification icon from the logo mark                   |
-| `npm run push:check`           | Live check of order updates against the test stack's push mock (M5)                |
-| `npm run e2e:smoke`            | Maestro smoke flow on a release-like (`e2e`) build                                 |
-| `npm run e2e:smoke:dev`        | Maestro smoke flow on the development build over Wi-Fi (Metro running)             |
+| Script                         | What                                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `npm start`                    | Metro for the development build (Wi-Fi, prints the QR code)                                                   |
+| `npm run start:tunnel`         | Metro through a tunnel (when the router isolates devices; Metro only)                                         |
+| `npm run lan`                  | Print this computer's LAN IP and the phone's addresses; check the ports                                       |
+| `npm run lan:env`              | Also write `EXPO_PUBLIC_API_BASE_URL=http://<LAN IP>:3100` into `.env.local`                                  |
+| `npm run api:lan`              | Forward `http://<LAN IP>:3100` to the test stack on `127.0.0.1:3100`                                          |
+| `npm run lint`                 | ESLint                                                                                                        |
+| `npm run format:check`         | Prettier (the website's settings)                                                                             |
+| `npm run typecheck`            | TypeScript                                                                                                    |
+| `npm test`                     | Jest + React Native Testing Library                                                                           |
+| `npm run api:sync -- <commit>` | Pin `openapi/openapi.yaml` from `bdh-app-design` at a commit, regenerate the types                            |
+| `npm run api:types`            | Generate `src/api/schema.d.ts` from the pinned contract                                                       |
+| `npm run api:check`            | Fail when the generated types are out of date (CI)                                                            |
+| `npm run shared:check`         | Compare `src/shared/` with the website repo at the recorded commit                                            |
+| `npm run assets:icons`         | Redraw the icon, splash and notification icon from the logo mark                                              |
+| `npm run push:check`           | Live check of order updates against the test stack's push mock (M5)                                           |
+| `npm run e2e:api`              | Live end-to-end runs of the app's API layer against the test stack, every answer checked against the contract |
+| `npm run e2e:smoke`            | Maestro smoke flow on a release-like (`e2e`) build                                                            |
+| `npm run e2e:smoke:dev`        | Maestro smoke flow on the development build over Wi-Fi (Metro running)                                        |
 
 CI: `.github/workflows/ci.yml` (lint, format, types, tests, API types) and
 `.eas/workflows/e2e-smoke.yml` (Maestro on an Android emulator and an iOS simulator:
 `eas workflow:run .eas/workflows/e2e-smoke.yml`; Maestro jobs need a paid Expo plan).
+
+### Live end-to-end runs of the API layer
+
+`npm run e2e:api` runs the app's own API code against the website's test stack, in Node: no phone and no
+simulator. It covers:
+
+- config and the update prompts;
+- the catalog and the contact form;
+- register, the session and its refresh, log out and in, forgotten and changed passwords, saved addresses;
+- the cart, quotes, a customer's order sent twice with one key (one order), a guest's order and its link, refusals;
+- My orders and tracking;
+- push registration (a guest's orders, then the customer's, unsubscribed at logout);
+- account deletion.
+
+After each file, every answer the stack gave is checked against the pinned contract (`openapi/openapi.yaml`) with Ajv. An answer whose status, path or body isn't in the contract fails the run. Such a mismatch is fixed in the website's `docs/APP/openapi.yaml`, then pinned here, never silenced.
+
+1. Start the stack in the website repository: `supabase start`, then `PARITY_NEXT_PORT=3100 npm run parity:serve` (it builds first).
+2. Run `npm run e2e:api` here. On other ports, set `LIVE_API_BASE_URL` (the API) and `LIVE_CONTROL_URL` (the control server, default `http://127.0.0.1:4012`).
+
+Every file starts from the seed (`POST /reset`), and the run ends with one more reset. The stack uses the website's local Supabase, so **a run empties any local data you made there**. The run refuses to start unless the API and the control server are on this computer.
+
+Nothing reaches a real service: the stack's own mocks stand in for Resend, WhatsApp, Expo push and the courier. The run isn't in CI, because the stack lives in the website's private repository (see docs/YOU_MUST_DO.md).
 
 ## Project structure
 

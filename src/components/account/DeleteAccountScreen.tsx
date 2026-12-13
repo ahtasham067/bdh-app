@@ -14,6 +14,7 @@ import { AuthScreen, PasswordField } from '@/components/account/AuthKit';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { ACCOUNT_CLOSED_MESSAGE, ACCOUNT_CLOSING_TEXT } from '@/lib/account-closing';
+import { openSitePage, SITE_PAGES } from '@/navigation/links';
 import { useOnline } from '@/offline/network';
 import { font } from '@/theme/fonts';
 import { colors } from '@/theme/tokens';
@@ -94,6 +95,12 @@ export function DeleteAccountScreen() {
         disabled={busy}
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/account'))}
       />
+      <Text style={[type.small, styles.soft, styles.center]}>
+        What we keep and why:{' '}
+        <Text style={styles.link} accessibilityRole="link" onPress={() => void openSitePage(SITE_PAGES.privacyPolicy)}>
+          our privacy policy
+        </Text>
+      </Text>
     </AuthScreen>
   );
 }
@@ -101,4 +108,6 @@ export function DeleteAccountScreen() {
 const styles = StyleSheet.create({
   title: { ...type.cardTitle, ...font(900) },
   soft: { color: colors.inkSoft },
+  center: { textAlign: 'center' },
+  link: { ...font(800), color: colors.cobalt, textDecorationLine: 'underline' },
 });

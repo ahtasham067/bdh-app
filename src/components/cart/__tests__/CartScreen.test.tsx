@@ -113,7 +113,7 @@ test('below the minimum order and a line that needs attention: checkout waits', 
   expect(screen.getByRole('button', { name: 'Proceed to checkout' })).toBeDisabled();
 });
 
-test('a day off: the notice, the dialog once, and checkout held', async () => {
+test('a day off: the cart’s own notice (no dialog, as the website shows no banner on the cart), and checkout held', async () => {
   fill();
   serveApi({
     'POST /api/cart/quote': quote(),
@@ -129,7 +129,9 @@ test('a day off: the notice, the dialog once, and checkout held', async () => {
   });
   await renderWithProviders(<CartScreen />);
   expect(await screen.findByText('The shop is closed today')).toBeOnTheScreen();
-  expect(screen.getByText('The shop is closed today.')).toBeOnTheScreen();
+  expect(screen.getByText(/ Your cart is kept for then\.$/)).toBeOnTheScreen();
+  expect(screen.queryByText(/You can still browse the shop/)).toBeNull();
+  expect(screen.queryByTestId('closure-dialog')).toBeNull();
   expect(screen.getByRole('button', { name: 'Proceed to checkout' })).toBeDisabled();
 });
 

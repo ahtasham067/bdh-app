@@ -15,6 +15,8 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
 }));
 const { router } = jest.requireMock('expo-router') as { router: Record<'push' | 'navigate' | 'replace' | 'back' | 'dismissTo', jest.Mock> };
+jest.mock('@/navigation/links', () => ({ ...jest.requireActual('@/navigation/links'), openSitePage: jest.fn(async () => {}) }));
+const { openSitePage } = jest.requireMock('@/navigation/links') as { openSitePage: jest.Mock };
 
 const ali = { id: 1, name: 'Ali Raza', email: 'ali@example.com', phone_number: '0300 1234567', address: 'House 1' };
 const tokens = { token: 'access-token', refreshToken: 'refresh-token', expiresAt: Math.floor(Date.now() / 1000) + 3600 };
@@ -261,6 +263,15 @@ describe('Delete account', () => {
     expect(sessionStatus()).toBe('signedIn');
     await press('Keep my account');
     expect(router.back).toHaveBeenCalled();
+  });
+
+  test('what is kept and why: the website’s line to the privacy policy', async () => {
+    await saveSession(tokens);
+    serveApi({});
+    await renderWithProviders(<DeleteAccountScreen />);
+    expect(screen.getByText(/^What we keep and why:/)).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('link', { name: 'our privacy policy' }));
+    expect(openSitePage).toHaveBeenCalledWith('/privacy-policy');
   });
 
   test('closed: the session is gone and the website’s Account closed view shows', async () => {

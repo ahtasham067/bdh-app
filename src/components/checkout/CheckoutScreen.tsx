@@ -44,7 +44,7 @@ import { GUEST_MESSAGES, validateCustomerContact, validateGuestContact } from '@
 import { minimumOrderHint, minimumOrderMessage, minimumOrderShortfall } from '@/lib/minimum-order';
 import { lineTotal } from '@/lib/money';
 import { instructionsLength, MAX_ORDER_INSTRUCTIONS, ORDER_INSTRUCTIONS_MESSAGES, parseOrderInstructions } from '@/lib/order-instructions';
-import { openExternal } from '@/navigation/links';
+import { openExternal, openSitePage, SITE_PAGES } from '@/navigation/links';
 import { useOnline } from '@/offline/network';
 import { font } from '@/theme/fonts';
 import { colors, shadowCard } from '@/theme/tokens';
@@ -457,6 +457,7 @@ export function CheckoutScreen() {
               />
               <Button label="Place order" size="lg" disabled style={styles.grow} />
             </View>
+            <Agreement />
           </>
         ) : unconfirmed && attempt ? (
           <>
@@ -491,10 +492,28 @@ export function CheckoutScreen() {
               onPress={() => void placeOrder()}
               testID="place-order"
             />
+            <Agreement />
           </>
         )}
       </View>
     </Screen>
+  );
+}
+
+/** Under Place order, as on the website (app/checkout/client.tsx): the terms the order is placed on. */
+function Agreement() {
+  return (
+    <Text style={[type.small, styles.muted, styles.center]} testID="order-agreement">
+      By placing your order you agree to our{' '}
+      <Text style={styles.link} accessibilityRole="link" onPress={() => void openSitePage(SITE_PAGES.terms)}>
+        Terms &amp; conditions
+      </Text>{' '}
+      and{' '}
+      <Text style={styles.link} accessibilityRole="link" onPress={() => void openSitePage(SITE_PAGES.returnPolicy)}>
+        Return &amp; refund policy
+      </Text>
+      .
+    </Text>
   );
 }
 

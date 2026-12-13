@@ -1,6 +1,7 @@
 // The day-off notice (components/ink/closure-notice.tsx; design 51-day-off): on a day the shop takes
 // no orders, once per day, "The shop is closed today." with the admin's message; OK hides it for the
-// rest of that day (remembered on the phone). Browsing stays open.
+// rest of that day (remembered on the phone). Browsing stays open: "You can still browse the shop." Not on
+// the cart or checkout, which say it in their own notice (the website's ORDER_PAGES).
 import Clock from 'lucide-react-native/icons/clock';
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
@@ -39,7 +40,7 @@ export function ClosureDialog() {
       <Text style={[type.section, styles.center]} accessibilityRole="header">
         The shop is closed today.
       </Text>
-      {status ? <Text style={[type.body, styles.soft, styles.center]}>{closedMessage(status)}</Text> : null}
+      {status ? <Text style={[type.body, styles.soft, styles.center]}>{`${closedMessage(status)} You can still browse the shop.`}</Text> : null}
       <Button label="OK" size="lg" block onPress={dismiss} />
     </Dialog>
   );

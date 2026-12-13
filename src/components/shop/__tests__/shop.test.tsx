@@ -1,13 +1,15 @@
-import { act, screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { onlineManager } from '@tanstack/react-query';
 
 import { __resetSessionForTests } from '@/auth/session';
 import { AccountScreen } from '@/components/account/AccountScreen';
 import { AboutScreen } from '@/components/shop/AboutScreen';
-import { ContactScreen } from '@/components/shop/ContactScreen';
+import { ContactScreen, faqSettingsOf } from '@/components/shop/ContactScreen';
 import { StoresScreen } from '@/components/shop/StoresScreen';
-import { DEFAULT_STORE_HOURS, hoursRows } from '@/lib/store-hours';
-import { STORE_CONTACT, STORE_OUTLETS } from '@/lib/store-contact';
+import { CONTACT_FAQ_IDS, faqEntries, faqText } from '@/lib/faq';
+import { DEFAULT_STORE_HOURS, hoursNote, hoursRows } from '@/lib/store-hours';
+import { outletAddress, STORE_CONTACT, STORE_OUTLETS } from '@/lib/store-contact';
+import { HELP_PAGES, SITE_PAGES } from '@/navigation/links';
 import { renderWithProviders, reply, serveApi, servedRequests } from '@/test/render';
 
 jest.mock('expo-router', () => ({
@@ -43,7 +45,7 @@ describe('Contact us', () => {
     await fill();
     await userEvent.press(screen.getByRole('button', { name: 'Send message' }));
     expect(await screen.findByText('Your message has been sent successfully!')).toBeOnTheScreen();
-    expect(servedRequests()[0].body).toEqual({
+    expect(servedRequests().find((request) => request.method === 'POST' && request.url.pathname === '/api/contact')?.body).toEqual({
       name: 'Ali Raza',
       email: 'ali@example.com',
       subject: 'Bulk order for school',
@@ -69,7 +71,61 @@ describe('Contact us', () => {
     expect(openExternal).toHaveBeenCalledWith(STORE_CONTACT.phoneHref);
     await userEvent.press(screen.getByRole('button', { name: 'WhatsApp' }));
     expect(openExternal).toHaveBeenCalledWith(STORE_CONTACT.whatsappUrl);
-    expect(screen.getAllByText('Open in Google Maps')).toHaveLength(STORE_OUTLETS.length);
+    // Each outlet's link, and the addresses' one.
+    expect(screen.getAllByText('Open in Google Maps')).toHaveLength(STORE_OUTLETS.length + 1);
+  });
+
+  // The server's settings as it sends them: onlinePayments is an object, which the answers must not see.
+  const SETTINGS = {
+    freeDeliveryThreshold: 4000,
+    minimumOrderAmount: 0,
+    storeHours: DEFAULT_STORE_HOURS,
+    onlinePayments: { enabled: false, provider: 'payfast', mode: 'sandbox', methods: [], timeoutMinutes: 30 },
+  };
+
+  test('the website’s contact page: the lead, the hours with their note, the email, the addresses, its four questions', async () => {
+    serveApi({ '/api/settings': SETTINGS });
+    await renderWithProviders(<ContactScreen />);
+    expect(screen.getByText(/Reach out to our store for inquiries, orders, or any questions about our products\./)).toBeOnTheScreen();
+    expect(await screen.findByText(hoursNote(DEFAULT_STORE_HOURS))).toBeOnTheScreen();
+    expect(screen.getByText(STORE_CONTACT.email)).toBeOnTheScreen();
+    for (const outlet of STORE_OUTLETS) expect(screen.getByText(outletAddress(outlet))).toBeOnTheScreen();
+
+    const expected = faqEntries({ settings: faqSettingsOf(SETTINGS) }).filter((entry) => CONTACT_FAQ_IDS.includes(entry.id));
+    // The website's selection (app/contact/page.tsx): the four, in the FAQ page's order.
+    expect(expected.map((entry) => entry.id).sort()).toEqual([...CONTACT_FAQ_IDS].sort());
+    for (const entry of expected) {
+      expect(screen.getByText(entry.question)).toBeOnTheScreen();
+      expect(screen.getByText(faqText(entry))).toBeOnTheScreen();
+    }
+    expect(screen.getAllByTestId(/^faq-/).map((card) => card.props.testID)).toEqual(expected.map((entry) => `faq-${entry.id}`));
+    // No online payments in the app: cash on delivery, whatever the server's object says.
+    expect(screen.getByText(/Online orders are cash on delivery/)).toBeOnTheScreen();
+    expect(screen.queryByText(/pay online at checkout/)).toBeNull();
+    // The site's name from EXPO_PUBLIC_SITE_URL (https://www.example.com in the tests).
+    expect(screen.getByText(/Right here at example\.com,/)).toBeOnTheScreen();
+    // Call and WhatsApp once (the screen's own buttons); the card adds the phone and email only.
+    expect(screen.getAllByRole('button', { name: 'Call' })).toHaveLength(1);
+
+    await userEvent.press(screen.getByRole('link', { name: 'See all questions about ordering' }));
+    expect(openSitePage).toHaveBeenCalledWith(SITE_PAGES.faq);
+    await userEvent.press(screen.getByRole('link', { name: STORE_CONTACT.email }));
+    expect(openExternal).toHaveBeenCalledWith(STORE_CONTACT.emailHref);
+  });
+
+  test('the answers quote amounts only when both came; never online payments', () => {
+    expect(faqSettingsOf(undefined)).toBeNull();
+    expect(faqSettingsOf({ freeDeliveryThreshold: 4000 })).toBeNull();
+    expect(faqSettingsOf({ ...SETTINGS } as never)).toEqual({ freeDeliveryThreshold: 4000, minimumOrderAmount: 0, storeHours: DEFAULT_STORE_HOURS });
+  });
+
+  test('settings not loaded: the screen still shows the general answers', async () => {
+    serveApi({ '/api/settings': reply(500, {}) });
+    await renderWithProviders(<ContactScreen />);
+    await waitFor(() => expect(servedRequests().some((request) => request.url.pathname === '/api/settings')).toBe(true));
+    await act(async () => {});
+    const general = faqEntries({ settings: null }).filter((entry) => CONTACT_FAQ_IDS.includes(entry.id));
+    for (const entry of general) expect(await screen.findByText(faqText(entry))).toBeOnTheScreen();
   });
 });
 
@@ -90,8 +146,27 @@ test('About BDH: the website’s own words and the Help pages', async () => {
   expect(screen.getByRole('header', { name: 'Bharawan Di Hatti' })).toBeOnTheScreen();
   expect(screen.getByText('Kids, Toys & Stationery')).toBeOnTheScreen();
   expect(screen.getByText(/Everything on your school and office list/)).toBeOnTheScreen();
-  await userEvent.press(screen.getByRole('link', { name: 'Return policy' }));
+  await userEvent.press(screen.getByRole('link', { name: 'Return & refund policy' }));
   expect(openSitePage).toHaveBeenCalledWith('/return-policy');
+});
+
+test('the Help pages: the website footer’s seven, in its order, each opening its page', async () => {
+  (jest.requireMock('expo-secure-store') as { __reset: () => void }).__reset();
+  __resetSessionForTests();
+  serveApi({});
+  await renderWithProviders(<AccountScreen />);
+  const labels = ['How to order', 'Track your order', 'FAQ', 'Shipping policy', 'Return & refund policy', 'Privacy policy', 'Terms & conditions'];
+  expect(HELP_PAGES.map((entry) => entry.label)).toEqual(labels);
+  for (const label of labels) await userEvent.press(screen.getByRole('link', { name: label }));
+  expect(openSitePage.mock.calls.map(([path]) => path)).toEqual([
+    '/how-to-order',
+    '/track',
+    '/faq',
+    '/shipping-policy',
+    '/return-policy',
+    '/privacy-policy',
+    '/terms',
+  ]);
 });
 
 test('the Account tab opens the shop’s screens', async () => {

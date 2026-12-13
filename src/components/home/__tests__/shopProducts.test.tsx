@@ -14,6 +14,8 @@ afterEach(() => act(async () => onlineManager.setOnline(true)));
 
 /** The Home list's query key with no filters (src/api/queries.ts queryKeys.list). */
 const HOME_LIST = ['list', {}];
+/** The search field's placeholder (src/components/ui/SearchField.tsx). */
+const PLACEHOLDER = 'Search products...';
 
 test('loading: the skeleton cards while the first page is asked', async () => {
   global.fetch = jest.fn(() => new Promise<Response>(() => {})) as unknown as typeof fetch;
@@ -24,7 +26,7 @@ test('loading: the skeleton cards while the first page is asked', async () => {
 test('success: the products, their count, and the request the website makes', async () => {
   serveApi({ '/api/products': page([notebook, geometryBox]) });
   await renderWithProviders(<ShopProducts categories={[]} />);
-  expect(await screen.findByText('2 products')).toBeOnTheScreen();
+  expect(await screen.findByText('Showing 2 of 2 products')).toBeOnTheScreen();
   expect(screen.getByText(notebook.name)).toBeOnTheScreen();
   const asked = servedRequests()[0];
   expect(asked.url.pathname).toBe('/api/products');
@@ -33,11 +35,20 @@ test('success: the products, their count, and the request the website makes', as
   expect(asked.headers.get('Accept')).toBe('application/json');
 });
 
-test('empty: no products is "No products found", not an error', async () => {
+test('empty: the website’s "No products found in this category", no count, not an error', async () => {
   serveApi({ '/api/products': page([]) });
   await renderWithProviders(<ShopProducts categories={[]} />);
-  expect(await screen.findByText('No products found')).toBeOnTheScreen();
+  expect(await screen.findByText('No products found in this category')).toBeOnTheScreen();
+  expect(screen.queryByText(/^Showing /)).toBeNull();
   expect(screen.queryByTestId('load-error')).toBeNull();
+});
+
+test('empty for a search: the website’s search wording', async () => {
+  serveApi({ '/api/products': page([]) });
+  await renderWithProviders(<ShopProducts categories={[]} />);
+  await screen.findByText('No products found in this category');
+  await userEvent.type(screen.getByPlaceholderText(PLACEHOLDER), 'zzz');
+  expect(await screen.findByText('No products found matching your search')).toBeOnTheScreen();
 });
 
 test('offline with products on the phone: they show, no error', async () => {
@@ -86,7 +97,7 @@ test('an answer the app can’t read: said so, not an empty list', async () => {
   serveApi({ '/api/products': { items: [] } });
   await renderWithProviders(<ShopProducts categories={[]} />);
   expect(await screen.findByText("We got an answer we didn't expect while trying to load the products. Please try again in a moment.")).toBeOnTheScreen();
-  expect(screen.queryByText('No products found')).toBeNull();
+  expect(screen.queryByText(/^No products found/)).toBeNull();
 });
 
 test('a page whose products miss their id or name is unreadable too', async () => {

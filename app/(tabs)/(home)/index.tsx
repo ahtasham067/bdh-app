@@ -81,10 +81,10 @@ export default function HomeScreen() {
         <View style={styles.visit}>
           <SectionHead title="Visit or call us" />
           <OutletsCard />
-          <HoursCard hours={settings.data?.storeHours ? storedStoreHours(settings.data.storeHours) : undefined} />
+          <HoursCard hours={settings.data?.storeHours ? storedStoreHours(settings.data.storeHours) : undefined} showNote />
           <CallCard />
         </View>
-        <HomeFooter />
+        <HomeFooter categories={(categories.data ?? []).map((entry) => entry.name)} />
       </ScrollView>
       <ClosureDialog />
       <UpdatePrompt />

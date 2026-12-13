@@ -19,7 +19,7 @@ import { colors, shadowCard } from '@/theme/tokens';
 /** The collage: featured products with photos first, then the first page's (app/page-client.tsx). */
 /** The hero's paragraph (the website's home hero), also on About BDH. */
 export const HERO_TEXT =
-  'Everything on your school and office list, in one place: pens, paper, files, art supplies and everyday essentials from your neighbourhood store. Get delivered to your door, or send us your list on WhatsApp.';
+  'Everything on your school and office list, in one place: pens, paper, files, art supplies and everyday essentials from your neighbourhood store. Get it delivered to your door, or send us your list on WhatsApp.';
 
 export function showcaseOf(featured: CatalogProduct[], firstPage: CatalogProduct[]): CatalogProduct[] {
   const pool = [...featured, ...firstPage.filter((product) => !featured.some((item) => item.id === product.id))];
@@ -47,6 +47,7 @@ export function HeroBanner({ showcase, onShopProducts }: { showcase: CatalogProd
         </Defs>
         <Rect width="100%" height="100%" fill="url(#banner)" />
       </Svg>
+      <Text style={styles.pill}>{STORE_CONTACT.shortAddress}</Text>
       <Text style={[type.hero, styles.title]} accessibilityRole="header">
         Your stationery shop <Text style={styles.highlight}>in Sahiwal</Text>
       </Text>
@@ -93,6 +94,19 @@ export function HeroBanner({ showcase, onShopProducts }: { showcase: CatalogProd
 }
 
 const styles = StyleSheet.create({
+  pill: {
+    ...font(800),
+    fontSize: 13,
+    lineHeight: 18,
+    alignSelf: 'flex-start',
+    color: colors.navy,
+    backgroundColor: colors.butter,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    marginBottom: 12,
+    overflow: 'hidden',
+  },
   banner: { borderRadius: 28, paddingVertical: 22, paddingHorizontal: 18, overflow: 'hidden', backgroundColor: colors.banner2, ...shadowCard },
   title: { marginBottom: 10 },
   highlight: { backgroundColor: colors.surface },

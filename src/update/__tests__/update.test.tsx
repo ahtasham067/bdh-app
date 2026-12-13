@@ -62,6 +62,7 @@ test('below the minimum version, checkout asks to update instead of Place order'
   expect(await screen.findByText(UPDATE_TO_ORDER)).toBeOnTheScreen();
   expect(screen.getByText('You can still browse and see your orders.')).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: 'Place order' })).toBeNull();
+  expect(screen.queryByTestId('order-agreement')).toBeNull();
   await userEvent.press(screen.getByRole('button', { name: 'Update the app' }));
   expect(openExternal).toHaveBeenCalledWith(STORE);
 });

@@ -38,7 +38,9 @@ export function ShopProducts({ categories }: { categories: Category[] }) {
     <View style={styles.section} testID="shop-products">
       <SectionHead title="Shop our products" />
       <View style={styles.tools}>
-        <Text style={[type.small, styles.muted]}>{list.data ? `${total} ${total === 1 ? 'product' : 'products'}` : ''}</Text>
+        <Text style={[type.small, styles.muted]}>
+          {list.data && !list.isPlaceholderData && products.length > 0 ? `Showing ${products.length} of ${total} product${total !== 1 ? 's' : ''}` : ''}
+        </Text>
         <ViewToggle view={view} onChange={setView} />
       </View>
       <SearchField value={input} onChangeText={setInput} />
@@ -57,7 +59,7 @@ export function ShopProducts({ categories }: { categories: Category[] }) {
       ) : list.isError && products.length === 0 ? (
         <LoadError message={userMessage(list.error, LOAD_PRODUCTS)} onRetry={() => list.refetch()} />
       ) : products.length === 0 ? (
-        <Text style={[type.body, styles.empty]}>No products found</Text>
+        <Text style={[type.body, styles.empty]}>{search ? 'No products found matching your search' : 'No products found in this category'}</Text>
       ) : (
         <ProductGrid products={products} view={view} />
       )}

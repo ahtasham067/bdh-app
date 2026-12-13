@@ -1,9 +1,11 @@
 import { QueryClientProvider, onlineManager } from '@tanstack/react-query';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
 
-import { serveApi, testQueryClient } from '@/test/render';
+import { addToCart } from '@/cart/cart';
+import { appStore } from '@/storage/kv';
+import { serveApi, servedRequests, testQueryClient } from '@/test/render';
 
 import AccountScreen from '../../../app/(tabs)/(account)/account/index';
 import * as AccountStack from '../../../app/(tabs)/(account)/_layout';
@@ -94,4 +96,62 @@ test('Log in sits in the Account tab, with Back to the account', async () => {
   expect(screen.getByRole('header', { name: 'Log in to your account' })).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   expect(screen).toHavePathname('/account');
+});
+
+test('the day-off dialog belongs to Home: not over the cart when the day off starts there, then on Home', async () => {
+  appStore.remove('closureNoticeSeen');
+  addToCart({ id: 4, product_id: 4, name: 'Geometry Box', price: '100' }, 1);
+  let open = true;
+  serveApi({
+    '/api/products': { products: [], pagination: { currentPage: 1, totalPages: 1 } },
+    '/api/categories': [],
+    '/api/brands': [],
+    '/api/ordering': () => ({
+      open,
+      message: null,
+      today: '2026-12-14',
+      todayLabel: 'Today',
+      nextOpenDate: '2026-12-15',
+      nextOpenLabel: 'tomorrow',
+      options: [],
+    }),
+    'POST /api/cart/quote': {
+      ok: true,
+      lines: [
+        {
+          productId: 4,
+          title: 'Geometry Box',
+          name: 'Geometry Box',
+          purchase: 'single',
+          unitPrice: 100,
+          originalPrice: 100,
+          quantity: 1,
+          available: null,
+          problems: [],
+          priceChanged: false,
+        },
+      ],
+      subtotal: 100,
+      deliveryCharges: null,
+      roundingAdjustment: null,
+      total: null,
+      deliveryType: 'delivery',
+      delivery: { status: 'needs_city', city: null, free: false, message: 'Please choose your city from the list, so we can work out the delivery charge.' },
+      freeDeliveryThreshold: 0,
+      minimumOrderAmount: 0,
+    },
+  });
+  await renderRouter(routes, { initialUrl: '/', wrapper });
+  await waitFor(() => expect(servedRequests().some((request) => request.url.pathname === '/api/ordering')).toBe(true));
+  open = false;
+  await fireEvent.press(screen.getByRole('tab', { name: /^Cart/ }));
+  expect(screen).toHavePathname('/cart');
+  // The cart asks again and says it in its own notice; Home, mounted under it, keeps its dialog closed
+  // (hidden elements included: a native Modal shows even from a screen that is not in view).
+  expect(await screen.findByText('The shop is closed today')).toBeOnTheScreen();
+  expect(screen.queryByTestId('closure-dialog', { includeHiddenElements: true })).toBeNull();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Home' }));
+  expect(await screen.findByTestId('closure-dialog')).toBeOnTheScreen();
+  expect(screen.getByText('The shop is closed today.')).toBeOnTheScreen();
+  appStore.remove('cart');
 });

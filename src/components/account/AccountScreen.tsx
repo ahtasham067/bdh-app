@@ -6,15 +6,11 @@
 import { router } from 'expo-router';
 import Bell from 'lucide-react-native/icons/bell';
 import BookOpen from 'lucide-react-native/icons/book-open';
-import CircleHelp from 'lucide-react-native/icons/circle-question-mark';
 import Heart from 'lucide-react-native/icons/heart';
-import Info from 'lucide-react-native/icons/info';
 import Lock from 'lucide-react-native/icons/lock';
 import LogOut from 'lucide-react-native/icons/log-out';
 import Package from 'lucide-react-native/icons/package';
 import Phone from 'lucide-react-native/icons/phone';
-import RotateCcw from 'lucide-react-native/icons/rotate-ccw';
-import ShieldCheck from 'lucide-react-native/icons/shield-check';
 import Star from 'lucide-react-native/icons/star';
 import Store from 'lucide-react-native/icons/store';
 import UserRoundX from 'lucide-react-native/icons/user-round-x';
@@ -24,13 +20,14 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { logout } from '@/auth/account';
 import { useSessionStatus } from '@/auth/useSession';
 import { useMe } from '@/checkout/hooks';
+import { HelpMenu } from '@/components/account/HelpMenu';
 import { ICON, MenuLabel, MenuList, MenuRow } from '@/components/account/Menu';
 import { ScreenHeader } from '@/components/AppHeader';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { STORE_CONTACT } from '@/lib/store-contact';
-import { openExternal, openSitePage, SITE_PAGES } from '@/navigation/links';
+import { openExternal } from '@/navigation/links';
 import { font } from '@/theme/fonts';
 import { colors, shadowCard } from '@/theme/tokens';
 import { type } from '@/theme/type';
@@ -96,12 +93,7 @@ export function AccountScreen() {
           <MenuRow icon={<BookOpen {...ICON} />} label="About BDH" onPress={() => router.push('/about')} />
         </MenuList>
         <MenuLabel>Help</MenuLabel>
-        <MenuList>
-          <MenuRow icon={<CircleHelp {...ICON} />} label="How to order" right="external" onPress={() => void openSitePage(SITE_PAGES.howToOrder)} />
-          <MenuRow icon={<Info {...ICON} />} label="FAQ" right="external" onPress={() => void openSitePage(SITE_PAGES.faq)} />
-          <MenuRow icon={<RotateCcw {...ICON} />} label="Return policy" right="external" onPress={() => void openSitePage(SITE_PAGES.returnPolicy)} />
-          <MenuRow icon={<ShieldCheck {...ICON} />} label="Privacy policy" right="external" onPress={() => void openSitePage(SITE_PAGES.privacyPolicy)} />
-        </MenuList>
+        <HelpMenu />
         {signedIn ? (
           <MenuList>
             <MenuRow icon={<UserRoundX {...ICON} />} label="Delete account" onPress={() => router.push('/account/delete')} />

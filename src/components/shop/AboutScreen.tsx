@@ -1,14 +1,10 @@
 // About BDH (/about; design 36; SCREENS_AND_FLOWS "About BDH"): only words the website already shows: the
 // logo, the shop's name and tagline, the home hero's paragraph, the trust row, the outlets, the hours and
 // the Help links (the website's pages, in the in-app browser).
-import CircleHelp from 'lucide-react-native/icons/circle-question-mark';
-import Info from 'lucide-react-native/icons/info';
-import RotateCcw from 'lucide-react-native/icons/rotate-ccw';
-import ShieldCheck from 'lucide-react-native/icons/shield-check';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useSettings } from '@/api/queries';
-import { ICON, MenuList, MenuRow } from '@/components/account/Menu';
+import { HelpMenu } from '@/components/account/HelpMenu';
 import { ScreenHeader } from '@/components/AppHeader';
 import { HERO_TEXT } from '@/components/home/HeroBanner';
 import { HoursCard, OutletsCard } from '@/components/home/HomeSections';
@@ -16,7 +12,6 @@ import { TrustRow } from '@/components/home/TrustRow';
 import { Screen } from '@/components/Screen';
 import { BRAND } from '@/lib/brand';
 import { storedStoreHours } from '@/lib/store-hours';
-import { openSitePage, SITE_PAGES } from '@/navigation/links';
 import { font } from '@/theme/fonts';
 import { colors, radius, shadowCard } from '@/theme/tokens';
 import { type } from '@/theme/type';
@@ -43,12 +38,7 @@ export function AboutScreen() {
         <TrustRow settings={settings} />
         <OutletsCard />
         <HoursCard hours={hours} />
-        <MenuList>
-          <MenuRow icon={<CircleHelp {...ICON} />} label="How to order" right="external" onPress={() => void openSitePage(SITE_PAGES.howToOrder)} />
-          <MenuRow icon={<Info {...ICON} />} label="FAQ" right="external" onPress={() => void openSitePage(SITE_PAGES.faq)} />
-          <MenuRow icon={<RotateCcw {...ICON} />} label="Return policy" right="external" onPress={() => void openSitePage(SITE_PAGES.returnPolicy)} />
-          <MenuRow icon={<ShieldCheck {...ICON} />} label="Privacy policy" right="external" onPress={() => void openSitePage(SITE_PAGES.privacyPolicy)} />
-        </MenuList>
+        <HelpMenu />
       </ScrollView>
     </Screen>
   );

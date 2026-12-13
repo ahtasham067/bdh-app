@@ -1,4 +1,4 @@
-import { act, screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent, within } from '@testing-library/react-native';
 
 import { BrandStrip, phoneStrip } from '@/components/home/BrandStrip';
 import { CategoryTiles } from '@/components/home/CategoryTiles';
@@ -6,13 +6,17 @@ import { ClosureDialog } from '@/components/home/ClosureDialog';
 import { showcaseOf } from '@/components/home/HeroBanner';
 import { trustItems } from '@/components/home/TrustRow';
 import type { BrandSummary } from '@/lib/brands';
+import { categoryPath } from '@/lib/categories';
+import { DEFAULT_STORE_HOURS, hoursNote } from '@/lib/store-hours';
+import { outletAddress, STORE_CONTACT, STORE_OUTLETS } from '@/lib/store-contact';
+import { HELP_PAGES } from '@/navigation/links';
 import { appStore } from '@/storage/kv';
 import { geometryBox, notebook, pencil } from '@/test/fixtures';
 import { renderWithProviders, serveApi } from '@/test/render';
 
 import HomeScreen from '../../../../app/(tabs)/(home)/index';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), canGoBack: () => false, replace: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), canGoBack: () => false, replace: jest.fn() }, useIsFocused: () => true }));
 const { router } = jest.requireMock('expo-router') as { router: { push: jest.Mock } };
 
 const brands = (count: number): BrandSummary[] =>
@@ -82,7 +86,7 @@ test('Home shows its sections in the website order', async () => {
       url.searchParams.get('featured')
         ? { products: [notebook], pagination: { currentPage: 1, totalPages: 1 } }
         : { products: [geometryBox, pencil], pagination: { currentPage: 1, totalPages: 2, totalCount: 30 } },
-    '/api/settings': { freeDeliveryThreshold: 2000, urgentEnabled: true },
+    '/api/settings': { freeDeliveryThreshold: 2000, urgentEnabled: true, storeHours: DEFAULT_STORE_HOURS },
     '/api/ordering': { open: true, today: '2026-11-22', message: null, nextOpenLabel: null },
   });
   await renderWithProviders(<HomeScreen />);
@@ -93,16 +97,63 @@ test('Home shows its sections in the website order', async () => {
   const texts = screen.getAllByText(/./).map((node) => [node.props.children].flat(Infinity).join(''));
   const positions = order.map((text) => texts.findIndex((value) => value.startsWith(text)));
   expect(positions.every((value, index) => value >= 0 && (index === 0 || value > positions[index - 1]))).toBe(true);
-  expect(await screen.findByText('30 products')).toBeOnTheScreen();
+  expect(await screen.findByText('Showing 2 of 30 products')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Show more products' })).toBeOnTheScreen();
   expect(screen.getByText('On orders of ₨2,000 or more')).toBeOnTheScreen();
+});
+
+test('Home’s hero, WhatsApp band, hours and footer say what the website’s do', async () => {
+  serveApi({
+    '/api/categories': [
+      { id: 1, name: 'Stationery' },
+      { id: 2, name: 'Art Supplies' },
+      { id: 3, name: 'Toys' },
+      { id: 4, name: 'Office' },
+    ],
+    '/api/brands': [],
+    '/api/products': { products: [geometryBox], pagination: { currentPage: 1, totalPages: 1, totalCount: 1 } },
+    '/api/settings': { storeHours: DEFAULT_STORE_HOURS },
+    '/api/ordering': { open: true, today: '2026-11-22', message: null, nextOpenLabel: null },
+  });
+  await renderWithProviders(<HomeScreen />);
+  expect(await screen.findByText('Sahiwal, Punjab')).toBeOnTheScreen();
+  expect(screen.getByText(/Get it delivered to your door, or send us your list on WhatsApp\./)).toBeOnTheScreen();
+  // The phone under the WhatsApp band's button.
+  expect(within(screen.getByTestId('whatsapp-band')).getByText(STORE_CONTACT.phoneDisplay)).toBeOnTheScreen();
+  expect(await screen.findByText(hoursNote(DEFAULT_STORE_HOURS))).toBeOnTheScreen();
+
+  const footer = within(screen.getByTestId('home-footer'));
+  expect(footer.getByText(/^Toys, school, office and art supplies/)).toBeOnTheScreen();
+  for (const chip of ['Cash on delivery', 'Home delivery', 'WhatsApp orders']) expect(footer.getByText(chip)).toBeOnTheScreen();
+  for (const label of [
+    'All products',
+    'All categories',
+    'Brands',
+    ...HELP_PAGES.map((entry) => entry.label),
+    'Contact',
+    'Chat on WhatsApp',
+    'Get directions',
+  ]) {
+    expect(footer.getByRole('link', { name: label })).toBeOnTheScreen();
+  }
+  expect(footer.getByRole('link', { name: STORE_CONTACT.email })).toBeOnTheScreen();
+  for (const outlet of STORE_OUTLETS) {
+    expect(footer.getByText(outletAddress(outlet))).toBeOnTheScreen();
+    expect(footer.getByRole('link', { name: `Open in Google Maps: ${outlet.area}` })).toBeOnTheScreen();
+  }
+  // Up to three live categories, each opening its page.
+  expect(await footer.findByRole('link', { name: 'Toys' })).toBeOnTheScreen();
+  expect(footer.queryByRole('link', { name: 'Office' })).toBeNull();
+  await userEvent.press(footer.getByRole('link', { name: 'Art Supplies' }));
+  expect(router.push).toHaveBeenCalledWith(categoryPath('Art Supplies'));
+  expect(footer.getByText(/^© \d{4} Bharawan Di Hatti$/)).toBeOnTheScreen();
 });
 
 test('the day-off notice shows once per day', async () => {
   serveApi({ '/api/ordering': { open: false, today: '2026-11-22', message: 'Closed for Eid.', nextOpenLabel: 'Tomorrow' } });
   await renderWithProviders(<ClosureDialog />);
   expect(await screen.findByText('The shop is closed today.')).toBeOnTheScreen();
-  expect(screen.getByText('Closed for Eid. Orders open again tomorrow.')).toBeOnTheScreen();
+  expect(screen.getByText('Closed for Eid. Orders open again tomorrow. You can still browse the shop.')).toBeOnTheScreen();
   await userEvent.press(screen.getByRole('button', { name: 'OK' }));
   expect(screen.queryByText('The shop is closed today.')).toBeNull();
   expect(appStore.getString('closureNoticeSeen')).toBe('2026-11-22');

@@ -16,7 +16,6 @@ import { useCartQuote } from '@/checkout/hooks';
 import { ScreenHeader } from '@/components/AppHeader';
 import { BillRows, totalText } from '@/components/cart/BillRows';
 import { CartLineRow, minimumOf } from '@/components/cart/CartLineRow';
-import { ClosureDialog } from '@/components/home/ClosureDialog';
 import { CartIcon, CashIcon } from '@/components/ink/icons';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
@@ -137,7 +136,7 @@ export function CartScreen() {
         {!online ? <Notice tone="info">Prices will be checked when you’re online.</Notice> : null}
         {closed && ordering ? (
           <Notice tone="warning" title="The shop is closed today">
-            {closedMessage(ordering)}
+            {`${closedMessage(ordering)} Your cart is kept for then.`}
           </Notice>
         ) : null}
         {shortfall > 0 ? (
@@ -220,7 +219,6 @@ export function CartScreen() {
         )}
         <Button label="Proceed to checkout" size="lg" block disabled={!canCheckout} onPress={() => router.push('/checkout')} testID="proceed-to-checkout" />
       </View>
-      <ClosureDialog />
     </Screen>
   );
 }

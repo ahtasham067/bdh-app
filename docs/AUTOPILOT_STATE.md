@@ -21,33 +21,33 @@ Status: TODO, IN PROGRESS, MERGED (pull request, merge commit), BLOCKED, SUPERSE
 
 ## Milestones
 
-| Milestone or change                                                                  | Repository | Status      | Pull request, merge commit     |
-| ------------------------------------------------------------------------------------ | ---------- | ----------- | ------------------------------ |
-| M0a contract groundwork                                                              | website    | MERGED      | #21 `88b4c4a`                  |
-| M1 foundation                                                                        | app        | MERGED      | on `main` before PRs           |
-| M0b order integrity                                                                  | website    | MERGED      | #22 `e455423`                  |
-| M2 catalog and offline                                                               | app        | MERGED      | #1 `6ddefeb`, #2 `41bb353`     |
-| M3 cart and checkout, M4 account and orders                                          | app        | MERGED      | #3 `eaefa5f`                   |
-| M0c account closing, M0f app links                                                   | website    | MERGED      | #23 `0662032`                  |
-| M0d push                                                                             | website    | MERGED      | #31 `5dd755a`                  |
-| M0e WhatsApp confirm-only template                                                   | website    | MERGED      | #33 `fe0db65`                  |
-| M5 push notifications                                                                | app        | MERGED      | #4 `aeb1a4e`                   |
-| M6 hardening and release                                                             | app        | MERGED      | #5 `30c7931`                   |
-| Leopards city list, CI minutes change                                                | website    | MERGED      | #28 `8cec2c1`                  |
-| W1 Vercel CI                                                                         | website    | MERGED      | #30 `2049480` (Deploy green)   |
-| W2 `docs/APP` specs and designs onto `main`                                          | website    | MERGED      | #35 `515b07b` (Deploy green)   |
-| A1 `api.` hostname support (site URL, unreachable notice)                            | app        | MERGED      | #6 `34ac239`                   |
-| W4 contract: `anyOf` where a valid answer matched two `oneOf` branches (found by A2) | website    | IN PROGRESS | #36                            |
-| A2 live end-to-end runs of the API layer                                             | app        | IN PROGRESS | waits for W4, then the new pin |
-| A3 help and info pages, footer, contact, home copy                                   | app        | TODO        |                                |
-| A4 cart and checkout parity (idempotency key after 5xx)                              | app        | TODO        |                                |
-| A5 orders parity (confirmation, payment labels, refresh)                             | app        | TODO        |                                |
-| A6 account parity (push flag, offline forms)                                         | app        | TODO        |                                |
-| A7 catalog parity (filters, headings, search states)                                 | app        | TODO        |                                |
-| A8 remaining tests (cache limits, deep links, motion)                                | app        | TODO        |                                |
-| A9 Maestro flows for the main journeys (not run: no device)                          | app        | TODO        |                                |
-| W3 website: no Meta CAPI for app orders, privacy policy                              | website    | TODO        |                                |
-| A10 docs follow-up (`docs/APP`, app `docs/spec`), final state                        | both       | TODO        |                                |
+| Milestone or change                                                                  | Repository | Status      | Pull request, merge commit   |
+| ------------------------------------------------------------------------------------ | ---------- | ----------- | ---------------------------- |
+| M0a contract groundwork                                                              | website    | MERGED      | #21 `88b4c4a`                |
+| M1 foundation                                                                        | app        | MERGED      | on `main` before PRs         |
+| M0b order integrity                                                                  | website    | MERGED      | #22 `e455423`                |
+| M2 catalog and offline                                                               | app        | MERGED      | #1 `6ddefeb`, #2 `41bb353`   |
+| M3 cart and checkout, M4 account and orders                                          | app        | MERGED      | #3 `eaefa5f`                 |
+| M0c account closing, M0f app links                                                   | website    | MERGED      | #23 `0662032`                |
+| M0d push                                                                             | website    | MERGED      | #31 `5dd755a`                |
+| M0e WhatsApp confirm-only template                                                   | website    | MERGED      | #33 `fe0db65`                |
+| M5 push notifications                                                                | app        | MERGED      | #4 `aeb1a4e`                 |
+| M6 hardening and release                                                             | app        | MERGED      | #5 `30c7931`                 |
+| Leopards city list, CI minutes change                                                | website    | MERGED      | #28 `8cec2c1`                |
+| W1 Vercel CI                                                                         | website    | MERGED      | #30 `2049480` (Deploy green) |
+| W2 `docs/APP` specs and designs onto `main`                                          | website    | MERGED      | #35 `515b07b` (Deploy green) |
+| A1 `api.` hostname support (site URL, unreachable notice)                            | app        | MERGED      | #6 `34ac239`                 |
+| W4 contract: `anyOf` where a valid answer matched two `oneOf` branches (found by A2) | website    | MERGED      | #36 `0edb15e`                |
+| A2 live end-to-end runs of the API layer                                             | app        | IN PROGRESS | pull request                 |
+| A3 help and info pages, footer, contact, home copy                                   | app        | TODO        |                              |
+| A4 cart and checkout parity (idempotency key after 5xx)                              | app        | TODO        |                              |
+| A5 orders parity (confirmation, payment labels, refresh)                             | app        | TODO        |                              |
+| A6 account parity (push flag, offline forms)                                         | app        | TODO        |                              |
+| A7 catalog parity (filters, headings, search states)                                 | app        | TODO        |                              |
+| A8 remaining tests (cache limits, deep links, motion)                                | app        | TODO        |                              |
+| A9 Maestro flows for the main journeys (not run: no device)                          | app        | TODO        |                              |
+| W3 website: no Meta CAPI for app orders, privacy policy                              | website    | TODO        |                              |
+| A10 docs follow-up (`docs/APP`, app `docs/spec`), final state                        | both       | TODO        |                              |
 
 The parity audit (2026-12-13, four independent reviews of the app against the website and `docs/APP`) produced A3 to A8 and W3. Intended differences it found: no PayFast in the app; a cancelled unpaid order reads "Payment expired"; tracking opens the website's `/track`; help pages open in the in-app browser; no recent searches and no deal cards; account deletion only when logged in; no saved-addresses screen; a tab bar instead of the website's header and footer.
 
@@ -57,4 +57,4 @@ The parity audit (2026-12-13, four independent reviews of the app against the we
 
 ## Next action
 
-W4 (website #36): wait for CI and the full end-to-end suite, merge, watch the deploy. Then A2 on `test/live-api-e2e`: pin the contract at W4's merge commit (`BDH_DESIGN_REPO=../bdh npm run api:sync -- <merge>`), run `npm run e2e:api` (test stack on :3100) and every check, finish the code review, push, pull request, merge. Then A3.
+A2 (`test/live-api-e2e`): pull request, CI, merge (contract pinned at `0edb15e`; `npm run e2e:api` 26/26 green). Check W4's deploy run (49143266398) ended green. Then A3 (help and info pages; research notes in the session scratchpad, a3-research.md; redo the research if it is gone).

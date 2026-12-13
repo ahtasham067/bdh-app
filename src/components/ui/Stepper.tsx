@@ -1,8 +1,10 @@
 // The quantity stepper (app.js stepper(); the website's QuantityStepper): − value + in a navy rim,
-// 46 high, 44 pt buttons; each end disabled at its limit.
+// 46 high, 44 pt buttons; each end disabled at its limit. With `input` (the cart's lines, as the
+// website's number field "Quantity of …"), the value can be typed: digits only, kept as a draft by the
+// caller and applied when editing ends.
 import Minus from 'lucide-react-native/icons/minus';
 import Plus from 'lucide-react-native/icons/plus';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { IconButton } from '@/components/ui/IconButton';
 import { font } from '@/theme/fonts';
@@ -21,17 +23,56 @@ export interface StepperProps {
   moreLabel?: string;
   /** Instead of stopping at `max`: + stays on and this says why it can't go further (the picker). */
   onIncrease?: () => void;
+  /** The value as a field to type in (the cart): its label, the draft shown, and when editing ends. */
+  input?: StepperInput;
 }
 
-export function Stepper({ value, min, max, onChange, unit, disabled = false, lessLabel = 'One less', moreLabel = 'One more', onIncrease }: StepperProps) {
+export interface StepperInput {
+  label: string;
+  /** What the field shows: the draft being typed, or the value. */
+  text: string;
+  /** Digits only reach this. */
+  onChangeText: (text: string) => void;
+  /** Editing ended: apply the draft. */
+  onCommit: () => void;
+}
+
+export function Stepper({
+  value,
+  min,
+  max,
+  onChange,
+  unit,
+  disabled = false,
+  lessLabel = 'One less',
+  moreLabel = 'One more',
+  onIncrease,
+  input,
+}: StepperProps) {
   return (
     <View style={styles.box} accessible={false}>
       <IconButton label={lessLabel} background="transparent" disabled={disabled || value <= min} onPress={() => onChange(Math.max(min, value - 1))}>
         <Minus size={18} color={colors.navy} strokeWidth={2} />
       </IconButton>
-      <Text style={styles.value} accessibilityLabel={`Quantity ${value}${unit ? ` ${unit}` : ''}`} accessibilityLiveRegion="polite">
-        {value}
-      </Text>
+      {input ? (
+        <TextInput
+          style={[styles.value, styles.input]}
+          value={input.text}
+          onChangeText={(text) => input.onChangeText(text.replace(/\D/g, ''))}
+          onEndEditing={input.onCommit}
+          keyboardType="number-pad"
+          inputMode="numeric"
+          selectTextOnFocus
+          editable={!disabled}
+          maxLength={5}
+          accessibilityLabel={input.label}
+          testID="quantity-input"
+        />
+      ) : (
+        <Text style={styles.value} accessibilityLabel={`Quantity ${value}${unit ? ` ${unit}` : ''}`} accessibilityLiveRegion="polite">
+          {value}
+        </Text>
+      )}
       <IconButton
         label={moreLabel}
         background="transparent"
@@ -56,4 +97,6 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   value: { ...font(700), fontSize: 15, width: 34, textAlign: 'center', color: colors.navy },
+  // The typed field: a 48 × 48 target of its own (the audit checks only pressables).
+  input: { width: 48, minHeight: 48, padding: 0 },
 });

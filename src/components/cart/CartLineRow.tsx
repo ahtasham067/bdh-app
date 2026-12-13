@@ -4,7 +4,8 @@
 // under it the server's problem with the line, or why the quantity couldn't change.
 import CircleAlert from 'lucide-react-native/icons/circle-exclamation-point';
 import Trash2 from 'lucide-react-native/icons/trash';
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { QuotedLine } from '@/api/checkout';
 import { lineDetails, lineTitle, type CartLine } from '@/cart/cart';
@@ -31,6 +32,9 @@ export function CartLineRow({
   message,
   onQuantity,
   onRemove,
+  draft,
+  onDraft,
+  onCommit,
 }: {
   line: CartLine;
   quoted?: QuotedLine;
@@ -39,6 +43,10 @@ export function CartLineRow({
   message?: string;
   onQuantity: (quantity: number) => void;
   onRemove: () => void;
+  /** The quantity being typed (null: none), and its field's handlers. */
+  draft: string | null;
+  onDraft: (text: string) => void;
+  onCommit: () => void;
 }) {
   const title = lineTitle(line);
   const details = lineDetails(line);
@@ -56,7 +64,16 @@ export function CartLineRow({
       <View style={styles.top}>
         <ProductImage name={line.name ?? title} image={line.image} index={index} points={72} iconSize={34} style={styles.cover} />
         <View style={styles.grow}>
-          <Text style={type.name}>{line.name}</Text>
+          {/* The name opens the product's page, as on the website (/products/{product_id}). */}
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={line.name ?? title}
+            onPress={() => router.push(`/products/${line.product_id}`)}
+            hitSlop={{ top: 12, bottom: 12 }}
+            style={styles.nameLink}
+          >
+            <Text style={type.name}>{line.name}</Text>
+          </Pressable>
           {details.length > 0 ? <Text style={[type.small, styles.muted]}>{details.join(' · ')}</Text> : null}
           <Text style={[type.small, styles.soft]}>
             <Text style={discounted ? styles.sale : undefined}>{formatCurrency(price)}</Text>
@@ -81,6 +98,7 @@ export function CartLineRow({
           lessLabel={`One less ${title}`}
           moreLabel={`One more ${title}`}
           onChange={onQuantity}
+          input={{ label: `Quantity of ${title}`, text: draft ?? String(line.quantity), onChangeText: onDraft, onCommit }}
         />
         <Text style={type.price} accessibilityLabel={`Line total ${formatCurrency(lineTotal(price, line.quantity))}`}>
           {formatCurrency(lineTotal(price, line.quantity))}
@@ -107,6 +125,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   cover: { width: 72, height: 72, borderRadius: 16 },
   grow: { flex: 1, gap: 2 },
+  nameLink: { minHeight: 24, justifyContent: 'center', alignSelf: 'flex-start' },
   muted: { color: colors.inkMuted },
   soft: { color: colors.inkSoft },
   sale: { ...font(800), color: colors.cobalt },

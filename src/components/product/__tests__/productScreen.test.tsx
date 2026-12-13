@@ -75,6 +75,8 @@ test('bulk starts at its minimum and − stops there', async () => {
   await renderWithProviders(<ProductScreen />);
   await userEvent.press(await screen.findByRole('button', { name: /^Bulk \(12\+\)/ }));
   expect(screen.getByLabelText('Quantity 12 pieces')).toBeOnTheScreen();
+  // The picker's quantity is not typed (only the cart's lines are).
+  expect(screen.queryByTestId('quantity-input')).toBeNull();
   expect(screen.getByRole('button', { name: 'One less' })).toBeDisabled();
   expect(screen.getByText('Bulk price per piece, for 12 pieces or more')).toBeOnTheScreen();
 });

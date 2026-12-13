@@ -6,7 +6,7 @@
 import { router } from 'expo-router';
 import WifiOff from 'lucide-react-native/icons/wifi-off';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { CartQuote, QuotedLine } from '@/api/checkout';
 import { userMessage } from '@/api/errors';
@@ -112,6 +112,31 @@ export function CartScreen() {
     setLineQuantity(line, Math.max(least, quantity));
   };
 
+  // A quantity being typed, per line, until editing ends: then it goes through the same rules as − and +
+  // (an empty entry is the line's minimum, as the website's `parseInt(value) || least`). The website
+  // applies every keystroke; the app waits for the end of editing, when the keyboard hides (Android's
+  // back closes it without ending the editing), or for Proceed to checkout.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const dropDraft = (key: string) =>
+    setDrafts((current) => {
+      if (!(key in current)) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  const commitDraft = (line: CartLine, quoted?: QuotedLine) => {
+    const key = lineKey(line);
+    const text = drafts[key];
+    if (text === undefined) return;
+    dropDraft(key);
+    setQuantity(line, parseInt(text, 10) || minimumOf(line, quoted), quoted);
+  };
+  const commitDrafts = () => lines.forEach((line, index) => commitDraft(line, quotedFor(index)));
+  useEffect(() => {
+    const hidden = Keyboard.addListener('keyboardDidHide', commitDrafts);
+    return () => hidden.remove();
+  });
+
   if (lines.length === 0) {
     return (
       <Screen header={<ScreenHeader title="Your cart" />} testID="screen-cart">
@@ -132,7 +157,13 @@ export function CartScreen() {
   const threshold = quote?.freeDeliveryThreshold ?? 0;
   return (
     <Screen header={<ScreenHeader title="Your cart" />} testID="screen-cart">
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        // The number pad has no return key on iOS: dragging the list or tapping outside closes it.
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+      >
         {!online ? <Notice tone="info">Prices will be checked when you’re online.</Notice> : null}
         {closed && ordering ? (
           <Notice tone="warning" title="The shop is closed today">
@@ -141,7 +172,7 @@ export function CartScreen() {
         ) : null}
         {shortfall > 0 ? (
           <Notice tone="warning" title={`Minimum order ${formatCurrency(minimum)}`}>
-            {minimumOrderHint(minimum, subtotal)}
+            {`${minimumOrderHint(minimum, subtotal)} Delivery charges don't count toward it.`}
           </Notice>
         ) : null}
         {priceNotes.length > 0 ? (
@@ -168,8 +199,14 @@ export function CartScreen() {
               quoted={quoted}
               index={index}
               message={lineMessages[lineKey(line)] || undefined}
-              onQuantity={(quantity) => setQuantity(line, quantity, quoted)}
+              onQuantity={(quantity) => {
+                dropDraft(lineKey(line));
+                setQuantity(line, quantity, quoted);
+              }}
               onRemove={() => removeLine(line)}
+              draft={drafts[lineKey(line)] ?? null}
+              onDraft={(text) => setDrafts((current) => ({ ...current, [lineKey(line)]: text }))}
+              onCommit={() => commitDraft(line, quoted)}
             />
           );
         })}
@@ -196,6 +233,11 @@ export function CartScreen() {
             <CashIcon size={18} color={colors.inkSoft} />
             <Text style={[type.small, styles.soft]}>Cash on delivery available</Text>
           </View>
+          {online && quoteQuery.isFetching ? (
+            <Text style={[type.small, styles.muted]} accessibilityLiveRegion="polite">
+              Checking prices and stock…
+            </Text>
+          ) : null}
         </View>
         <Button label="Continue shopping" tone="outline" size="lg" block onPress={() => router.navigate('/products')} />
       </ScrollView>
@@ -217,7 +259,19 @@ export function CartScreen() {
             <Text style={type.total}>{totalText(total, plusDelivery)}</Text>
           </View>
         )}
-        <Button label="Proceed to checkout" size="lg" block disabled={!canCheckout} onPress={() => router.push('/checkout')} testID="proceed-to-checkout" />
+        <Button
+          label="Proceed to checkout"
+          size="lg"
+          block
+          disabled={!canCheckout}
+          onPress={() => {
+            // A quantity still being typed counts: applied before checkout opens.
+            commitDrafts();
+            Keyboard.dismiss();
+            router.push('/checkout');
+          }}
+          testID="proceed-to-checkout"
+        />
       </View>
     </Screen>
   );

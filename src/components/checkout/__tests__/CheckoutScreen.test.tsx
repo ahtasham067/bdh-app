@@ -279,7 +279,9 @@ test('a customer: details and saved addresses fill in, a saved address without a
     'DELETE /api/addresses': reply(204, null),
     'POST /api/orders': reply(201, { orderId: '140' }),
   });
-  await renderWithProviders(<CheckoutScreen />);
+  const { client } = await renderWithProviders(<CheckoutScreen />);
+  // My orders loaded a moment ago: still fresh, so without the order's refresh it would show without it.
+  client.setQueryData(['orders'], { pages: [], pageParams: [1] });
   expect(await screen.findByDisplayValue('Ali Raza')).toBeOnTheScreen();
   expect(screen.queryByText('No account needed.', { exact: false })).toBeNull();
   expect(await screen.findByText('Your saved addresses')).toBeOnTheScreen();
@@ -294,6 +296,7 @@ test('a customer: details and saved addresses fill in, a saved address without a
   await screen.findByLabelText('Delivery charges, ₨240.12');
   await userEvent.press(screen.getByRole('button', { name: 'Place order' }));
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/order-confirmation/140'));
+  expect(client.getQueryState(['orders'])?.isInvalidated).toBe(true);
   const [order] = orderRequests();
   expect(order.headers.get('Authorization')).toBe('Bearer customer-token');
   expect(order.body).toMatchObject({

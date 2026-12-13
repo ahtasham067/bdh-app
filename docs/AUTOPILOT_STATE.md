@@ -39,8 +39,8 @@ Status: TODO, IN PROGRESS, MERGED (pull request, merge commit), BLOCKED, SUPERSE
 | A1 `api.` hostname support (site URL, unreachable notice)                            | app        | MERGED      | #6 `34ac239`                 |
 | W4 contract: `anyOf` where a valid answer matched two `oneOf` branches (found by A2) | website    | MERGED      | #36 `0edb15e` (Deploy green) |
 | A2 live end-to-end runs of the API layer                                             | app        | MERGED      | #7 `46ff5ce`                 |
-| A3 help and info pages, footer, contact, home copy                                   | app        | IN PROGRESS | pull request                 |
-| A4 cart and checkout parity (idempotency key after 5xx)                              | app        | TODO        |                              |
+| A3 help and info pages, footer, contact, home copy                                   | app        | MERGED      | #8 `cd2e29b`                 |
+| A4 cart and checkout parity (idempotency key after 5xx)                              | app        | IN PROGRESS | pull request                 |
 | A5 orders parity (confirmation, payment labels, refresh)                             | app        | TODO        |                              |
 | A6 account parity (push flag, offline forms)                                         | app        | TODO        |                              |
 | A7 catalog parity (filters, headings, search states)                                 | app        | TODO        |                              |
@@ -57,4 +57,4 @@ The parity audit (2026-12-13, four independent reviews of the app against the we
 
 ## Next action
 
-A3 (`feature/help-info-parity`, plan `docs/plans/help-info-parity.md`): code review, pull request, CI, merge. Then A4 (cart and checkout parity), starting with K6: `CheckoutScreen.tsx` clears the attempt and its Idempotency-Key after a 5xx, so a retry can place a second order.
+A4 (`feature/cart-checkout-parity`, plan `docs/plans/cart-checkout-parity.md`): plan review, implementation, code review, pull request, merge. Then A5 (orders parity).

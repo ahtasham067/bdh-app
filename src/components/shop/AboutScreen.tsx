@@ -26,7 +26,10 @@ export function AboutScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.card}>
           <View style={styles.tile} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Text style={styles.tileText}>{BRAND.mark}</Text>
+            {/* The logo's letters keep their size at any text size (a drawing, hidden from screen readers). */}
+            <Text style={styles.tileText} allowFontScaling={false}>
+              {BRAND.mark}
+            </Text>
           </View>
           <Text style={type.title} accessibilityRole="header">
             {BRAND.name}

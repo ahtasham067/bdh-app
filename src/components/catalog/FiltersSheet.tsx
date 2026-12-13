@@ -8,6 +8,7 @@ import { ChevronDownIcon } from '@/components/ink/icons';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Sheet, type SheetHandle } from '@/components/ui/Sheet';
+import { targetSlop } from '@/components/ui/target';
 import { LISTING_SORTS, parsePriceBound, type ListingSort, type PriceRange } from '@/lib/listing-filters';
 import { font } from '@/theme/fonts';
 import { type } from '@/theme/type';
@@ -104,6 +105,7 @@ export const FiltersSheet = forwardRef<SheetHandle, FiltersSheetProps>(function 
         onPress={() => setSortOpen((open) => !open)}
         accessibilityRole="button"
         accessibilityLabel={`Sort by: ${sortLabel}`}
+        hitSlop={targetSlop(46)}
         accessibilityState={{ expanded: sortOpen }}
         style={styles.input}
       >
@@ -181,7 +183,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    height: 46,
+    minHeight: 46,
     paddingHorizontal: 14,
     borderRadius: 14,
     borderWidth: 1.5,

@@ -47,7 +47,7 @@ const styles = StyleSheet.create({
   box: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 46,
+    minHeight: 46,
     borderRadius: 999,
     borderWidth: 1.5,
     borderColor: colors.navy,

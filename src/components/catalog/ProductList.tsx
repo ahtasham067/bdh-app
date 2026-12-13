@@ -28,6 +28,7 @@ import { Notice } from '@/components/ui/Notice';
 import { SearchField } from '@/components/ui/SearchField';
 import type { SheetHandle } from '@/components/ui/Sheet';
 import { SkeletonCard } from '@/components/ui/Skeleton';
+import { targetSlop } from '@/components/ui/target';
 import { EmptyState, LoadError, NOT_SAVED } from '@/components/ui/States';
 import { BRAND } from '@/lib/brand';
 import { brandCategoryPath, brandPath } from '@/lib/brands';
@@ -224,6 +225,7 @@ export function ProductList({ page }: { page: ListPage }) {
           accessibilityRole="button"
           accessibilityLabel={filterCount > 0 ? `Filters, ${filterCount} chosen` : 'Filters'}
           accessibilityState={{ expanded: filtersOpen }}
+          hitSlop={targetSlop(44)}
           style={styles.control}
           testID="filters-button"
         >
@@ -231,7 +233,7 @@ export function ProductList({ page }: { page: ListPage }) {
           <Text style={styles.controlText}>Filters</Text>
           {filterCount > 0 ? <CountBadge count={filterCount} /> : null}
         </Pressable>
-        <Pressable onPress={openFilters} accessibilityRole="button" accessibilityLabel={`Sort: ${sortLabel}`} style={styles.control}>
+        <Pressable onPress={openFilters} accessibilityRole="button" accessibilityLabel={`Sort: ${sortLabel}`} hitSlop={targetSlop(44)} style={styles.control}>
           <Text style={styles.controlText} numberOfLines={1}>
             Sort: {sortLabel}
           </Text>

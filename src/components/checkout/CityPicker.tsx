@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { SearchIcon } from '@/components/ink/icons';
 import { Sheet, type SheetHandle } from '@/components/ui/Sheet';
+import { targetSlop } from '@/components/ui/target';
 import { font } from '@/theme/fonts';
 import { colors } from '@/theme/tokens';
 import { type } from '@/theme/type';
@@ -56,6 +57,7 @@ export function CityPicker({
         onPress={() => sheet.current?.open()}
         accessibilityRole="button"
         accessibilityLabel={`City, required, ${value || 'not chosen'}`}
+        hitSlop={targetSlop(46)}
         accessibilityHint="Opens the list of cities"
         style={[styles.input, Boolean(error) && styles.wrong]}
         testID="city-picker"

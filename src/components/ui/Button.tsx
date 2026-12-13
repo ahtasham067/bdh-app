@@ -4,6 +4,7 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { targetSlop } from '@/components/ui/target';
 import { font } from '@/theme/fonts';
 import { colors } from '@/theme/tokens';
 
@@ -72,7 +73,7 @@ export function Button({
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy }}
       testID={testID}
-      hitSlop={size === 'sm' ? 2 : 0}
+      hitSlop={targetSlop(HEIGHT[size])}
       style={({ pressed }) => [
         styles.base,
         { minHeight: HEIGHT[size], paddingHorizontal: tone === 'text' ? 8 : PADDING[size], backgroundColor: pressed && !inactive ? look.pressed : look.bg },

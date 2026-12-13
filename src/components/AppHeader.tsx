@@ -29,6 +29,7 @@ export function CountBadge({ count, style }: { count: number; style?: object }) 
   if (count <= 0) return null;
   return (
     <View style={[styles.badge, style]} pointerEvents="none">
+      {/* A badge on an icon keeps its size; the tab's label reads the count ("Cart, 2 items"). */}
       <Text style={styles.badgeText} allowFontScaling={false}>
         {count > 99 ? '99+' : count}
       </Text>

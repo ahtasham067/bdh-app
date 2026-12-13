@@ -9,6 +9,7 @@ import { ProductCard } from '@/components/product/ProductCard';
 import { Button } from '@/components/ui/Button';
 import { SectionHead } from '@/components/ui/SectionHead';
 import { Ring } from '@/components/ui/States';
+import { targetSlop } from '@/components/ui/target';
 import { hoursNote, hoursRows, type StoreHours } from '@/lib/store-hours';
 import { STORE_CONTACT, STORE_OUTLETS } from '@/lib/store-contact';
 import { openExternal, openSitePage, SITE_PAGES } from '@/navigation/links';
@@ -129,7 +130,7 @@ export function CallCard() {
 
 function FooterLink({ label, onPress, icon }: { label: string; onPress: () => void; icon?: React.ReactNode }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="link" accessibilityLabel={label} style={styles.footerLink} hitSlop={4}>
+    <Pressable onPress={onPress} accessibilityRole="link" accessibilityLabel={label} style={styles.footerLink} hitSlop={targetSlop(32)}>
       {icon}
       <Text style={styles.footerText}>{label}</Text>
     </Pressable>

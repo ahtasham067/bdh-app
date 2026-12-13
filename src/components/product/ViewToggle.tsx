@@ -4,6 +4,7 @@ import { LayoutGrid } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { MenuIcon } from '@/components/ink/icons';
+import { targetSlop } from '@/components/ui/target';
 import type { ProductView } from '@/lib/product-view';
 import { colors } from '@/theme/tokens';
 
@@ -17,7 +18,7 @@ export function ViewToggle({ view, onChange }: { view: ProductView; onChange: (v
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ selected: on }}
-        hitSlop={4}
+        hitSlop={targetSlop(OPTION.height, OPTION.width)}
         style={[styles.option, on && styles.on]}
       >
         {value === 'grid' ? <LayoutGrid size={18} color={color} strokeWidth={2} /> : <MenuIcon size={18} color={color} />}
@@ -32,8 +33,10 @@ export function ViewToggle({ view, onChange }: { view: ProductView; onChange: (v
   );
 }
 
+const OPTION = { width: 40, height: 38 };
+
 const styles = StyleSheet.create({
   pill: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: 999, padding: 3 },
-  option: { width: 40, height: 38, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  option: { ...OPTION, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   on: { backgroundColor: colors.navy },
 });

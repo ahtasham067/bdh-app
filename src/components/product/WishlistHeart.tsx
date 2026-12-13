@@ -5,6 +5,7 @@ import { AccessibilityInfo, Pressable, StyleSheet, Text, View, type StyleProp, t
 
 import { HeartIcon } from '@/components/ink/icons';
 import { Button } from '@/components/ui/Button';
+import { targetSlop } from '@/components/ui/target';
 import { font } from '@/theme/fonts';
 import { colors, shadowCard } from '@/theme/tokens';
 import { inWishlist, toggleWishlist, useWishlist, WISHLIST_FULL_MESSAGE, type WishlistProduct } from '@/wishlist/wishlist';
@@ -27,14 +28,14 @@ function useToggle(product: WishlistProduct) {
   return { saved, full, toggle };
 }
 
-/** The round heart on a card's picture (36 pt circle, 44 pt target). */
+/** The round heart on a card's picture (36 pt circle, 48 pt target). */
 export function WishlistHeart({ product, style }: { product: WishlistProduct; style?: StyleProp<ViewStyle> }) {
   const { saved, full, toggle } = useToggle(product);
   return (
     <View style={style}>
       <Pressable
         onPress={toggle}
-        hitSlop={4}
+        hitSlop={targetSlop(36)}
         accessibilityRole="button"
         accessibilityLabel={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
         accessibilityState={{ selected: saved }}

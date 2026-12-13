@@ -19,6 +19,7 @@ export function LogoLockup() {
   return (
     <View style={styles.row} accessible accessibilityRole="header" accessibilityLabel={`${BRAND.name}, ${BRAND.tagline}`}>
       <View style={styles.tile}>
+        {/* The logo's letters keep their size at any text size; the name beside them scales. */}
         <Text style={styles.tileText} allowFontScaling={false}>
           {BRAND.mark}
         </Text>

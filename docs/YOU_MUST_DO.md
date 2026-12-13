@@ -50,6 +50,8 @@ The list in [README "Release checklist"](../README.md#release-checklist-m6), "Al
 
 [RELEASE_PLAN.md](release/RELEASE_PLAN.md), in order: preview builds and internal testing, then the Play closed test (12 testers for 14 days in a row), Apply for production, and the staged rollout. Never run by the autopilot: `eas build`, `eas submit`, `eas update`.
 
+Optional: the live end-to-end runs (`npm run e2e:api`, README "Live end-to-end runs of the API layer") in this repo's CI. CI would have to check out the website's private repository and start its test stack, so it needs a read-only token for that repository as a GitHub secret of this one. That is your choice; until then, run them on your computer before a release.
+
 ## 6. Real phones
 
 - The checks in README "Check M2" to "Check M6 on the phone" on your Android phone (over Wi-Fi, no cable) and an iPhone.

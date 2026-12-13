@@ -35,7 +35,7 @@ Status: TODO, IN PROGRESS, MERGED (pull request, merge commit), BLOCKED, SUPERSE
 | M6 hardening and release                                      | app        | MERGED      | #5 `30c7931`                 |
 | Leopards city list, CI minutes change                         | website    | MERGED      | #28 `8cec2c1`                |
 | W1 Vercel CI                                                  | website    | MERGED      | #30 `2049480` (Deploy green) |
-| W2 `docs/APP` specs and designs onto `main`                   | website    | MERGED      | #35 `515b07b`                |
+| W2 `docs/APP` specs and designs onto `main`                   | website    | MERGED      | #35 `515b07b` (Deploy green) |
 | A1 `api.` hostname support (site URL, unreachable notice)     | app        | IN PROGRESS |                              |
 | A2 live end-to-end runs of the API layer                      | app        | TODO        |                              |
 | A3 help and info pages, footer, contact, home copy            | app        | TODO        |                              |

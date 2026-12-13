@@ -40,13 +40,15 @@ The exceptions are tracking (the app opens the website's `/track` page, so the t
 - The reset empties the website's local Supabase, which the stack shares with local development. The README says so.
 - Names follow the stack's rules: city names are letters and spaces only, ids letters, digits and dashes. Emails carry a run stamp. Phones are real-looking mobile numbers (`03` and 9 digits), because guest orders, tracking and the guest-order limit read them as Pakistani mobiles.
 
-**Self-contained files, in any order.** Jest gives every file its own modules and mocks and may reorder files, so no file depends on another: each registers its own accounts and places its own orders.
+**Self-contained files, in any order, one at a time.** Jest gives every file its own modules and mocks and may reorder files, so no file depends on another: each registers its own accounts and places its own orders. The configuration runs one file at a time (`maxWorkers: 1`), however Jest is started, since each file resets the stack.
+
+**This computer only.** The restored `fetch` refuses any host but 127.0.0.1 and localhost, so a live test can never reach a real service. The final reset runs only when a file of this run reset the stack (a marker file), with the API still local and answering as the store's.
 
 **Contract check.**
 
 - Every answer from the API is recorded: method, path, status and JSON.
 - After each file, each JSON answer is checked against `openapi.yaml` with Ajv (`src/test/contract.ts`). The URL is mapped to its path template. A status whose answer is a shared `$ref` (`components/responses/...`) is resolved and checked too.
-- A status, method or path missing from the contract is reported.
+- A status, method or path missing from the contract is reported, and so is an answer that isn't JSON where the contract promises JSON (a route gone from the website answers Next's HTML 404).
 - `/api/track` isn't in the app's contract (the app opens the website's `/track` page), so it is left out.
 - A mismatch found here is the website's to fix (`docs/APP/openapi.yaml`, then a new pin), never silenced in the app.
 
@@ -58,7 +60,7 @@ The exceptions are tracking (the app opens the website's `/track` page, so the t
 
 1. **`catalog.live.test.ts`: config, update prompts, catalog, contact.**
    - `fetchAppConfig` (Jest runs as iOS: the stack's iOS minimum and latest exist; asserted before use), then `updateState` with explicit builds: forced below the minimum, soft below the latest, none at it.
-   - Settings, hours, the ordering status; categories, brands (the seed's brands are shown through the control server) and one brand; products by category, brand, sort (products without sizes) and page; by ids, suggestions, by slug, by id, related; an unknown product is a 404; cities (none before the courier lists some).
+   - Settings, hours, the ordering status; categories, brands (the seed's brands are shown through the control server) and one brand; products by category, brand, sort (products without sizes) and page; by ids, suggestions, by slug, by id, related; an unknown product is a 404; the cities (the test cities the run listed).
    - The contact form: `sendContactMessage`, and the store's email reaches the Resend mock.
 2. **`account.live.test.ts`:**
    - register with a fresh email and phone; the session is saved; `fetchMe`;
@@ -74,7 +76,7 @@ The exceptions are tracking (the app opens the website's `/track` page, so the t
    - a customer order through `newAttempt` and `sendAttempt`; the same attempt again gives the same order; My orders has 1 order and the WhatsApp mock 1 message;
    - its details; another customer can't open it (404);
    - a guest order, `saveGuestToken`, `fetchGuestOrder`; a wrong token is a 404;
-   - a stale delivery charge is refused with a 422 and the website's words (no code);
+   - a stale delivery charge is refused with a 422, the website's words ("The delivery charge to … is now …") and no code;
    - tracking (`POST /api/track`, as the website's page sends it): the order and its phone give "not booked yet"; a wrong phone is a 404.
 4. **`push.live.test.ts`:** the permission granted in the notifications mock and a stand-in token (`EXPO_PUBLIC_PUSH_TEST_TOKEN`); a guest's `syncPush` registers the phone with its guest orders; after login the phone belongs to the customer (`userId`); logging out unsubscribes it.
 5. **`deletion.live.test.ts`:** a customer with a registered phone closes the account; the old token is refused; logging in fails; the phone is no longer registered; the same email and phone register again as a new customer.
@@ -89,3 +91,23 @@ The exceptions are tracking (the app opens the website's `/track` page, so the t
 ## Review
 
 An independent review of this plan (19 findings: 2 blockers, 15 should-fix, 2 nits) is folded in above: the permission and stand-in token for push, self-contained files, the `$ref` answers in the contract check, the control server's real shapes (`orders`, `userId`), the reset order and the final reset, mobile-number phones, what tracking can show for an unbooked order, the iOS versions, polling the mocks, the reset token from the email, the rate limits, the stale-charge refusal without a code, keeping the old tokens before deletion, the change-password rules, the loopback guard and port overrides, the cart module, refresh, logout, authorization and contact.
+
+## Code review
+
+An independent review of the code (5 should-fix, 9 nits, all fixed):
+
+- answers that aren't JSON where the contract promises JSON are reported;
+- the stale-charge refusal is checked by its words and the absence of a code;
+- the brand, category-brand and related checks can fail;
+- one file at a time in the configuration itself;
+- the final reset only after this run's own reset;
+- the app's headers on the few direct requests;
+- the contract hook's order documented;
+- templates ranked by their fixed segments;
+- the closed account's phone checked by its token;
+- the refresh counted;
+- the brands helper described;
+- the plan aligned;
+- `<rootDir>` in the unit tests' ignore pattern;
+- jest-expo's environment found through its preset;
+- `fetch` limited to this computer.

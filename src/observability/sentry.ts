@@ -32,7 +32,7 @@ const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const PHONE = /(?:\+?92[\s-]?|0)3\d{2}[\s-]?\d{7}\b/g;
 
 // An address or API path written into a message, with its query or fragment (`?search=pen`, `#t=<guest token>`).
-const URL_TAIL = /((?:https?:\/\/|\/api\/)[^\s?#]*)[?#][^\s]*/gi;
+const URL_TAIL = /((?:https?:\/\/|bdh:\/\/|\/api\/)[^\s?#]*)[?#][^\s]*/gi;
 
 /**
  * Free text with email addresses and phone numbers masked, addresses and API paths cut before their query

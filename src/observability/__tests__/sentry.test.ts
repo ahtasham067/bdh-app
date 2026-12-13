@@ -65,6 +65,7 @@ describe('one case per kind of data', () => {
       'Opened https://www.example.com/order-confirmation/12#t=0123456789abcdef',
       'Opened https://www.example.com/order-confirmation/12',
     ],
+    ['a guest token in an app link', 'Opened bdh://order-confirmation/12#t=0123456789abcdef', 'Opened bdh://order-confirmation/12'],
     ['search words in a query', 'GET /api/products?search=ali&page=2 failed', 'GET /api/products failed'],
     ['a reset token in a link', 'Link https://www.example.com/reset-password?token=abc123 opened', 'Link https://www.example.com/reset-password opened'],
   ])('%s in free text', (_kind, text, scrubbed) => {

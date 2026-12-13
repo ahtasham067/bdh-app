@@ -1,7 +1,9 @@
 // The day-off notice (components/ink/closure-notice.tsx; design 51-day-off): on a day the shop takes
 // no orders, once per day, "The shop is closed today." with the admin's message; OK hides it for the
 // rest of that day (remembered on the phone). Browsing stays open: "You can still browse the shop." Not on
-// the cart or checkout, which say it in their own notice (the website's ORDER_PAGES).
+// the cart or checkout, which say it in their own notice (the website's ORDER_PAGES): Home stays mounted
+// under the other tabs and under Checkout, so the dialog shows only while Home is the screen in view.
+import { useIsFocused } from 'expo-router';
 import Clock from 'lucide-react-native/icons/clock';
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
@@ -26,7 +28,8 @@ export function ClosureDialog() {
   const { data: status } = useOrdering();
   const pending = useClosurePending();
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const visible = Boolean(status && pending && dismissed !== status.today);
+  const focused = useIsFocused();
+  const visible = Boolean(focused && status && pending && dismissed !== status.today);
   const dismiss = () => {
     if (!status) return;
     markClosureSeen(status.today);

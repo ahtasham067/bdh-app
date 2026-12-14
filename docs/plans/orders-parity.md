@@ -26,11 +26,8 @@ Already as the website, so not changed here:
 
 **The change.** A new `app/+native-intent.tsx` exports `redirectSystemPath` from `src/navigation/incomingLink.ts`. Expo Router 58 passes every incoming URL to it, the first one and later ones, fragment included (`getLinkingConfig.js`, `link/linking.js`).
 
-- **Which URLs.** Any URL whose path is `/order-confirmation/<id>`, after `https://<host>` or `bdh://`, comes back **without its fragment**. A bad id or a bad token makes no difference to that. The router would otherwise turn `#…` into a `'#'` route param (`getStateFromPath-forks.js`). So the token never reaches the router's state, a breadcrumb or a log.
-  - **Reading the token:** `t` is read with `URLSearchParams(fragment)`, as the website's `guestToken()` does.
-  - **Saved only when:** the id is a real order id and the token has the website's exact format, `^[A-Za-z0-9_-]{43}$` (`lib/server/backend/guest-token.ts`).
-  - **Every other URL** is returned unchanged.
-- **A token already on the phone is never replaced.** It came from the app's own checkout, or an earlier link. So a crafted link can't take a guest's order away from this phone.
+- **Which URLs.** Any URL whose fragment carries a `t` comes back without its fragment, whatever its path. A near miss such as `/Order-Confirmation/1` or `/order-confirmation/1/extra` would otherwise take the token to the not-found screen's params, because the router turns `#…` into a `'#'` route param (`getStateFromPath-forks.js`). So the token never reaches the router's state, a breadcrumb or a log. The token is read with `URLSearchParams(fragment)`, as the website's `guestToken()` does. It is saved only for the order page's own path (`/order-confirmation/<id>` after `https://<host>` or `bdh://`), a real order id, and the website's exact token format `^[A-Za-z0-9_-]{43}$` (`lib/server/backend/guest-token.ts`). Every other URL is returned unchanged.
+- **A token from this phone's own checkout is never replaced**, so a crafted link can't take a guest's order away from this phone. A token from an earlier link may be replaced; otherwise a wrong one would stay for good.
 - **Not added to the push list.** The new `saveGuestToken(id, token, { push: false })` keeps the token without adding the order to the list that push registration sends. Pushes go to the phone the order was placed on (BUSINESS_RULES).
 - **Bounded wait.** The save is awaited for at most 1.5 s, so a slow keystore never holds up the first screen. When it lands, a listener tells an open confirmation screen to read the token again.
 - **Never throws.** The Expo docs warn that a throw there can crash the app. A failed save leaves the order page asking to log in, as today.
@@ -85,7 +82,7 @@ A guest's order keeps `useOrder` with its token and stays in memory only: the sp
 
 ### 6. Pull to refresh, and My orders after a new order
 
-**Pull to refresh.** NON_FUNCTIONAL says: "Pull to refresh forces a refetch"; "data refreshes on foreground and pull to refresh only". My orders, Order details and the confirmation get a `RefreshControl`, as Home and Categories have (navy, `isRefetching`).
+**Pull to refresh.** NON_FUNCTIONAL says: "Pull to refresh forces a refetch"; "data refreshes on foreground and pull to refresh only". My orders, Order details and the confirmation get a `RefreshControl` (navy, as Home and Categories). Its spinner shows for a pull only (`usePullToRefresh`), not while the app refetches by itself: coming to the front, a push, or stale data on opening.
 
 - It is attached only while its query is enabled. TanStack's `refetch()` ignores `enabled`, so it would otherwise send a request before the token is read, or while logged out.
 - "Show more orders" is disabled while the list refreshes, so it doesn't cancel the refresh.
@@ -136,6 +133,19 @@ The independent plan review (2 must-fix, 7 should-fix, nits) is folded in:
 - **Payment display:** dropped (see below).
 - **Cache:** the offline confirmation through `my-order`, with no new family; a real round trip in the cache test.
 - **Screens:** pull to refresh only while enabled; My orders invalidated after an order; the address format; pill names; the scrubber's scheme.
+
+## Code review
+
+The independent code review found no must-fix. Its 2 should-fix and 6 nits are folded in:
+
+- a token kept in near-miss order URLs;
+- a wrong link token that could never be replaced;
+- the spinner without a pull;
+- `removeQueries` now reachable and tested;
+- tests that waited one tick;
+- the https path read from a query;
+- a fallback scrub for a bare `#t=`;
+- tests for a customer opening a guest link, for the screen reused by a push (no link), and for no timer left behind.
 
 ## Not in this change
 

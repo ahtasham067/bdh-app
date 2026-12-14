@@ -1,12 +1,12 @@
 import { dehydrate, hydrate, onlineManager } from '@tanstack/react-query';
-import { act, screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 
 import { saveGuestToken, saveSession, __resetSessionForTests } from '@/auth/session';
 import { redirectSystemPath } from '@/navigation/incomingLink';
 import { CACHE_SCHEMA_VERSION, deserializeCache, persistOptions, serializeCache } from '@/offline/queryClient';
 import { ConfirmationScreen } from '@/components/checkout/ConfirmationScreen';
-import { renderWithProviders, reply, serveApi, servedRequests, testQueryClient } from '@/test/render';
+import { renderWithProviders, reply, serveApi, servedRequests, testQueryClient, withProviders } from '@/test/render';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
@@ -157,6 +157,53 @@ describe('a website order link (#t=) opening the app', () => {
     expect(servedRequests().find((entry) => entry.url.pathname === '/api/orders/128/guest')!.body).toEqual({ token: TOKEN });
   });
 
+  test('a wrong token from an earlier link gives way to the right one', async () => {
+    serveApi({
+      'POST /api/orders/128/guest': (_url: URL, request: { body?: unknown }) =>
+        (request.body as { token?: string }).token === TOKEN ? order() : reply(404, { message: 'Order not found' }),
+      '/api/settings': { whatsappConfirmation: false },
+    });
+    await redirectSystemPath({ path: `bdh://order-confirmation/128#t=${OTHER}`, initial: true });
+    await renderWithProviders(<ConfirmationScreen />);
+    expect(await screen.findByTestId('confirmation-not-found')).toBeOnTheScreen();
+    await act(async () => {
+      await redirectSystemPath({ path: `bdh://order-confirmation/128#t=${TOKEN}`, initial: false });
+    });
+    expect(await screen.findByText('Order confirmed!')).toBeOnTheScreen();
+  });
+
+  test('a logged-in customer opening a guest’s link: the order is read with the link’s token', async () => {
+    await saveSession({ token: 'customer-token', expiresAt: Math.floor(Date.now() / 1000) + 3600 });
+    serveApi({ 'POST /api/orders/128/guest': order(), '/api/settings': { whatsappConfirmation: false } });
+    await redirectSystemPath({ path: `bdh://order-confirmation/128#t=${TOKEN}`, initial: true });
+    await renderWithProviders(<ConfirmationScreen />);
+    expect(await screen.findByText('Order confirmed!')).toBeOnTheScreen();
+    const paths = servedRequests().map((entry) => `${entry.method} ${entry.url.pathname}`);
+    expect(paths).toContain('POST /api/orders/128/guest');
+    expect(paths).not.toContain('GET /api/orders/128');
+    expect(screen.getByTestId('confirmation-scroll').props.refreshControl).toBeDefined();
+  });
+
+  test('the screen opened again for another order (a push, no link) never asks with the last order’s token', async () => {
+    await saveGuestToken('128', TOKEN);
+    await saveGuestToken('129', OTHER);
+    serveApi({
+      'POST /api/orders/128/guest': order(),
+      'POST /api/orders/129/guest': order({ id: '129' }),
+      '/api/settings': { whatsappConfirmation: false },
+    });
+    const shown = await renderWithProviders(<ConfirmationScreen />);
+    expect(await screen.findByText('Thank you for your order · Order #128')).toBeOnTheScreen();
+    mockParams.orderId = '129';
+    await shown.rerender(withProviders(<ConfirmationScreen />, shown.client));
+    expect(await screen.findByText('Thank you for your order · Order #129')).toBeOnTheScreen();
+    expect(
+      servedRequests()
+        .filter((entry) => entry.url.pathname === '/api/orders/129/guest')
+        .map((entry) => entry.body),
+    ).toEqual([{ token: OTHER }]);
+  });
+
   test('the screen reused for another order never asks with the last order’s token', async () => {
     await saveGuestToken('128', TOKEN);
     serveApi({
@@ -229,7 +276,6 @@ describe('offline and refresh', () => {
     await act(async () => {
       screen.getByTestId('confirmation-scroll').props.refreshControl.props.onRefresh();
     });
-    await act(async () => {});
-    expect(asked()).toBe(2);
+    await waitFor(() => expect(asked()).toBe(2));
   });
 });

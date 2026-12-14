@@ -22,6 +22,7 @@ import { EmptyState, LoadError, OfflineNothing, SavedBadge } from '@/components/
 import { Pill } from '@/components/ui/Tag';
 import { formatCurrency } from '@/lib/currency';
 import { useOnline } from '@/offline/network';
+import { usePullToRefresh } from '@/offline/pullToRefresh';
 import { formatOrderDay, paymentMethodLabel, parcelLine, statusPill } from '@/orders/format';
 import { useMyOrders } from '@/orders/hooks';
 import { font } from '@/theme/fonts';
@@ -103,6 +104,7 @@ export function OrdersScreen() {
   }, [status]);
 
   const retry = () => void query.refetch();
+  const pull = usePullToRefresh(query);
 
   let body;
   if (query.data && orders.length === 0) {
@@ -128,7 +130,7 @@ export function OrdersScreen() {
         testID="orders-list"
         refreshControl={
           // A refetch ignores `enabled`: pull to refresh only while logged in.
-          signedIn ? <RefreshControl refreshing={query.isRefetching} onRefresh={retry} tintColor={colors.navy} colors={[colors.navy]} /> : undefined
+          signedIn ? <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.navy} colors={[colors.navy]} /> : undefined
         }
         ListHeaderComponent={!online ? <SavedBadge updatedAt={query.dataUpdatedAt} /> : undefined}
         ListFooterComponent={

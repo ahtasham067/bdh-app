@@ -129,14 +129,23 @@ describe('My orders', () => {
         return url.searchParams.get('page') === '2' ? list([order(99)], 2, 2) : list([order(128), order(121)], 1, 2);
       },
     });
-    await renderWithProviders(<OrdersScreen />);
+    const { client } = await renderWithProviders(<OrdersScreen />);
     await screen.findByTestId('order-128');
     expect(servedRequests()).toHaveLength(1);
+    // A refetch the app does by itself (a push about an order): no spinner, nobody pulled.
+    hold = new Promise<void>((resolve) => (release = resolve));
+    await act(async () => {
+      void client.invalidateQueries({ queryKey: ['orders'] });
+    });
+    expect(servedRequests()).toHaveLength(2);
+    expect(screen.getByTestId('orders-list').props.refreshControl.props.refreshing).toBe(false);
+    await act(async () => release());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show more orders' })).toBeEnabled());
     hold = new Promise<void>((resolve) => (release = resolve));
     await act(async () => {
       screen.getByTestId('orders-list').props.refreshControl.props.onRefresh();
     });
-    expect(servedRequests()).toHaveLength(2);
+    expect(servedRequests()).toHaveLength(3);
     expect(screen.getByTestId('orders-list').props.refreshControl.props.refreshing).toBe(true);
     expect(screen.getByRole('button', { name: 'Show more orders' })).toBeDisabled();
     hold = null;
@@ -278,8 +287,7 @@ describe('Order details', () => {
     await act(async () => {
       screen.getByTestId('order-details-scroll').props.refreshControl.props.onRefresh();
     });
-    await act(async () => {});
-    expect(asked()).toBe(2);
+    await waitFor(() => expect(asked()).toBe(2));
   });
 
   test('an order that isn’t theirs or isn’t there', async () => {

@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState, LoadError, OfflineNothing } from '@/components/ui/States';
 import { useOnline } from '@/offline/network';
+import { usePullToRefresh } from '@/offline/pullToRefresh';
 import { useMyOrder } from '@/orders/hooks';
 import { colors } from '@/theme/tokens';
 
@@ -27,6 +28,7 @@ export function OrderDetailsScreen() {
   const online = useOnline();
   const settings = useSettings().data;
   const order = useMyOrder(id, status === 'signedIn');
+  const pull = usePullToRefresh(order);
   const notFound = order.error instanceof ApiError && (order.error.status === 404 || order.error.status === 403);
 
   useEffect(() => {
@@ -41,7 +43,7 @@ export function OrderDetailsScreen() {
         refreshControl={
           // A refetch ignores `enabled`: pull to refresh only while logged in.
           status === 'signedIn' ? (
-            <RefreshControl refreshing={order.isRefetching} onRefresh={() => void order.refetch()} tintColor={colors.navy} colors={[colors.navy]} />
+            <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.navy} colors={[colors.navy]} />
           ) : undefined
         }
       >

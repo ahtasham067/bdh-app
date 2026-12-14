@@ -29,6 +29,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState, LoadError, OfflineNothing } from '@/components/ui/States';
 import { guestLinkVersion, subscribeToGuestLinks } from '@/navigation/incomingLink';
 import { useOnline } from '@/offline/network';
+import { usePullToRefresh } from '@/offline/pullToRefresh';
 import { useMyOrder } from '@/orders/hooks';
 import { colors } from '@/theme/tokens';
 
@@ -74,6 +75,7 @@ export function ConfirmationScreen() {
   const order = token ? guestOrder : customerOrder;
   // A refetch ignores `enabled`: pull to refresh only once the order can be asked for.
   const refreshable = Boolean(token) || (token === null && signedIn);
+  const pull = usePullToRefresh(order);
   const notFound = order.error instanceof ApiError && [401, 403, 404].includes(order.error.status);
 
   return (
@@ -82,9 +84,7 @@ export function ConfirmationScreen() {
         testID="confirmation-scroll"
         contentContainerStyle={styles.content}
         refreshControl={
-          refreshable ? (
-            <RefreshControl refreshing={order.isRefetching} onRefresh={() => void order.refetch()} tintColor={colors.navy} colors={[colors.navy]} />
-          ) : undefined
+          refreshable ? <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.navy} colors={[colors.navy]} /> : undefined
         }
       >
         {order.data ? (

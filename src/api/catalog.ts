@@ -3,7 +3,7 @@
 // (lib/client/purchase.ts `ProductJson`, components/ink/product-card.tsx `InkProduct`).
 import type { PickupOutlet } from '@/api/checkout';
 import { api, call } from '@/api/client';
-import { UnexpectedResponseError } from '@/api/errors';
+import { ApiError, UnexpectedResponseError } from '@/api/errors';
 import type { BrandCategory, BrandMatch, BrandSummary } from '@/lib/brands';
 import type { ProductJson } from '@/lib/client/purchase';
 import type { OrderingStatus } from '@/lib/delivery-slots';
@@ -176,11 +176,20 @@ export async function fetchSuggestions(
   };
 }
 
-/** A product by its slug, or by its id when the link has no slug (`/products/12`, as the website's cards link it). */
+/**
+ * A product by its link: its slug first, then (when that finds nothing and the link is a number) its id, as the
+ * website's product page does (`/products/12`, how a card links a product with no slug). Any other failure is
+ * that failure.
+ */
 export async function fetchProduct(slugOrId: string, { signal }: Options = {}): Promise<CatalogProduct> {
-  if (/^\d+$/.test(slugOrId)) return fetchProductById(Number(slugOrId), { signal });
-  const data = await call(api.GET('/api/products/by-slug/{slug}', { params: { path: { slug: slugOrId }, query: { include_sizes: 'true' } }, signal }));
-  return data as unknown as CatalogProduct;
+  try {
+    const data = await call(api.GET('/api/products/by-slug/{slug}', { params: { path: { slug: slugOrId }, query: { include_sizes: 'true' } }, signal }));
+    return data as unknown as CatalogProduct;
+  } catch (error) {
+    const id = /^\d+$/.test(slugOrId) ? Number(slugOrId) : NaN;
+    if (error instanceof ApiError && error.status === 404 && Number.isSafeInteger(id) && id > 0) return fetchProductById(id, { signal });
+    throw error;
+  }
 }
 
 /** A product by id with its sizes (the options sheet refreshes the listed product's stock with it). */

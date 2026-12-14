@@ -1,11 +1,12 @@
-import { onlineManager } from '@tanstack/react-query';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 
 import { emptyMessage, ProductList } from '@/components/catalog/ProductList';
 import { PRICE_HINT } from '@/components/catalog/FiltersSheet';
 import { NOT_SAVED } from '@/components/ui/States';
 import { geometryBox, notebook } from '@/test/fixtures';
-import { page, renderWithProviders, serveApi } from '@/test/render';
+import { queryKeys } from '@/api/queries';
+import { page, renderWithProviders, reply, serveApi, testQueryClient, withProviders } from '@/test/render';
 
 let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
@@ -131,4 +132,260 @@ test('offline with nothing saved for these filters', async () => {
   expect(await screen.findByText(NOT_SAVED)).toBeOnTheScreen();
   expect(screen.getAllByRole('button', { name: 'Clear filters' }).length).toBeGreaterThan(0);
   expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+});
+
+// The website checks the link's category and brand (app/products/page.tsx, chosenBrand) and filters combine (AND).
+describe('the category and the brand from the link are checked, and kept together', () => {
+  const lastParams = () => router.setParams.mock.lastCall?.[0] as unknown;
+  const NOPE = 'The category “Nope” is no longer available. Showing all products.';
+
+  test('picking a category keeps the brand; removing it keeps the brand too', async () => {
+    mockParams = { brand: 'dollar' };
+    const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
+    const shown = await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
+    await screen.findByRole('button', { name: 'Remove filter Brand: Dollar' });
+    await userEvent.press(screen.getByRole('button', { name: 'Art Supplies' }));
+    // The whole object: a `brand: undefined` would remove the brand.
+    expect(lastParams()).toStrictEqual({ category: 'Art Supplies' });
+
+    mockParams = { brand: 'dollar', category: 'Art Supplies' };
+    await shown.rerender(withProviders(<ProductList page={{ kind: 'all' }} />, shown.client));
+    await screen.findByRole('button', { name: 'Remove filter Category: Art Supplies' });
+    expect(screen.getByRole('button', { name: 'Remove filter Brand: Dollar' })).toBeOnTheScreen();
+    await waitFor(() => expect(listUrls(urls).some((url) => url.searchParams.get('category') === 'Art Supplies')).toBe(true));
+    const both = listUrls(urls).find((url) => url.searchParams.get('category') === 'Art Supplies')!;
+    expect(both.searchParams.get('brand')).toBe('dollar');
+    await userEvent.press(screen.getByRole('button', { name: 'Remove filter Category: Art Supplies' }));
+    expect(lastParams()).toStrictEqual({ category: undefined });
+  });
+
+  test('a category that no longer exists: all products, the notice, and nothing asked with it', async () => {
+    mockParams = { category: 'Nope' };
+    const client = testQueryClient();
+    client.setQueryData(queryKeys.categories(), categories);
+    const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />, client);
+    expect(await screen.findByText(NOPE)).toBeOnTheScreen();
+    expect(await screen.findByText('1 product')).toBeOnTheScreen();
+    expect(listUrls(urls).length).toBeGreaterThan(0);
+    expect(listUrls(urls).every((url) => url.searchParams.get('category') === null)).toBe(true);
+    expect(urls.filter((url) => url.pathname === '/api/brands').every((url) => url.searchParams.get('category') === null)).toBe(true);
+    expect(screen.queryByRole('button', { name: /^Remove filter Category/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'All' })).toBeSelected();
+    // Picking a brand drops the category that no longer exists (the website's brand links don't carry it).
+    await userEvent.press(screen.getByRole('button', { name: 'Dollar, 12' }));
+    expect(lastParams()).toStrictEqual({ brand: 'dollar', category: undefined });
+  });
+
+  test('while the categories load, the products wait: no request carries an unchecked category', async () => {
+    mockParams = { category: 'Nope' };
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    const urls = serveApi({
+      '/api/products': page([notebook]),
+      '/api/categories': async () => {
+        await held;
+        return categories;
+      },
+      '/api/brands': [dollar],
+    });
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
+    await waitFor(() => expect(urls.some((url) => url.pathname === '/api/categories')).toBe(true));
+    await act(async () => {});
+    expect(listUrls(urls)).toHaveLength(0);
+    expect(screen.queryByText(NOPE)).toBeNull();
+    await act(async () => answer());
+    expect(await screen.findByText(NOPE)).toBeOnTheScreen();
+    await waitFor(() => expect(listUrls(urls)).toHaveLength(1));
+    expect(listUrls(urls)[0].searchParams.get('category')).toBeNull();
+  });
+
+  // A list that never goes stale by itself, as a saved list on the phone within its hour.
+  const freshClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity, staleTime: Infinity } } });
+  const held = <T,>(value: T) => {
+    let answer = () => {};
+    const gate = new Promise<void>((resolve) => (answer = resolve));
+    return {
+      route: async () => {
+        await gate;
+        return value;
+      },
+      answer: () => act(async () => answer()),
+    };
+  };
+
+  test('a known category never waits, even while the saved categories refresh', async () => {
+    mockParams = { category: 'Stationery' };
+    const client = testQueryClient();
+    client.setQueryData(queryKeys.categories(), categories);
+    const slow = held(categories);
+    const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': slow.route, '/api/brands': [dollar] });
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />, client);
+    await waitFor(() => expect(listUrls(urls)).toHaveLength(1));
+    expect(listUrls(urls)[0].searchParams.get('category')).toBe('Stationery');
+    // Asked while the categories were still on their way (not after they failed or answered).
+    expect(client.getQueryState(queryKeys.categories())).toMatchObject({ fetchStatus: 'fetching', status: 'success', errorUpdateCount: 0 });
+    expect(await screen.findByText('1 product')).toBeOnTheScreen();
+    await slow.answer();
+  });
+
+  test('once dropped, a refresh in the background does not bring the category back', async () => {
+    mockParams = { category: 'Nope' };
+    const slow = held(categories);
+    serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
+    const { client } = await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
+    expect(await screen.findByText(NOPE)).toBeOnTheScreen();
+    expect(await screen.findByText('1 product')).toBeOnTheScreen();
+    serveApi({ '/api/products': page([notebook]), '/api/categories': slow.route, '/api/brands': [dollar] });
+    await act(async () => void client.invalidateQueries({ queryKey: queryKeys.categories() }));
+    await act(async () => {});
+    expect(client.getQueryState(queryKeys.categories())?.fetchStatus).toBe('fetching');
+    expect(screen.getByText(NOPE)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Remove filter Category/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeOnTheScreen();
+    expect(screen.getByText('1 product')).toBeOnTheScreen();
+    await slow.answer();
+  });
+
+  test('a category the saved list is too old to know: asked once more, then it applies', async () => {
+    mockParams = { category: 'Kites' };
+    const client = freshClient();
+    client.setQueryData(queryKeys.categories(), categories);
+    const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': [...categories, { id: 3, name: 'Kites' }], '/api/brands': [dollar] });
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />, client);
+    expect(await screen.findByRole('button', { name: 'Remove filter Category: Kites' })).toBeOnTheScreen();
+    await waitFor(() => expect(listUrls(urls)).toHaveLength(1));
+    expect(listUrls(urls)[0].searchParams.get('category')).toBe('Kites');
+    expect(urls.filter((url) => url.pathname === '/api/categories')).toHaveLength(1);
+    expect(screen.queryByText(/is no longer available/)).toBeNull();
+  });
+
+  test("a brand only the category's fresher brand list has still applies", async () => {
+    mockParams = { category: 'Art Supplies', brand: 'fresh' };
+    const client = freshClient();
+    client.setQueryData(queryKeys.categories(), categories);
+    client.setQueryData(queryKeys.brands(), [dollar]);
+    const fresh = { id: 9, name: 'Fresh', slug: 'fresh', description: null, productCount: 3, active: true };
+    const urls = serveApi({
+      '/api/products': page([notebook]),
+      '/api/categories': categories,
+      '/api/brands': (url: URL) => (url.searchParams.get('category') === 'Art Supplies' ? [fresh] : [dollar]),
+    });
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />, client);
+    expect(await screen.findByRole('button', { name: 'Remove filter Brand: Fresh' })).toBeOnTheScreen();
+    await waitFor(() => expect(listUrls(urls).at(-1)?.searchParams.get('brand')).toBe('fresh'));
+    expect(screen.getByRole('button', { name: 'Fresh, 3' })).toBeSelected();
+  });
+
+  test('the categories cannot be loaded: the category applies as given', async () => {
+    mockParams = { category: 'Kites' };
+    const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': reply(500, { error: 'Server error' }), '/api/brands': [dollar] });
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
+    await waitFor(() => expect(listUrls(urls)).toHaveLength(1));
+    expect(listUrls(urls)[0].searchParams.get('category')).toBe('Kites');
+    expect(screen.queryByText(/is no longer available/)).toBeNull();
+  });
+
+  test('the categories failed once and wait to be asked again: the category applies as given meanwhile', async () => {
+    mockParams = { category: 'Kites' };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: 3, retryDelay: 60_000, gcTime: Infinity } } });
+    const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': reply(500, { error: 'Server error' }), '/api/brands': [dollar] });
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />, client);
+    await waitFor(() => expect(listUrls(urls)).toHaveLength(1));
+    expect(listUrls(urls)[0].searchParams.get('category')).toBe('Kites');
+    expect(client.getQueryState(queryKeys.categories())).toMatchObject({ fetchStatus: 'fetching', fetchFailureCount: 1 });
+    client.clear();
+  });
+
+  test('a pull while the products wait asks the categories again, not the products', async () => {
+    mockParams = { category: 'Nope' };
+    const slow = held(categories);
+    const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': slow.route, '/api/brands': [dollar] });
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
+    await waitFor(() => expect(urls.some((url) => url.pathname === '/api/categories')).toBe(true));
+    const pull = screen.getByTestId('product-list').props.refreshControl.props.onRefresh as () => void;
+    await act(async () => pull());
+    await act(async () => {});
+    expect(listUrls(urls)).toHaveLength(0);
+    await slow.answer();
+    expect(await screen.findByText(NOPE)).toBeOnTheScreen();
+    await waitFor(() => expect(listUrls(urls)).toHaveLength(1));
+    expect(listUrls(urls).every((url) => url.searchParams.get('category') === null)).toBe(true);
+  });
+
+  test('"all" is no category, with no notice', async () => {
+    mockParams = { category: 'all' };
+    const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
+    expect(await screen.findByText('1 product')).toBeOnTheScreen();
+    expect(listUrls(urls).every((url) => url.searchParams.get('category') === null)).toBe(true);
+    expect(screen.queryByText(/is no longer available/)).toBeNull();
+  });
+
+  test('a brand that is not on sale is ignored: no chip, no filter, no notice', async () => {
+    mockParams = { brand: 'nope' };
+    const client = testQueryClient();
+    client.setQueryData(queryKeys.brands(), [dollar]);
+    const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />, client);
+    expect(await screen.findByText('1 product')).toBeOnTheScreen();
+    expect(listUrls(urls).length).toBeGreaterThan(0);
+    expect(listUrls(urls).every((url) => url.searchParams.get('brand') === null)).toBe(true);
+    expect(screen.queryByRole('button', { name: /^Remove filter Brand/ })).toBeNull();
+    expect(screen.queryByText(/is no longer available/)).toBeNull();
+  });
+
+  test("a brand outside the category's brand chips still applies, named from all brands", async () => {
+    mockParams = { brand: 'dollar', category: 'Art Supplies' };
+    const urls = serveApi({
+      '/api/products': page([]),
+      '/api/categories': categories,
+      // The category's brands leave Dollar out; all brands have it.
+      '/api/brands': (url: URL) => (url.searchParams.get('category') ? [] : [dollar]),
+    });
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
+    expect(await screen.findByText('No Dollar products in Art Supplies')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Remove filter Brand: Dollar' })).toBeOnTheScreen();
+    expect(listUrls(urls).at(-1)!.searchParams.get('brand')).toBe('dollar');
+  });
+
+  test("a category's page ignores a brand that is not on sale", async () => {
+    mockParams = { brand: 'nope' };
+    const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
+    await renderWithProviders(<ProductList page={{ kind: 'category', category: categories[0] }} />);
+    expect(await screen.findByText('1 product')).toBeOnTheScreen();
+    expect(listUrls(urls).length).toBeGreaterThan(0);
+    expect(listUrls(urls).every((url) => url.searchParams.get('brand') === null && url.searchParams.get('category') === 'Stationery')).toBe(true);
+    expect(screen.queryByRole('button', { name: /^Remove filter Brand/ })).toBeNull();
+  });
+
+  test('offline with the categories saved: an unknown one is dropped at once, and the saved products show', async () => {
+    mockParams = { category: 'Nope' };
+    const client = testQueryClient();
+    client.setQueryData(queryKeys.categories(), categories);
+    client.setQueryData(queryKeys.list({}), { pages: [page([notebook])], pageParams: [1] });
+    serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
+    await act(async () => onlineManager.setOnline(false));
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />, client);
+    expect(await screen.findByText(NOPE)).toBeOnTheScreen();
+    expect(screen.getByTestId(`product-card-${notebook.id}`)).toBeOnTheScreen();
+    expect(screen.queryByText(NOT_SAVED)).toBeNull();
+  });
+
+  test('offline with nothing saved: the category applies as given (nothing to check it against)', async () => {
+    mockParams = { category: 'Kites' };
+    serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
+    await act(async () => onlineManager.setOnline(false));
+    const { client } = await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
+    expect(await screen.findByText(NOT_SAVED)).toBeOnTheScreen();
+    expect(screen.queryByText(/is no longer available/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove filter Category: Kites' })).toBeOnTheScreen();
+    expect(
+      client
+        .getQueryCache()
+        .findAll({ queryKey: ['list'] })
+        .map((query) => query.queryKey),
+    ).toEqual([['list', expect.objectContaining({ category: 'Kites' })]]);
+  });
 });

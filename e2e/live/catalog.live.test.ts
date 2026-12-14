@@ -91,6 +91,9 @@ describe('catalog', () => {
     const bySlug = await fetchProduct(first.slug!);
     expect(bySlug.id).toBe(first.id);
     expect((await fetchProductById(first.id)).id).toBe(first.id);
+    // A link with the id (a card for a product with no slug) opens the product: by slug first (the server may
+    // match the number there too), then by id.
+    expect((await fetchProduct(String(first.id))).id).toBe(first.id);
     expect((await fetchProductsByIds([first.id])).map((product) => product.id)).toEqual([first.id]);
     const related = await fetchRelated(first.id);
     expect(related.length).toBeGreaterThan(0);

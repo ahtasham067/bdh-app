@@ -34,7 +34,7 @@ import { EmptyState, LoadError, NOT_SAVED } from '@/components/ui/States';
 import { BRAND } from '@/lib/brand';
 import { brandCategoryPath, brandPath } from '@/lib/brands';
 import { DEFAULT_SORT, LISTING_SORTS, parseListingSort, parsePriceRange, type ListingSort, type PriceRange } from '@/lib/listing-filters';
-import { CLEAR_FILTERS_HREF, parseBrandSlug, parseSearchTerm, productListHref } from '@/lib/listing-query';
+import { chosenBrand, CLEAR_FILTERS_HREF, parseBrandSlug, parseSearchTerm, productListHref } from '@/lib/listing-query';
 import { useOnline } from '@/offline/network';
 import { useProductView } from '@/storage/prefs';
 import { font } from '@/theme/fonts';
@@ -66,6 +66,44 @@ export function emptyMessage({
   if (brand && category) return `No ${brand} products in ${category}`;
   if (categoryPage) return 'No products found matching your search';
   return 'No products found';
+}
+
+/** `?category=` on all products: trimmed; none for "All", an empty value or a value given twice. */
+function categoryParam(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const name = value.trim();
+  return name && name !== 'All' && name !== 'all' ? name : null;
+}
+
+type Checked = { value: string | null; dropped: boolean; waiting: boolean };
+
+/**
+ * A filter from the link, checked against its list (the categories, all brands), as the website does on the
+ * server: known, it applies at once; unknown once the list has answered, it is dropped; until then the
+ * products wait; with no list and none coming (offline, a failure), it applies as given.
+ */
+export function checkFilter(value: string | null, known: boolean | undefined, pending: boolean): Checked {
+  if (!value || known) return { value, dropped: false, waiting: false };
+  if (pending) return { value, dropped: false, waiting: true };
+  if (known === undefined) return { value, dropped: false, waiting: false };
+  return { value: null, dropped: true, waiting: false };
+}
+
+type CheckList = { refetch: () => Promise<unknown>; isFetching: boolean; isFetchedAfterMount: boolean; failureCount: number };
+
+/**
+ * Checks a filter against `list`. A value the list (even a saved, stale one) holds applies at once. One it
+ * doesn't is asked about once more (it may be new) and decided on that answer, which then stays: a later
+ * refresh in the background doesn't undo it. Offline, or once an ask has failed, it is decided on what there is.
+ */
+function useCheckedFilter(value: string | null, known: boolean | undefined, list: CheckList, online: boolean): Checked {
+  const unknown = Boolean(value) && known !== true;
+  const pending = unknown && online && !list.isFetchedAfterMount && list.failureCount === 0;
+  const { refetch, isFetching } = list;
+  useEffect(() => {
+    if (pending && !isFetching) void refetch();
+  }, [pending, isFetching, refetch]);
+  return checkFilter(value, known, pending);
 }
 
 function setParams(next: Partial<Params>) {
@@ -100,8 +138,20 @@ export function ProductList({ page }: { page: ListPage }) {
   const sort: ListingSort = parseListingSort(params.sort) ?? DEFAULT_SORT;
   const price: PriceRange = parsePriceRange(params.min, params.max);
   const priced = price.min !== null || price.max !== null;
-  const brandFilter = page.kind === 'brand' ? '' : parseBrandSlug(params.brand);
   const brandCategories = page.kind === 'brand' ? page.brand.categories : [];
+  const categories = useCategories();
+  // All brands with products on sale: the brand in the link is checked against them, and named from them.
+  const allBrands = useBrands();
+
+  // One checked category and one checked brand, used for everything below. A category's page and a brand's page
+  // are their own category and brand; a brand's page checks its category against the brand's categories.
+  const rawCategory = page.kind === 'all' ? categoryParam(params.category) : null;
+  const categoryCheck = useCheckedFilter(
+    rawCategory,
+    categories.data ? categories.data.some((entry) => entry.name === rawCategory) : undefined,
+    categories,
+    online,
+  );
   const category =
     page.kind === 'category'
       ? page.category.name
@@ -109,35 +159,52 @@ export function ProductList({ page }: { page: ListPage }) {
         ? brandCategories.some((entry) => entry.name === params.category)
           ? params.category!
           : null
-        : params.category || null;
-
-  const categories = useCategories();
+        : categoryCheck.value;
+  const missingCategory = categoryCheck.dropped ? rawCategory : null;
   // The brand chips: the brands with products on sale in this list (all products, or this category).
-  const brands = useBrands(page.kind === 'brand' ? undefined : (category ?? undefined));
+  const brands = useBrands(page.kind === 'brand' || categoryCheck.waiting ? undefined : (category ?? undefined));
+  // A brand is known when all brands or this category's brands have it (either may be the fresher).
+  const rawBrand = page.kind === 'brand' ? '' : parseBrandSlug(params.brand);
+  const brandLists = [allBrands.data, brands.data].filter((entry) => entry !== undefined);
+  const brandCheck = useCheckedFilter(
+    rawBrand || null,
+    brandLists.length > 0 ? brandLists.some((entry) => chosenBrand(entry, rawBrand) !== null) : undefined,
+    allBrands,
+    online,
+  );
+  const brandFilter = brandCheck.value ?? '';
+  const checking = categoryCheck.waiting || brandCheck.waiting;
   const brandOptions = page.kind === 'brand' ? [] : (brands.data ?? []);
-  const brandName = brandOptions.find((entry) => entry.slug === brandFilter)?.name ?? brandFilter;
+  const brandName =
+    allBrands.data?.find((entry) => entry.slug === brandFilter)?.name ?? brandOptions.find((entry) => entry.slug === brandFilter)?.name ?? brandFilter;
   const brandSlug = page.kind === 'brand' ? page.brand.slug : brandFilter;
 
-  const list = useProductList({
-    category: category ?? undefined,
-    brand: brandSlug || undefined,
-    search: search || undefined,
-    sort: sort === 'newest' ? undefined : sort,
-    minPrice: price.min ?? undefined,
-    maxPrice: price.max ?? undefined,
-  });
+  const list = useProductList(
+    {
+      category: category ?? undefined,
+      brand: brandSlug || undefined,
+      search: search || undefined,
+      sort: sort === 'newest' ? undefined : sort,
+      minPrice: price.min ?? undefined,
+      maxPrice: price.max ?? undefined,
+    },
+    { enabled: !checking },
+  );
   const products: CatalogProduct[] = list.data?.pages.flatMap((entry) => entry.products) ?? [];
   const total = list.data?.pages[0]?.pagination.totalCount ?? products.length;
 
   // A search that names a brand: its page and its categories.
   const namedBrands = useBrandSearch(search, page.kind !== 'brand' && search.length >= 2).data ?? [];
 
-  // Moving between categories on a category page opens that category's page, keeping the rest.
+  // Picking a category keeps the brand and the search (filters combine). On a category page it opens that
+  // category's page, keeping the rest.
   const goCategory = (name: string | null) => {
-    if (page.kind === 'all') setParams({ category: name ?? '', brand: '' });
+    if (page.kind === 'all') setParams({ category: name ?? '' });
     else if (page.kind === 'brand') setParams({ category: name ?? '' });
     else router.replace(productListHref({ category: name, brand: brandFilter, search }) as never);
   };
+  // Picking a brand drops a category that no longer exists (the website's brand links don't carry it).
+  const pickBrand = (slug: string) => setParams(missingCategory ? { brand: slug, category: '' } : { brand: slug });
   const clearAll = () => {
     setInput('');
     if (page.kind === 'all') setParams({ search: '', brand: '', category: '', sort: '', min: '', max: '' });
@@ -187,13 +254,13 @@ export function ProductList({ page }: { page: ListPage }) {
     page.kind === 'brand' || brandOptions.length === 0
       ? undefined
       : [
-          { key: 'all', label: category ? `All in ${category}` : 'All brands', selected: !brandFilter, onPress: () => setParams({ brand: '' }) },
+          { key: 'all', label: category ? `All in ${category}` : 'All brands', selected: !brandFilter, onPress: () => pickBrand('') },
           ...brandOptions.map((entry) => ({
             key: String(entry.id),
             label: entry.name,
             count: entry.productCount,
             selected: brandFilter === entry.slug,
-            onPress: () => setParams({ brand: entry.slug }),
+            onPress: () => pickBrand(entry.slug),
           })),
         ];
 
@@ -243,6 +310,7 @@ export function ProductList({ page }: { page: ListPage }) {
         <View style={styles.grow} />
         <ViewToggle view={view} onChange={setView} />
       </View>
+      {missingCategory ? <Notice tone="info">{`The category “${missingCategory}” is no longer available. Showing all products.`}</Notice> : null}
       {list.data ? <Text style={[type.small, styles.muted]}>{`${total} ${total === 1 ? 'product' : 'products'}`}</Text> : null}
       {active.length > 0 ? (
         <View style={styles.chipRow} accessibilityLabel="Active filters">
@@ -268,6 +336,7 @@ export function ProductList({ page }: { page: ListPage }) {
                     key={categoryEntry.name}
                     label={categoryEntry.name}
                     count={categoryEntry.productCount}
+                    role="link"
                     onPress={() => router.push(brandCategoryPath(entry.slug, categoryEntry.name) as never)}
                   />
                 ))}
@@ -339,6 +408,7 @@ export function ProductList({ page }: { page: ListPage }) {
     >
       <FlashList
         key={columns}
+        testID="product-list"
         data={body ? [] : products}
         numColumns={columns}
         keyExtractor={(product, index) => `${product.id}-${index}`}
@@ -357,10 +427,17 @@ export function ProductList({ page }: { page: ListPage }) {
         contentContainerStyle={styles.content}
         onEndReachedThreshold={0.5}
         onEndReached={() => {
-          if (list.hasNextPage && !list.isFetchingNextPage && online) void list.fetchNextPage();
+          if (list.hasNextPage && !list.isFetchingNextPage && online && !checking) void list.fetchNextPage();
         }}
         refreshing={list.isRefetching && !list.isFetchingNextPage}
-        onRefresh={() => void list.refetch()}
+        // While the link's filters are being checked, a pull asks the lists they are checked against (a refetch
+        // would ignore the hold and ask for the products with an unchecked filter).
+        onRefresh={() => {
+          if (checking) {
+            void categories.refetch();
+            void allBrands.refetch();
+          } else void list.refetch();
+        }}
         keyboardShouldPersistTaps="handled"
       />
       <FiltersSheet

@@ -1,6 +1,6 @@
 // The catalog's queries. Each key starts with its cache family (src/offline/cachePolicy.ts), which
 // sets how fresh it stays and how long it is kept on the phone.
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import {
@@ -74,18 +74,30 @@ export function useFeatured() {
 }
 
 /** A product list, page by page (20 a page); the next page is asked for near the end. */
-export function useProductList(query: ProductQuery) {
+/** A product list, 20 at a time. `enabled: false` holds it (the list's filters are still being checked). */
+export function useProductList(query: ProductQuery, { enabled = true }: { enabled?: boolean } = {}) {
   return useInfiniteQuery({
     queryKey: queryKeys.list(query),
     queryFn: ({ pageParam, signal }) => fetchProducts({ ...listQuery(query), page: pageParam }, { signal }),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.pagination.currentPage < last.pagination.totalPages ? last.pagination.currentPage + 1 : undefined),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
+/** A product by its link (slug, or id). One found by its id is also kept under its slug, where the cards link it. */
 export function useProduct(slug: string) {
-  return useQuery({ queryKey: queryKeys.product(slug), queryFn: ({ signal }) => fetchProduct(slug, { signal }), enabled: Boolean(slug) });
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: queryKeys.product(slug),
+    queryFn: async ({ signal }) => {
+      const product = await fetchProduct(slug, { signal });
+      if (product.slug && product.slug !== slug) queryClient.setQueryData(queryKeys.product(product.slug), product);
+      return product;
+    },
+    enabled: Boolean(slug),
+  });
 }
 
 /**

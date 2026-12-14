@@ -42,8 +42,9 @@ Status: TODO, IN PROGRESS, MERGED (pull request, merge commit), BLOCKED, SUPERSE
 | A3 help and info pages, footer, contact, home copy                                   | app        | MERGED      | #8 `cd2e29b`                 |
 | A4 cart and checkout parity (idempotency key after 5xx)                              | app        | MERGED      | #9 `d207c88`                 |
 | A5 orders parity (order links, confirmation, refresh)                                | app        | MERGED      | #10 `3939184`                |
-| A6 account parity (push flag, offline forms)                                         | app        | IN PROGRESS | pull request                 |
-| A7 catalog parity (filters, headings, search states)                                 | app        | TODO        |                              |
+| A6 account parity (push flag, offline forms)                                         | app        | MERGED      | #11 `c65cdda`                |
+| A7a catalog filters (checked category and brand, search brand rows, slug first)      | app        | IN PROGRESS | pull request                 |
+| A7b catalog headings, Home tile drawings, delayed spinner, product's category link   | app        | TODO        |                              |
 | A8 remaining tests (cache limits, deep links, motion)                                | app        | TODO        |                              |
 | A9 Maestro flows for the main journeys (not run: no device)                          | app        | TODO        |                              |
 | W3 website: no Meta CAPI for app orders, privacy policy                              | website    | TODO        |                              |
@@ -57,4 +58,4 @@ The parity audit (2026-12-13, four independent reviews of the app against the we
 
 ## Next action
 
-A6 (`feature/account-parity`, plan `docs/plans/account-parity.md`, reviewed): implementation, code review, pull request, merge. Then A7 (catalog parity).
+A7a (`feature/catalog-filters`, plan `docs/plans/catalog-filters.md`, reviewed): implementation, code review, pull request, merge. Then A7b (catalog headings and text).

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, userEvent } from '@testing-library/react-native';
+import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 
 import { saveGuestToken, __resetSessionForTests } from '@/auth/session';
@@ -8,7 +8,9 @@ import { EXPLAINER_TEXT, NotificationExplainer } from '@/components/push/Notific
 import { __resetPushForTests, syncPush } from '@/push/register';
 import { explainerState, markExplainerDue, pushEnabled, setPushEnabled, __resetPushSettingsForTests } from '@/push/settings';
 import { blocked, denied, granted, notifications, PUSH_TOKEN, undetermined } from '@/test/push';
+import { appStore } from '@/storage/kv';
 import { renderWithProviders, serveApi, servedRequests } from '@/test/render';
+import { PUSH_OFFERED_KEY } from '@/update/appConfig';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
@@ -47,6 +49,7 @@ beforeEach(() => {
   __resetSessionForTests();
   __resetPushForTests();
   __resetPushSettingsForTests();
+  appStore.remove(PUSH_OFFERED_KEY);
 });
 
 describe('the explainer after the first order', () => {
@@ -121,6 +124,17 @@ describe('Account → Notifications', () => {
     expect(pushEnabled()).toBe(false);
     expect(servedRequests().some((entry) => entry.method === 'DELETE' && entry.url.pathname === ENCODED)).toBe(true);
     expect(screen.getByLabelText('Order updates').props.value).toBe(false);
+  });
+
+  test('while the server sends no order updates: back to Account, and the permission is never asked', async () => {
+    const { router } = jest.requireMock('expo-router') as { router: { replace: jest.Mock } };
+    router.replace.mockClear();
+    notifications().__state.permission = undetermined;
+    serveApi(api({ flags: { push: false } }));
+    await renderWithProviders(<NotificationsScreen />);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/account'));
+    expect(screen.queryByLabelText('Order updates')).toBeNull();
+    expect(notifications().requestPermissionsAsync).not.toHaveBeenCalled();
   });
 
   test('turned on when never asked: the system prompt, then this phone is registered', async () => {

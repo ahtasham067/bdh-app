@@ -13,6 +13,7 @@ import { userMessage } from '@/api/errors';
 import { AuthScreen, PasswordField } from '@/components/account/AuthKit';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
+import { OfflineFormNote } from '@/components/ui/States';
 import { ACCOUNT_CLOSED_MESSAGE, ACCOUNT_CLOSING_TEXT } from '@/lib/account-closing';
 import { openSitePage, SITE_PAGES } from '@/navigation/links';
 import { useOnline } from '@/offline/network';
@@ -78,6 +79,7 @@ export function DeleteAccountScreen() {
         autoComplete="current-password"
         textContentType="password"
       />
+      <OfflineFormNote />
       <Button
         label={busy ? 'Deleting...' : 'Delete account'}
         tone="danger"

@@ -22,6 +22,7 @@ import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { TextField } from '@/components/ui/TextField';
+import { OfflineFormNote } from '@/components/ui/States';
 import { CONTACT_FAQ_IDS, faqEntries, faqText, type FaqSettings } from '@/lib/faq';
 import { STORE_CONTACT } from '@/lib/store-contact';
 import { storedStoreHours } from '@/lib/store-hours';
@@ -132,6 +133,7 @@ export function ContactScreen() {
             maxLength={CONTACT_LIMITS.message}
           />
           {result ? <Notice tone={result.tone}>{result.text}</Notice> : null}
+          <OfflineFormNote />
           <Button
             label={busy ? 'Sending...' : 'Send message'}
             tone="navy"

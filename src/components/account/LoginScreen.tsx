@@ -12,6 +12,7 @@ import { AuthScreen, FormIntro, FormLink, FormQuestion, PasswordField } from '@/
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { TextField, type TextFieldRef } from '@/components/ui/TextField';
+import { OfflineFormNote } from '@/components/ui/States';
 import { useOnline } from '@/offline/network';
 
 const LOG_IN = { action: 'log in' };
@@ -74,6 +75,7 @@ export function LoginScreen() {
         onSubmitEditing={() => void submit()}
         testID="login-password"
       />
+      <OfflineFormNote />
       <Button label={busy ? 'Logging in...' : 'Log in'} tone="navy" size="lg" block busy={busy} disabled={!ready} onPress={() => void submit()} />
       <FormLink label="Forgot password?" onPress={() => router.push('/forgot-password')} />
       <FormQuestion question="Don't have an account?" link="Register" onPress={() => router.push(withRedirect('/register', redirect))} />

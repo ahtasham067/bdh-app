@@ -13,7 +13,8 @@ The parity backlog's account gaps, checked against the spec (FEATURES, SCREENS_A
 **The change.** A new `usePushOffered()` (`src/update/appConfig.ts`) gives the server's `flags.push`, and keeps its last answer on the phone (`appStore`, not a secret, like `push.enabled`). So Account and Notifications still know it offline, or when the config can't be loaded. It is off until the first answer ever arrives. Account asks for the config itself (10 minutes fresh), as Home and Checkout do.
 
 - **Account** shows the Notifications row, logged in and logged out, only while it is on.
-- **The Notifications screen**, opened while it is off (a `bdh://notifications` link), goes back to Account (`router.replace('/account')`) and never asks for the permission.
+- **The Notifications screen**, opened while it is off (a `bdh://notifications` link), goes back to Account (`router.dismissTo('/account')`, so Account isn't stacked twice) and shows no switch. While the first answer ever is awaited, only its header (with Back) shows.
+- The answer is kept by the config query itself, wherever it was asked (Home, Checkout, Account), with the in-memory value winning over a store that opened late.
 - **Registration is unchanged.** With the permission already granted, the phone still registers its token (`syncPush`). The website's server stores it whatever the flag (`lib/server/push.ts` gates only sending), so pushes reach it as soon as the owner switches them on. Registration never prompts.
 - The explainer keeps its own rule, a fresh `flags.push === true`.
 
@@ -27,7 +28,7 @@ The parity backlog's account gaps, checked against the spec (FEATURES, SCREENS_A
 - it shows only when `useOnline()` is false;
 - it goes just above the send button of log in, register, forgot password, reset password, change password, contact (Send message) and delete account.
 
-Reset password once it has succeeded, and delete account once the account is closed, have no send button, so no note.
+Reset password once it has succeeded (its button stays, disabled, until Log in opens) and delete account once the account is closed show no note. The note is a polite live region.
 
 ### 3. Account's profile when `/api/me` fails
 
@@ -73,6 +74,19 @@ The independent plan review (no must-fix, 5 should-fix, 4 nits) is folded in:
 - the done states named;
 - the cart's offline line;
 - the profile's address recorded.
+
+## Code review
+
+The independent code review found no must-fix. Its 4 should-fix and the useful nits are folded in:
+
+- `dismissTo` in place of `replace`;
+- the header while the first answer is awaited;
+- the answer kept wherever the config is asked;
+- tests that check an "off" answer is kept and wait for the answer rather than the request;
+- the store's merge rule;
+- the profile's comment;
+- no note after a reset;
+- the live region.
 
 ## Not in this change
 

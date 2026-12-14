@@ -145,7 +145,7 @@ export function ResetPasswordScreen() {
         autoComplete="new-password"
         textContentType="newPassword"
       />
-      <OfflineFormNote />
+      {success ? null : <OfflineFormNote />}
       <Button label={busy ? 'Resetting...' : 'Reset password'} tone="navy" size="lg" block busy={busy} disabled={!ready} onPress={() => void submit()} />
       <FormLink label="Back to log in" onPress={backToLogin} />
     </AuthScreen>

@@ -13,7 +13,7 @@ import { renderWithProviders, serveApi, servedRequests } from '@/test/render';
 import { PUSH_OFFERED_KEY } from '@/update/appConfig';
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissTo: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({ orderId: '128' }),
 }));
 
@@ -126,15 +126,36 @@ describe('Account → Notifications', () => {
     expect(screen.getByLabelText('Order updates').props.value).toBe(false);
   });
 
-  test('while the server sends no order updates: back to Account, and the permission is never asked', async () => {
-    const { router } = jest.requireMock('expo-router') as { router: { replace: jest.Mock } };
-    router.replace.mockClear();
-    notifications().__state.permission = undetermined;
+  test('while the server sends no order updates: back to Account, no settings', async () => {
+    const { router } = jest.requireMock('expo-router') as { router: { dismissTo: jest.Mock } };
+    router.dismissTo.mockClear();
     serveApi(api({ flags: { push: false } }));
     await renderWithProviders(<NotificationsScreen />);
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/account'));
+    // Waiting for the first answer ever: the header (with Back), nothing to switch.
+    expect(screen.getByTestId('screen-notifications')).toBeOnTheScreen();
     expect(screen.queryByLabelText('Order updates')).toBeNull();
-    expect(notifications().requestPermissionsAsync).not.toHaveBeenCalled();
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/account'));
+    expect(screen.queryByLabelText('Order updates')).toBeNull();
+  });
+
+  test('opened from an earlier "on" that the server has since turned off: the switch goes', async () => {
+    const { router } = jest.requireMock('expo-router') as { router: { dismissTo: jest.Mock } };
+    router.dismissTo.mockClear();
+    appStore.set(PUSH_OFFERED_KEY, 'on');
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    serveApi(
+      api(async () => {
+        await held;
+        return { flags: { push: false } };
+      }),
+    );
+    await renderWithProviders(<NotificationsScreen />);
+    expect(await screen.findByLabelText('Order updates')).toBeOnTheScreen();
+    expect(router.dismissTo).not.toHaveBeenCalled();
+    await act(async () => answer());
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/account'));
+    expect(screen.queryByLabelText('Order updates')).toBeNull();
   });
 
   test('turned on when never asked: the system prompt, then this phone is registered', async () => {

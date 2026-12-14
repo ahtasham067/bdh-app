@@ -111,7 +111,6 @@ export function AccountScreen() {
   );
 }
 
-/** The customer's initial, name, and "email · phone" (GET /api/me). */
 // A 401 that reaches the screen while the session is still on: the token refresh couldn't reach the
 // server (src/api/client.ts keeps the session then), so not "Please log in".
 const LOAD_DETAILS = {
@@ -119,6 +118,7 @@ const LOAD_DETAILS = {
   byStatus: { 401: "We couldn't reach the shop to load your details. Please try again in a moment." },
 };
 
+/** The customer's initial, name, and "email · phone" (GET /api/me). */
 function Profile() {
   const me = useMe(true);
   const online = useOnline();

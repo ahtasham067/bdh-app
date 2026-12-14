@@ -45,10 +45,11 @@ function usePermission(): [PermissionState | null, (state: PermissionState) => v
 
 export function NotificationsScreen() {
   // No notification settings while the server sends no order updates (FEATURES: "no permission prompt,
-  // no notification settings"): a link here goes back to Account, and the switch never asks.
+  // no notification settings"): a link here goes back to Account, and the switch never asks. While the
+  // first answer ever is awaited, only the header shows (with Back).
   const offered = usePushOffered();
   useEffect(() => {
-    if (offered === false) router.replace('/account');
+    if (offered === false) router.dismissTo('/account');
   }, [offered]);
   const enabled = usePushEnabled();
   const [permission, setPermission] = usePermission();
@@ -76,7 +77,7 @@ export function NotificationsScreen() {
     }
   };
 
-  if (offered !== true) return null;
+  if (offered !== true) return <Screen header={<ScreenHeader title="Notifications" back />} testID="screen-notifications" />;
   return (
     <Screen header={<ScreenHeader title="Notifications" back />} testID="screen-notifications">
       <ScrollView contentContainerStyle={styles.content}>

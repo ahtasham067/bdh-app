@@ -1,5 +1,5 @@
 import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
-import { onlineManager } from '@tanstack/react-query';
+import { onlineManager, type QueryClient } from '@tanstack/react-query';
 
 import { saveSession, sessionStatus, __resetSessionForTests } from '@/auth/session';
 import { AccountScreen } from '@/components/account/AccountScreen';
@@ -338,7 +338,9 @@ describe('Account tab', () => {
 });
 
 describe('Account: notification settings only while the server sends order updates (FEATURES flags.push)', () => {
-  const configAnswered = () => waitFor(() => expect(servedRequests().some((entry) => entry.url.pathname === '/api/app/config')).toBe(true));
+  // The config's answer has arrived and been read (not only asked): its query is done, one way or the other.
+  const configAnswered = (client: QueryClient) =>
+    waitFor(() => expect(client.getQueryCache().findAll({ queryKey: ['app-config'] })[0]?.state.status).toMatch(/^(success|error)$/));
 
   test.each([
     ['off', { flags: { push: false } }],
@@ -348,7 +350,7 @@ describe('Account: notification settings only while the server sends order updat
     await clearSession();
     serveApi({ '/api/app/config': config });
     const shown = await renderWithProviders(<AccountScreen />);
-    await configAnswered();
+    await configAnswered(shown.client);
     await act(async () => {});
     expect(screen.getByRole('button', { name: 'Wishlist' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull();
@@ -356,11 +358,25 @@ describe('Account: notification settings only while the server sends order updat
 
     await saveSession(tokens);
     serveApi({ 'GET /api/me': { user: ali }, '/api/app/config': config });
-    await renderWithProviders(<AccountScreen />);
+    const again = await renderWithProviders(<AccountScreen />);
     expect(await screen.findByText('Ali Raza')).toBeOnTheScreen();
-    await configAnswered();
+    await configAnswered(again.client);
     await act(async () => {});
     expect(screen.getByRole('button', { name: 'Change password' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull();
+  });
+
+  test('an "off" answer is kept too: a row shown from an earlier "on" goes, and stays gone offline', async () => {
+    appStore.set(PUSH_OFFERED_KEY, 'on');
+    serveApi({ '/api/app/config': { flags: { push: false } } });
+    const first = await renderWithProviders(<AccountScreen />);
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeOnTheScreen();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull());
+    expect(appStore.getString(PUSH_OFFERED_KEY)).toBe('off');
+    await first.unmount();
+    await act(async () => onlineManager.setOnline(false));
+    await renderWithProviders(<AccountScreen />);
+    expect(screen.getByRole('button', { name: 'Wishlist' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull();
   });
 

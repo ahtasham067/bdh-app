@@ -5,7 +5,6 @@
 // family): a stale answer must not block checkout. Only `flags.push`'s last answer is kept
 // (`usePushOffered`), for the notification settings.
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { api, call } from '@/api/client';
@@ -55,12 +54,20 @@ export function useAppConfig(): AppConfig | undefined {
 function useAppConfigQuery() {
   return useQuery({
     queryKey: ['app-config', platform, APP_VERSION],
-    queryFn: ({ signal }) => fetchAppConfig({ signal }),
+    queryFn: async ({ signal }) => {
+      const config = await fetchAppConfig({ signal });
+      // Every answer keeps `flags.push`, wherever it was asked (Home, Checkout, Account): see usePushOffered.
+      const push = config?.flags?.push;
+      if (typeof push === 'boolean') appStore.set(PUSH_OFFERED_KEY, push ? 'on' : 'off');
+      return config;
+    },
     staleTime: 10 * 60 * 1000,
   });
 }
 
 export const PUSH_OFFERED_KEY = 'push.offered';
+// The answer in memory is newer than one read from a store that opened late.
+appStore.setMerge(PUSH_OFFERED_KEY, (_stored, memory) => memory);
 
 /**
  * Whether the server sends order updates (`flags.push`; FEATURES: off, "no permission prompt, no
@@ -71,9 +78,6 @@ export const PUSH_OFFERED_KEY = 'push.offered';
 export function usePushOffered(): boolean | null {
   const query = useAppConfigQuery();
   const answer = query.data?.flags?.push;
-  useEffect(() => {
-    if (typeof answer === 'boolean') appStore.set(PUSH_OFFERED_KEY, answer ? 'on' : 'off');
-  }, [answer]);
   if (typeof answer === 'boolean') return answer;
   const kept = appStore.getString(PUSH_OFFERED_KEY);
   if (kept) return kept === 'on';

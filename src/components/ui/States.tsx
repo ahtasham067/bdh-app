@@ -55,7 +55,7 @@ export function OfflineFormNote() {
   const online = useOnline();
   if (online) return null;
   return (
-    <View style={styles.offlineNote} testID="offline-form-note">
+    <View style={styles.offlineNote} testID="offline-form-note" accessibilityLiveRegion="polite">
       <WifiOff size={18} color={colors.navy} strokeWidth={2} />
       <Text style={[type.small, styles.offlineText]}>{OFFLINE_NOTHING}</Text>
     </View>

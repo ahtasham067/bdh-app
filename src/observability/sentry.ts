@@ -33,13 +33,15 @@ const PHONE = /(?:\+?92[\s-]?|0)3\d{2}[\s-]?\d{7}\b/g;
 
 // An address or API path written into a message, with its query or fragment (`?search=pen`, `#t=<guest token>`).
 const URL_TAIL = /((?:https?:\/\/|bdh:\/\/|\/api\/)[^\s?#]*)[?#][^\s]*/gi;
+// A guest token in a fragment anywhere else (a bare path: `/order-confirmation/131#t=…`).
+const GUEST_TOKEN = /([#&]t=)[^\s&]+/g;
 
 /**
  * Free text with email addresses and phone numbers masked, addresses and API paths cut before their query
  * or fragment, and push tokens cut to their first 4 characters.
  */
 export function scrubText(text: string): string {
-  return withoutPushTokens(text.replace(URL_TAIL, '$1').replace(EMAIL, FILTERED).replace(PHONE, FILTERED));
+  return withoutPushTokens(text.replace(URL_TAIL, '$1').replace(GUEST_TOKEN, `$1${FILTERED}`).replace(EMAIL, FILTERED).replace(PHONE, FILTERED));
 }
 
 /** A URL without its query and fragment (`?search=`, `#t=<guest token>`). */

@@ -186,6 +186,11 @@ export function saveGuestToken(orderId: string | number, token: string, { push =
   })();
 }
 
+/** Whether a guest order was placed on this phone (its token came from this phone's checkout, not a link). */
+export async function guestOrderPlacedHere(orderId: string | number): Promise<boolean> {
+  return (await guestIndex()).includes(String(orderId));
+}
+
 export function getGuestToken(orderId: string | number): Promise<string | null> {
   return SecureStore.getItemAsync(guestKey(orderId), OPTIONS);
 }

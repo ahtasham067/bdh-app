@@ -41,6 +41,26 @@ describe('an order link with its token', () => {
     expect(await listGuestOrders()).toEqual([{ orderId: '131', guestToken: OTHER }]);
   });
 
+  test('a token from an earlier link may be replaced (a wrong one would stay for good)', async () => {
+    await open('bdh://order-confirmation/131#t=' + OTHER);
+    expect(await getGuestToken('131')).toBe(OTHER);
+    await open('bdh://order-confirmation/131#t=' + TOKEN);
+    expect(await getGuestToken('131')).toBe(TOKEN);
+    expect(await listGuestOrders()).toEqual([]);
+  });
+
+  test('no timer is left behind when the save is quick', async () => {
+    jest.useFakeTimers();
+    try {
+      const result = open('bdh://order-confirmation/131#t=' + TOKEN);
+      await jest.advanceTimersByTimeAsync(0);
+      await expect(result).resolves.toBe('bdh://order-confirmation/131');
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test('listeners hear of it once it is handled', async () => {
     const heard = jest.fn();
     const stop = subscribeToGuestLinks(heard);
@@ -67,15 +87,26 @@ describe('an order link whose token is not kept: the fragment is still dropped',
 });
 
 test.each([
-  'https://www.example.com/products/gel-pen',
-  'https://www.example.com/faq#delivery',
-  'bdh://cart',
-  'https://www.example.com/orders#t=' + TOKEN,
-  'https://www.example.com/order-confirmation#t=' + TOKEN,
-])('any other URL goes on unchanged: %s', async (path) => {
-  await expect(open(path)).resolves.toBe(path);
+  ['a path in another case', `bdh://Order-Confirmation/131#t=${TOKEN}`, 'bdh://Order-Confirmation/131'],
+  ['an upper-case path', `https://www.example.com/ORDER-CONFIRMATION/131#t=${TOKEN}`, 'https://www.example.com/ORDER-CONFIRMATION/131'],
+  ['a longer path', `https://www.example.com/order-confirmation/131/extra#t=${TOKEN}`, 'https://www.example.com/order-confirmation/131/extra'],
+  ['a double slash', `https://www.example.com//order-confirmation/131#t=${TOKEN}`, 'https://www.example.com//order-confirmation/131'],
+  ['a prefixed path', `https://www.example.com/en/order-confirmation/131#t=${TOKEN}`, 'https://www.example.com/en/order-confirmation/131'],
+  ['the path in a query', `https://www.example.com?x=/order-confirmation/7#t=${TOKEN}`, 'https://www.example.com?x=/order-confirmation/7'],
+  ['another page', `https://www.example.com/orders#t=${TOKEN}`, 'https://www.example.com/orders'],
+  ['the order page without an id', `https://www.example.com/order-confirmation#x=1&t=${TOKEN}`, 'https://www.example.com/order-confirmation'],
+])('%s: a token in the fragment never goes on, and is not saved', async (_, path, expected) => {
+  await expect(open(path)).resolves.toBe(expected);
   expect(secure.setItemAsync).not.toHaveBeenCalled();
 });
+
+test.each(['https://www.example.com/products/gel-pen', 'https://www.example.com/faq#delivery', 'bdh://cart', 'https://www.example.com/faq#top&to=1'])(
+  'any other URL goes on unchanged: %s',
+  async (path) => {
+    await expect(open(path)).resolves.toBe(path);
+    expect(secure.setItemAsync).not.toHaveBeenCalled();
+  },
+);
 
 test('a secure store that fails: the URL still goes on without the token', async () => {
   secure.getItemAsync.mockRejectedValueOnce(new Error('keystore'));

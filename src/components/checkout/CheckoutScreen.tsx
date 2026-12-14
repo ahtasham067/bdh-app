@@ -48,6 +48,7 @@ import { instructionsLength, MAX_ORDER_INSTRUCTIONS, ORDER_INSTRUCTIONS_MESSAGES
 import { openExternal, openSitePage, SITE_PAGES } from '@/navigation/links';
 import { STORE_CONTACT } from '@/lib/store-contact';
 import { useOnline } from '@/offline/network';
+import { orderKeys } from '@/orders/hooks';
 import { font } from '@/theme/fonts';
 import { colors, shadowCard } from '@/theme/tokens';
 import { type } from '@/theme/type';
@@ -234,6 +235,8 @@ export function CheckoutScreen() {
     if (result.kind === 'placed') {
       placed.current = true;
       markExplainerDue(); // the notification explainer, on this first order's confirmation
+      // My orders shows the new order next time, even within a minute of its last load.
+      if (current.customer) void queryClient.invalidateQueries({ queryKey: orderKeys.list() });
       if (result.guestToken) {
         await saveGuestToken(result.orderId, result.guestToken);
         // This phone follows the guest order (when its order updates are on): proven by the token.

@@ -1,4 +1,4 @@
-import { act, screen, userEvent, within } from '@testing-library/react-native';
+import { act, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import { onlineManager } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 
@@ -120,6 +120,40 @@ describe('My orders', () => {
     expect(screen.queryByRole('button', { name: 'Show more orders' })).toBeNull();
   });
 
+  test('pull to refresh asks again; Show more orders waits for it', async () => {
+    let hold: Promise<void> | null = null;
+    let release = () => {};
+    serveApi({
+      'GET /api/orders': async (url: URL) => {
+        if (hold) await hold;
+        return url.searchParams.get('page') === '2' ? list([order(99)], 2, 2) : list([order(128), order(121)], 1, 2);
+      },
+    });
+    const { client } = await renderWithProviders(<OrdersScreen />);
+    await screen.findByTestId('order-128');
+    expect(servedRequests()).toHaveLength(1);
+    // A refetch the app does by itself (a push about an order): no spinner, nobody pulled.
+    hold = new Promise<void>((resolve) => (release = resolve));
+    await act(async () => {
+      void client.invalidateQueries({ queryKey: ['orders'] });
+    });
+    expect(servedRequests()).toHaveLength(2);
+    expect(screen.getByTestId('orders-list').props.refreshControl.props.refreshing).toBe(false);
+    await act(async () => release());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show more orders' })).toBeEnabled());
+    hold = new Promise<void>((resolve) => (release = resolve));
+    await act(async () => {
+      screen.getByTestId('orders-list').props.refreshControl.props.onRefresh();
+    });
+    expect(servedRequests()).toHaveLength(3);
+    expect(screen.getByTestId('orders-list').props.refreshControl.props.refreshing).toBe(true);
+    expect(screen.getByRole('button', { name: 'Show more orders' })).toBeDisabled();
+    hold = null;
+    await act(async () => release());
+    await waitFor(() => expect(screen.getByTestId('orders-list').props.refreshControl.props.refreshing).toBe(false));
+    expect(screen.getByRole('button', { name: 'Show more orders' })).toBeEnabled();
+  });
+
   test('no orders yet: Start shopping', async () => {
     serveApi({ 'GET /api/orders': list([]) });
     await renderWithProviders(<OrdersScreen />);
@@ -180,6 +214,8 @@ describe('Order details', () => {
     serveApi({});
     await renderWithProviders(<OrderDetailsScreen />);
     expect(router.replace).toHaveBeenCalledWith('/login?redirect=%2Forders%2F121');
+    // Nothing to pull: a refetch would ask without a session.
+    expect(screen.getByTestId('order-details-scroll').props.refreshControl).toBeUndefined();
   });
 
   test('a delivery order with its parcel: Copy, the events, Track your parcel and Track your order', async () => {
@@ -188,7 +224,11 @@ describe('Order details', () => {
     await renderWithProviders(<OrderDetailsScreen />);
     expect(await screen.findByText('Thank you for your order')).toBeOnTheScreen();
     expect(screen.getByText('Order #121 · 19 Nov 2026')).toBeOnTheScreen();
-    expect(screen.getByText('On the way')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Order status: On the way')).toBeOnTheScreen();
+    // The address card as the website's: name, "address, city", the account's phone, the email.
+    expect(screen.getByTestId('order-address')).toHaveTextContent('Ali RazaHouse 12, Street 4, LahorePhone: 0300 1234567Email: ali@example.com', {
+      exact: true,
+    });
     const card = screen.getByTestId('parcel');
     expect(within(card).getByText(/Sent with/)).toHaveTextContent('Sent with Leopards Courier. Consignment number LE123456789. Copy');
     expect(within(card).getByText('Booked')).toBeOnTheScreen();
@@ -216,12 +256,38 @@ describe('Order details', () => {
     expect(screen.queryByTestId('parcel')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Track your order' })).toBeNull();
     expect(screen.getByLabelText('Delivery charges, Free (pickup)')).toBeOnTheScreen();
+    // A pickup shows no address line.
+    expect(screen.getByTestId('order-address')).toHaveTextContent('Ali RazaPhone: 0300 1234567Email: ali@example.com', { exact: true });
 
     mockParams = { id: '128' };
     serveApi({ 'GET /api/orders/128': order(128), '/api/settings': {} });
     await renderWithProviders(<OrderDetailsScreen />);
     await userEvent.press(await screen.findByRole('button', { name: 'Track your order' }));
     expect(openSitePage).toHaveBeenCalledWith('/track');
+  });
+
+  test('a guest order’s phone from its address; the instructions in their own card; pull to refresh', async () => {
+    mockParams = { id: '130' };
+    serveApi({
+      'GET /api/orders/130': order(130, {
+        guest: true,
+        shippingAddress: { name: 'Sara Ahmed', email: null, phone: '0301 7654321', address: 'House 9', city: 'Sahiwal', zipCode: '57000' },
+        instructions: 'Ring twice.\nLeave it at the gate.',
+      }),
+      '/api/settings': {},
+    });
+    await renderWithProviders(<OrderDetailsScreen />);
+    expect(await screen.findByText('Thank you for your order')).toBeOnTheScreen();
+    expect(screen.getByTestId('order-address')).toHaveTextContent('Sara AhmedHouse 9, Sahiwal 57000Phone: 0301 7654321', { exact: true });
+    const card = screen.getByTestId('order-instructions');
+    expect(within(card).getByRole('header', { name: 'Your order instructions' })).toBeOnTheScreen();
+    expect(within(card).getByText('Ring twice.\nLeave it at the gate.')).toBeOnTheScreen();
+    const asked = () => servedRequests().filter((entry) => entry.url.pathname === '/api/orders/130').length;
+    expect(asked()).toBe(1);
+    await act(async () => {
+      screen.getByTestId('order-details-scroll').props.refreshControl.props.onRefresh();
+    });
+    await waitFor(() => expect(asked()).toBe(2));
   });
 
   test('an order that isn’t theirs or isn’t there', async () => {

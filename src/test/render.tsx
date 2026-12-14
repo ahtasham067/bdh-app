@@ -20,12 +20,17 @@ export function testQueryClient(): QueryClient {
   return client;
 }
 
-export async function renderWithProviders(ui: ReactElement, client = testQueryClient()) {
-  const result = await render(
+/** The providers every screen needs, around `ui` (also for a rerender with new route params). */
+export function withProviders(ui: ReactElement, client: QueryClient): ReactElement {
+  return (
     <SafeAreaProvider initialMetrics={metrics}>
       <QueryClientProvider client={client}>{ui}</QueryClientProvider>
-    </SafeAreaProvider>,
+    </SafeAreaProvider>
   );
+}
+
+export async function renderWithProviders(ui: ReactElement, client = testQueryClient()) {
+  const result = await render(withProviders(ui, client));
   return { ...result, client };
 }
 

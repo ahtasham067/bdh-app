@@ -4,7 +4,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import Package from 'lucide-react-native/icons/package';
 import { useEffect } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ApiError, userMessage } from '@/api/errors';
 import { useSettings } from '@/api/queries';
@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState, LoadError, OfflineNothing } from '@/components/ui/States';
 import { useOnline } from '@/offline/network';
+import { usePullToRefresh } from '@/offline/pullToRefresh';
 import { useMyOrder } from '@/orders/hooks';
 import { colors } from '@/theme/tokens';
 
@@ -27,6 +28,7 @@ export function OrderDetailsScreen() {
   const online = useOnline();
   const settings = useSettings().data;
   const order = useMyOrder(id, status === 'signedIn');
+  const pull = usePullToRefresh(order);
   const notFound = order.error instanceof ApiError && (order.error.status === 404 || order.error.status === 403);
 
   useEffect(() => {
@@ -35,7 +37,16 @@ export function OrderDetailsScreen() {
 
   return (
     <Screen header={<ScreenHeader title={`Order #${id}`} back />} testID="screen-order-details">
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        testID="order-details-scroll"
+        contentContainerStyle={styles.content}
+        refreshControl={
+          // A refetch ignores `enabled`: pull to refresh only while logged in.
+          status === 'signedIn' ? (
+            <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.navy} colors={[colors.navy]} />
+          ) : undefined
+        }
+      >
         {order.data ? (
           <OrderView mode="details" order={order.data} pickupOutlet={settings?.pickup} hours={settings?.storeHours} />
         ) : notFound ? (

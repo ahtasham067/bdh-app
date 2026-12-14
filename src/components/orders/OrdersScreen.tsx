@@ -7,7 +7,7 @@ import { router } from 'expo-router';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import Package from 'lucide-react-native/icons/package';
 import { useEffect } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import type { OrderDetails } from '@/api/checkout';
 import { userMessage } from '@/api/errors';
@@ -22,6 +22,7 @@ import { EmptyState, LoadError, OfflineNothing, SavedBadge } from '@/components/
 import { Pill } from '@/components/ui/Tag';
 import { formatCurrency } from '@/lib/currency';
 import { useOnline } from '@/offline/network';
+import { usePullToRefresh } from '@/offline/pullToRefresh';
 import { formatOrderDay, paymentMethodLabel, parcelLine, statusPill } from '@/orders/format';
 import { useMyOrders } from '@/orders/hooks';
 import { font } from '@/theme/fonts';
@@ -47,7 +48,7 @@ export function OrderCard({ order }: { order: OrderDetails }) {
           Order #{order.id}
         </Text>
         <View style={styles.pills}>
-          <Pill label={pill.label} tone={pill.tone} />
+          <Pill label={pill.label} tone={pill.tone} name={`Order status: ${pill.label}`} />
           {order.deliveryType === 'pickup' ? <Pill label="Pickup" tone="violet" /> : null}
         </View>
       </View>
@@ -103,6 +104,7 @@ export function OrdersScreen() {
   }, [status]);
 
   const retry = () => void query.refetch();
+  const pull = usePullToRefresh(query);
 
   let body;
   if (query.data && orders.length === 0) {
@@ -125,6 +127,11 @@ export function OrdersScreen() {
         keyExtractor={(order) => order.id}
         renderItem={({ item }) => <OrderCard order={item} />}
         contentContainerStyle={styles.list}
+        testID="orders-list"
+        refreshControl={
+          // A refetch ignores `enabled`: pull to refresh only while logged in.
+          signedIn ? <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.navy} colors={[colors.navy]} /> : undefined
+        }
         ListHeaderComponent={!online ? <SavedBadge updatedAt={query.dataUpdatedAt} /> : undefined}
         ListFooterComponent={
           query.hasNextPage ? (
@@ -134,7 +141,8 @@ export function OrdersScreen() {
               size="lg"
               block
               busy={query.isFetchingNextPage}
-              disabled={!online}
+              // Loading the next page while the list refreshes would cancel the refresh.
+              disabled={!online || query.isRefetching}
               iconAfter={query.isFetchingNextPage ? undefined : <ChevronDown size={18} color={colors.navy} strokeWidth={2} />}
               onPress={() => void query.fetchNextPage()}
             />

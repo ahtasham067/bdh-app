@@ -173,13 +173,22 @@ async function writeGuestIndex(ids: string[]): Promise<void> {
   await SecureStore.setItemAsync(GUEST_INDEX, JSON.stringify(ids.slice(0, MAX_GUEST_ORDERS)), OPTIONS);
 }
 
-export function saveGuestToken(orderId: string | number, token: string): Promise<void> {
+/**
+ * Keeps a guest order's token. `push: false` (a token from a link, not from this phone's checkout) keeps it
+ * out of the orders this phone's pushes follow (`listGuestOrders`).
+ */
+export function saveGuestToken(orderId: string | number, token: string, { push = true }: { push?: boolean } = {}): Promise<void> {
   const key = guestKey(orderId);
   return (async () => {
     await SecureStore.setItemAsync(key, token, OPTIONS);
     const id = String(orderId);
-    if (ORDER_ID.test(id)) await writeGuestIndex([id, ...(await guestIndex()).filter((entry) => entry !== id)]);
+    if (push && ORDER_ID.test(id)) await writeGuestIndex([id, ...(await guestIndex()).filter((entry) => entry !== id)]);
   })();
+}
+
+/** Whether a guest order was placed on this phone (its token came from this phone's checkout, not a link). */
+export async function guestOrderPlacedHere(orderId: string | number): Promise<boolean> {
+  return (await guestIndex()).includes(String(orderId));
 }
 
 export function getGuestToken(orderId: string | number): Promise<string | null> {

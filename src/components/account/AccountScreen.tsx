@@ -2,7 +2,9 @@
 // website header's Account menu and its footer's links. Logged in: the customer's name and contact
 // details, then Account (My orders, Wishlist, Change password, Notifications, Log out), Shop, Help and
 // Delete account. Logged out: "Log in to see your orders" with Log in and Create account, then Wishlist
-// and Notifications (this phone's guest-order updates), Shop and Help.
+// and Notifications (this phone's guest-order updates), Shop and Help. Notifications shows only while the
+// server sends order updates (`flags.push`, its last answer kept on the phone: usePushOffered).
+// When /api/me can't be loaded, the profile card is a message with Try again (offline: the offline line).
 import { router } from 'expo-router';
 import Bell from 'lucide-react-native/icons/bell';
 import BookOpen from 'lucide-react-native/icons/book-open';
@@ -19,6 +21,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { logout } from '@/auth/account';
 import { useSessionStatus } from '@/auth/useSession';
+import { userMessage } from '@/api/errors';
 import { useMe } from '@/checkout/hooks';
 import { HelpMenu } from '@/components/account/HelpMenu';
 import { ICON, MenuLabel, MenuList, MenuRow } from '@/components/account/Menu';
@@ -26,15 +29,19 @@ import { ScreenHeader } from '@/components/AppHeader';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { LoadError, OFFLINE_NOTHING } from '@/components/ui/States';
 import { STORE_CONTACT } from '@/lib/store-contact';
 import { openExternal } from '@/navigation/links';
+import { useOnline } from '@/offline/network';
 import { font } from '@/theme/fonts';
 import { colors, shadowCard } from '@/theme/tokens';
 import { type } from '@/theme/type';
+import { usePushOffered } from '@/update/appConfig';
 import { useWishlist } from '@/wishlist/wishlist';
 
 export function AccountScreen() {
   const signedIn = useSessionStatus() === 'signedIn';
+  const pushOffered = usePushOffered() === true;
   const wishlistCount = useWishlist().length;
   const [leaving, setLeaving] = useState(false);
 
@@ -48,7 +55,7 @@ export function AccountScreen() {
   };
 
   const wishlist = <MenuRow icon={<Heart {...ICON} />} label="Wishlist" right={wishlistCount} onPress={() => router.push('/wishlist')} />;
-  const notifications = <MenuRow icon={<Bell {...ICON} />} label="Notifications" onPress={() => router.push('/notifications')} />;
+  const notifications = pushOffered ? <MenuRow icon={<Bell {...ICON} />} label="Notifications" onPress={() => router.push('/notifications')} /> : null;
 
   return (
     <Screen header={<ScreenHeader title="Account" />} testID="screen-account">
@@ -104,11 +111,21 @@ export function AccountScreen() {
   );
 }
 
+// A 401 that reaches the screen while the session is still on: the token refresh couldn't reach the
+// server (src/api/client.ts keeps the session then), so not "Please log in".
+const LOAD_DETAILS = {
+  action: 'load your details',
+  byStatus: { 401: "We couldn't reach the shop to load your details. Please try again in a moment." },
+};
+
 /** The customer's initial, name, and "email · phone" (GET /api/me). */
 function Profile() {
   const me = useMe(true);
+  const online = useOnline();
   if (!me.data) {
-    if (!me.isPending) return null;
+    const retry = () => void me.refetch();
+    if (!online && !me.isFetching) return <LoadError message={OFFLINE_NOTHING} onRetry={retry} />;
+    if (me.isError) return <LoadError message={userMessage(me.error, LOAD_DETAILS)} onRetry={retry} />;
     return (
       <View style={[styles.card, styles.profile]} testID="profile-loading">
         <Skeleton width={52} height={52} radius={999} />

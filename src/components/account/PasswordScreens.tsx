@@ -15,6 +15,7 @@ import { AuthScreen, FormIntro, FormLink, PasswordField } from '@/components/acc
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { TextField } from '@/components/ui/TextField';
+import { OfflineFormNote } from '@/components/ui/States';
 import { MIN_PASSWORD_LENGTH, passwordTooShort } from '@/lib/password-policy';
 import { useOnline } from '@/offline/network';
 
@@ -69,6 +70,7 @@ export function ForgotPasswordScreen() {
         returnKeyType="send"
         onSubmitEditing={() => void submit()}
       />
+      <OfflineFormNote />
       <Button label={busy ? 'Sending...' : 'Send reset instructions'} tone="navy" size="lg" block busy={busy} disabled={!ready} onPress={() => void submit()} />
       <FormLink label="Back to log in" onPress={backToLogin} />
     </AuthScreen>
@@ -143,6 +145,7 @@ export function ResetPasswordScreen() {
         autoComplete="new-password"
         textContentType="newPassword"
       />
+      {success ? null : <OfflineFormNote />}
       <Button label={busy ? 'Resetting...' : 'Reset password'} tone="navy" size="lg" block busy={busy} disabled={!ready} onPress={() => void submit()} />
       <FormLink label="Back to log in" onPress={backToLogin} />
     </AuthScreen>
@@ -218,6 +221,7 @@ export function ChangePasswordScreen() {
         autoComplete="new-password"
         textContentType="newPassword"
       />
+      <OfflineFormNote />
       <Button label={busy ? 'Saving...' : 'Change password'} tone="navy" size="lg" block busy={busy} disabled={!ready} onPress={() => void submit()} />
     </AuthScreen>
   );

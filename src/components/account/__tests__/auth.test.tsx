@@ -1,5 +1,5 @@
-import { act, screen, userEvent } from '@testing-library/react-native';
-import { onlineManager } from '@tanstack/react-query';
+import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { onlineManager, type QueryClient } from '@tanstack/react-query';
 
 import { saveSession, sessionStatus, __resetSessionForTests } from '@/auth/session';
 import { AccountScreen } from '@/components/account/AccountScreen';
@@ -7,7 +7,10 @@ import { DeleteAccountScreen } from '@/components/account/DeleteAccountScreen';
 import { LoginScreen } from '@/components/account/LoginScreen';
 import { ChangePasswordScreen, ForgotPasswordScreen, RESET_DONE_DELAY_MS, ResetPasswordScreen } from '@/components/account/PasswordScreens';
 import { fieldOf, RegisterScreen } from '@/components/account/RegisterScreen';
+import { OFFLINE_NOTHING } from '@/components/ui/States';
+import { appStore } from '@/storage/kv';
 import { renderWithProviders, reply, serveApi, servedRequests } from '@/test/render';
+import { PUSH_OFFERED_KEY } from '@/update/appConfig';
 
 let mockParams: Record<string, string | undefined> = {};
 jest.mock('expo-router', () => ({
@@ -26,6 +29,7 @@ beforeEach(() => {
   __resetSessionForTests();
   mockParams = {};
   (['push', 'navigate', 'replace', 'back', 'dismissTo'] as const).forEach((name) => router[name].mockReset());
+  appStore.remove(PUSH_OFFERED_KEY);
 });
 
 afterEach(async () => {
@@ -293,9 +297,10 @@ describe('Account tab', () => {
   test('logged out: Log in and Create account, then the wishlist, shop and help', async () => {
     const { clearSession } = jest.requireActual('@/auth/session') as typeof import('@/auth/session');
     await clearSession();
-    serveApi({});
+    serveApi({ '/api/app/config': { flags: { push: true } } });
     await renderWithProviders(<AccountScreen />);
     expect(screen.getByText('Log in to see your orders')).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Notifications' })).toBeOnTheScreen();
     await press('Log in');
     expect(router.push).toHaveBeenCalledWith('/login');
     await press('Create account');
@@ -311,9 +316,10 @@ describe('Account tab', () => {
 
   test('logged in: the profile, the account rows, and Log out back to the logged-out view', async () => {
     await saveSession(tokens);
-    serveApi({ 'GET /api/me': { user: ali }, 'POST /api/auth/logout': { success: true } });
+    serveApi({ 'GET /api/me': { user: ali }, 'POST /api/auth/logout': { success: true }, '/api/app/config': { flags: { push: true } } });
     await renderWithProviders(<AccountScreen />);
     expect(await screen.findByText('Ali Raza')).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Notifications' })).toBeOnTheScreen();
     expect(screen.getByText('ali@example.com · 0300 1234567')).toBeOnTheScreen();
     await press('Change password');
     expect(router.push).toHaveBeenCalledWith('/change-password');
@@ -328,5 +334,136 @@ describe('Account tab', () => {
         .find((entry) => entry.url.pathname === '/api/auth/logout')
         ?.headers.get('Authorization'),
     ).toBe('Bearer access-token');
+  });
+});
+
+describe('Account: notification settings only while the server sends order updates (FEATURES flags.push)', () => {
+  // The config's answer has arrived and been read (not only asked): its query is done, one way or the other.
+  const configAnswered = (client: QueryClient) =>
+    waitFor(() => expect(client.getQueryCache().findAll({ queryKey: ['app-config'] })[0]?.state.status).toMatch(/^(success|error)$/));
+
+  test.each([
+    ['off', { flags: { push: false } }],
+    ['no answer', reply(404, { error: 'Not Found' })],
+  ])('%s: no Notifications row, logged out or in', async (_, config) => {
+    const { clearSession } = jest.requireActual('@/auth/session') as typeof import('@/auth/session');
+    await clearSession();
+    serveApi({ '/api/app/config': config });
+    const shown = await renderWithProviders(<AccountScreen />);
+    await configAnswered(shown.client);
+    await act(async () => {});
+    expect(screen.getByRole('button', { name: 'Wishlist' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull();
+    await shown.unmount();
+
+    await saveSession(tokens);
+    serveApi({ 'GET /api/me': { user: ali }, '/api/app/config': config });
+    const again = await renderWithProviders(<AccountScreen />);
+    expect(await screen.findByText('Ali Raza')).toBeOnTheScreen();
+    await configAnswered(again.client);
+    await act(async () => {});
+    expect(screen.getByRole('button', { name: 'Change password' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull();
+  });
+
+  test('an "off" answer is kept too: a row shown from an earlier "on" goes, and stays gone offline', async () => {
+    appStore.set(PUSH_OFFERED_KEY, 'on');
+    serveApi({ '/api/app/config': { flags: { push: false } } });
+    const first = await renderWithProviders(<AccountScreen />);
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeOnTheScreen();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull());
+    expect(appStore.getString(PUSH_OFFERED_KEY)).toBe('off');
+    await first.unmount();
+    await act(async () => onlineManager.setOnline(false));
+    await renderWithProviders(<AccountScreen />);
+    expect(screen.getByRole('button', { name: 'Wishlist' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull();
+  });
+
+  test('offline, the last answer kept on the phone decides', async () => {
+    serveApi({ '/api/app/config': { flags: { push: true } }, 'GET /api/me': { user: ali } });
+    const first = await renderWithProviders(<AccountScreen />);
+    expect(await screen.findByRole('button', { name: 'Notifications' })).toBeOnTheScreen();
+    expect(appStore.getString(PUSH_OFFERED_KEY)).toBe('on');
+    await first.unmount();
+    await act(async () => onlineManager.setOnline(false));
+    await renderWithProviders(<AccountScreen />);
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeOnTheScreen();
+  });
+});
+
+describe('Account: the profile when /api/me can’t be loaded', () => {
+  test('a server error: its message and Try again, which loads the profile', async () => {
+    await saveSession(tokens);
+    let calls = 0;
+    serveApi({ 'GET /api/me': () => (calls++ === 0 ? reply(500, { error: 'Internal Server Error' }) : { user: ali }), '/api/app/config': {} });
+    await renderWithProviders(<AccountScreen />);
+    expect(await screen.findByText('Something went wrong on our end while trying to load your details. Please try again in a moment.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeOnTheScreen();
+    await press('Try again');
+    expect(await screen.findByText('Ali Raza')).toBeOnTheScreen();
+  });
+
+  test('a 401 while the session is kept (the refresh couldn’t reach the shop): not "Please log in"', async () => {
+    await saveSession(tokens);
+    serveApi({
+      'GET /api/me': reply(401, { error: 'Unauthorized' }),
+      'POST /api/auth/refresh': () => {
+        throw new TypeError('Network request failed');
+      },
+      '/api/app/config': {},
+    });
+    await renderWithProviders(<AccountScreen />);
+    expect(await screen.findByText("We couldn't reach the shop to load your details. Please try again in a moment.")).toBeOnTheScreen();
+    expect(sessionStatus()).toBe('signedIn');
+  });
+
+  test('offline with nothing loaded: the offline line, not a skeleton; back online, the profile', async () => {
+    await saveSession(tokens);
+    serveApi({ 'GET /api/me': { user: ali }, '/api/app/config': {} });
+    await act(async () => onlineManager.setOnline(false));
+    await renderWithProviders(<AccountScreen />);
+    expect(await screen.findByText(OFFLINE_NOTHING)).toBeOnTheScreen();
+    expect(screen.queryByTestId('profile-loading')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeOnTheScreen();
+    await act(async () => onlineManager.setOnline(true));
+    expect(await screen.findByText('Ali Raza')).toBeOnTheScreen();
+  });
+});
+
+describe('every form that sends says when the phone is offline', () => {
+  test.each([
+    ['log in', () => renderWithProviders(<LoginScreen />)],
+    ['register', () => renderWithProviders(<RegisterScreen />)],
+    ['forgot password', () => renderWithProviders(<ForgotPasswordScreen />)],
+    [
+      'reset password',
+      () => {
+        mockParams = { token: 'tok-1' };
+        return renderWithProviders(<ResetPasswordScreen />);
+      },
+    ],
+    [
+      'change password',
+      async () => {
+        await saveSession(tokens);
+        return renderWithProviders(<ChangePasswordScreen />);
+      },
+    ],
+    [
+      'delete account',
+      async () => {
+        await saveSession(tokens);
+        return renderWithProviders(<DeleteAccountScreen />);
+      },
+    ],
+  ])('%s', async (_, open) => {
+    serveApi({});
+    await open();
+    expect(screen.queryByText(OFFLINE_NOTHING)).toBeNull();
+    await act(async () => onlineManager.setOnline(false));
+    expect(screen.getByText(OFFLINE_NOTHING)).toBeOnTheScreen();
+    await act(async () => onlineManager.setOnline(true));
+    expect(screen.queryByText(OFFLINE_NOTHING)).toBeNull();
   });
 });

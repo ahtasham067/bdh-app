@@ -6,6 +6,7 @@ import { AccountScreen } from '@/components/account/AccountScreen';
 import { AboutScreen } from '@/components/shop/AboutScreen';
 import { ContactScreen, faqSettingsOf } from '@/components/shop/ContactScreen';
 import { StoresScreen } from '@/components/shop/StoresScreen';
+import { OFFLINE_NOTHING } from '@/components/ui/States';
 import { CONTACT_FAQ_IDS, faqEntries, faqText } from '@/lib/faq';
 import { DEFAULT_STORE_HOURS, hoursNote, hoursRows } from '@/lib/store-hours';
 import { outletAddress, STORE_CONTACT, STORE_OUTLETS } from '@/lib/store-contact';
@@ -37,6 +38,18 @@ describe('Contact us', () => {
     await userEvent.type(screen.getByLabelText('Subject, required'), 'Bulk order for school');
     await userEvent.type(screen.getByLabelText('Message, required'), 'Do you deliver 50 notebooks?');
   };
+
+  test('offline: Send message waits and the form says why', async () => {
+    serveApi({});
+    await renderWithProviders(<ContactScreen />);
+    await fill();
+    expect(screen.queryByText(OFFLINE_NOTHING)).toBeNull();
+    await act(async () => onlineManager.setOnline(false));
+    expect(screen.getByText(OFFLINE_NOTHING)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled();
+    await act(async () => onlineManager.setOnline(true));
+    expect(screen.queryByText(OFFLINE_NOTHING)).toBeNull();
+  });
 
   test('every field is needed; sent, the server’s words and the form clears', async () => {
     serveApi({ 'POST /api/contact': { message: 'Your message has been sent successfully!' } });

@@ -4,6 +4,7 @@
 // - Off: this phone stops getting them (DELETE on the server; offline, as soon as it is back).
 // - The phone's settings block them: "Notifications are off in your phone's settings." with Open
 //   settings; never asked again automatically. Looked at again when the app comes back from Settings.
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, Linking, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -17,6 +18,7 @@ import { setPushEnabled, usePushEnabled } from '@/push/settings';
 import { font } from '@/theme/fonts';
 import { colors, shadowCard } from '@/theme/tokens';
 import { type } from '@/theme/type';
+import { usePushOffered } from '@/update/appConfig';
 
 export const ORDER_UPDATES_TEXT = 'Placed, confirmed, shipped (with the tracking number), delivered, and the delivery charge once the shop sets it.';
 
@@ -42,6 +44,13 @@ function usePermission(): [PermissionState | null, (state: PermissionState) => v
 }
 
 export function NotificationsScreen() {
+  // No notification settings while the server sends no order updates (FEATURES: "no permission prompt,
+  // no notification settings"): a link here goes back to Account, and the switch never asks. While the
+  // first answer ever is awaited, only the header shows (with Back).
+  const offered = usePushOffered();
+  useEffect(() => {
+    if (offered === false) router.dismissTo('/account');
+  }, [offered]);
   const enabled = usePushEnabled();
   const [permission, setPermission] = usePermission();
   const [busy, setBusy] = useState(false);
@@ -68,6 +77,7 @@ export function NotificationsScreen() {
     }
   };
 
+  if (offered !== true) return <Screen header={<ScreenHeader title="Notifications" back />} testID="screen-notifications" />;
   return (
     <Screen header={<ScreenHeader title="Notifications" back />} testID="screen-notifications">
       <ScrollView contentContainerStyle={styles.content}>

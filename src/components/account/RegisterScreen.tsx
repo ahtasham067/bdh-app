@@ -13,6 +13,7 @@ import { withRedirect } from '@/components/account/LoginScreen';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { TextField } from '@/components/ui/TextField';
+import { OfflineFormNote } from '@/components/ui/States';
 import { useOnline } from '@/offline/network';
 
 const REGISTER = { action: 'create your account' };
@@ -135,6 +136,7 @@ export function RegisterScreen() {
         autoComplete="new-password"
         textContentType="newPassword"
       />
+      <OfflineFormNote />
       <Button label={busy ? 'Creating account...' : 'Create account'} tone="navy" size="lg" block busy={busy} disabled={!ready} onPress={() => void submit()} />
       <FormQuestion question="Already have an account?" link="Log in" onPress={() => router.dismissTo(withRedirect('/login', redirect))} />
     </AuthScreen>

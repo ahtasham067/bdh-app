@@ -1,13 +1,15 @@
 // The app-wide states (SCREENS_AND_FLOWS "App-wide states"; designs 40–48): an empty state card, a
-// load error with Try again, offline with nothing saved, and the "Saved 2 h ago" badge.
+// load error with Try again, offline with nothing saved, a form's offline line, and the "Saved 2 h ago" badge.
 import CloudOff from 'lucide-react-native/icons/cloud-off';
 import History from 'lucide-react-native/icons/rotate-ccw-clock';
 import RefreshCw from 'lucide-react-native/icons/refresh-cw';
+import WifiOff from 'lucide-react-native/icons/wifi-off';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
+import { useOnline } from '@/offline/network';
 import { font } from '@/theme/fonts';
 import { type } from '@/theme/type';
 import { colors, shadowCard } from '@/theme/tokens';
@@ -45,6 +47,21 @@ export const OFFLINE_NOTHING = "You're offline. Connect to the internet and try 
 /** A product list whose filters were never loaded on this phone (SCREENS_AND_FLOWS, list "Offline"). */
 export const NOT_SAVED = 'This list isn’t saved for offline use.';
 
+/**
+ * A form's line while offline, above its send button, which is disabled then (SCREENS_AND_FLOWS "Every
+ * form that sends"), drawn as the cart's and checkout's offline line.
+ */
+export function OfflineFormNote() {
+  const online = useOnline();
+  if (online) return null;
+  return (
+    <View style={styles.offlineNote} testID="offline-form-note" accessibilityLiveRegion="polite">
+      <WifiOff size={18} color={colors.navy} strokeWidth={2} />
+      <Text style={[type.small, styles.offlineText]}>{OFFLINE_NOTHING}</Text>
+    </View>
+  );
+}
+
 /** Offline with nothing saved for this screen. */
 export function OfflineNothing({ onRetry }: { onRetry: () => void }) {
   return (
@@ -75,6 +92,8 @@ export function SavedBadge({ updatedAt }: { updatedAt: number }) {
 }
 
 const styles = StyleSheet.create({
+  offlineNote: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  offlineText: { ...font(800), flex: 1 },
   ring: { borderRadius: 999, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   card: {
     backgroundColor: colors.surface,

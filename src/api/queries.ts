@@ -73,8 +73,7 @@ export function useFeatured() {
   });
 }
 
-/** A product list, page by page (20 a page); the next page is asked for near the end. */
-/** A product list, 20 at a time. `enabled: false` holds it (the list's filters are still being checked). */
+/** A product list, page by page (20 a page); the next page is asked for near the end. `enabled: false` holds it (the list's filters are still being checked). */
 export function useProductList(query: ProductQuery, { enabled = true }: { enabled?: boolean } = {}) {
   return useInfiniteQuery({
     queryKey: queryKeys.list(query),

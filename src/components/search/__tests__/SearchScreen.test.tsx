@@ -39,11 +39,13 @@ test('suggestions once typing rests: brands with their count and categories, pro
   expect(router.push).toHaveBeenLastCalledWith('/brands/dollar');
   // Every category the answer gives is a link to the brand's page narrowed to it (search-autocomplete.tsx).
   expect(
-    within(screen.getByLabelText('Dollar categories'))
+    within(screen.getByTestId('brand-categories-dollar'))
       .getAllByRole('link')
       .map((chip) => chip.props.accessibilityLabel),
-  ).toEqual(['Stationery', 'Art Supplies', 'Office', 'Kids']);
-  await userEvent.press(screen.getByRole('link', { name: 'Art Supplies' }));
+  ).toEqual(['Dollar in Stationery', 'Dollar in Art Supplies', 'Dollar in Office', 'Dollar in Kids']);
+  // Each names its brand (two brands may share a category); the chip shows the category.
+  expect(within(screen.getByTestId('brand-categories-dollar')).getByText('Art Supplies')).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('link', { name: 'Dollar in Art Supplies' }));
   expect(router.push).toHaveBeenLastCalledWith('/brands/dollar?category=Art%20Supplies');
   await userEvent.press(screen.getByText('View all results for “pen”'));
   expect(router.push).toHaveBeenLastCalledWith('/products?search=pen');
@@ -59,7 +61,7 @@ test('a brand with one product: "1 product"', async () => {
   await userEvent.type(screen.getByLabelText('Search products'), 'pia');
   expect(await screen.findByText('1 product')).toBeOnTheScreen();
   expect(screen.getByRole('link', { name: 'Piano, 1 product' })).toBeOnTheScreen();
-  expect(screen.queryByLabelText('Piano categories')).toBeNull();
+  expect(screen.queryByTestId('brand-categories-piano')).toBeNull();
 });
 
 test('Search in a category: the suggestions and the results keep to it', async () => {

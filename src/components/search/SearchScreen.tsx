@@ -71,9 +71,16 @@ function SuggestionList({ data, term, scope }: { data: Suggestions; term: string
                 </Pressable>
                 {/* Each category opens the brand's page narrowed to it (search-autocomplete.tsx). Beside the row, not in it, so each is reached on its own. */}
                 {brand.categories.length > 0 ? (
-                  <View style={styles.brandChips} accessibilityLabel={`${brand.name} categories`}>
+                  <View style={styles.brandChips} testID={`brand-categories-${brand.slug}`}>
                     {brand.categories.map((category) => (
-                      <Chip key={category} label={category} role="link" onPress={() => router.push(brandCategoryPath(brand.slug, category) as never)} />
+                      <Chip
+                        key={category}
+                        label={category}
+                        role="link"
+                        // Two brands may share a category: each link names its brand.
+                        accessibilityLabel={`${brand.name} in ${category}`}
+                        onPress={() => router.push(brandCategoryPath(brand.slug, category) as never)}
+                      />
                     ))}
                   </View>
                 ) : null}

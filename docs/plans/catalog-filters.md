@@ -135,6 +135,23 @@ The `setParams` assertions compare the whole object (`toStrictEqual` on `mock.la
 - **A8:** screen-state tests for the catalog screens.
 - **A search with no suggestions, or a failed one,** stays blank, as on the website, which closes its dropdown.
 
+## Code review
+
+The independent code review found no must-fix. Its 4 should-fix are folded in:
+
+- **A check is settled once.** It waits only until its list first answers after the screen opens (`isFetchedAfterMount`). A later background refresh doesn't undo the verdict.
+- **An unknown value is asked once more**, even from a fresh saved list, because it may be new.
+- **The wait ends early.** It ends at the first failure, or straight away offline, and the value is then decided on what there is.
+- **Pulling while the list is held** asks the categories and all brands again, not the products. The next page waits too.
+- **A brand is known** when all brands or the category's brands have it.
+- **A test checks that a known category never waits.** It looks at the categories request while it is still running, because the client's 15 s timeout could otherwise settle it.
+
+Its nits are folded in too:
+
+- each search category link names its brand ("Dollar in Stationery");
+- the stale comment is gone;
+- the live test's comment is corrected.
+
 ## Plan review
 
 The independent review found 3 must-fix and 6 should-fix. All are folded in above:

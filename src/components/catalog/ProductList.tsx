@@ -79,14 +79,31 @@ type Checked = { value: string | null; dropped: boolean; waiting: boolean };
 
 /**
  * A filter from the link, checked against its list (the categories, all brands), as the website does on the
- * server: known, it applies; unknown once the list has settled, it is dropped; while the list is being fetched,
- * the products wait; with no list and none coming (offline, a failure), it applies as given.
+ * server: known, it applies at once; unknown once the list has answered, it is dropped; until then the
+ * products wait; with no list and none coming (offline, a failure), it applies as given.
  */
-export function checkFilter(value: string | null, known: boolean | undefined, fetching: boolean): Checked {
+export function checkFilter(value: string | null, known: boolean | undefined, pending: boolean): Checked {
   if (!value || known) return { value, dropped: false, waiting: false };
-  if (fetching) return { value, dropped: false, waiting: true };
+  if (pending) return { value, dropped: false, waiting: true };
   if (known === undefined) return { value, dropped: false, waiting: false };
   return { value: null, dropped: true, waiting: false };
+}
+
+type CheckList = { refetch: () => Promise<unknown>; isFetching: boolean; isFetchedAfterMount: boolean; failureCount: number };
+
+/**
+ * Checks a filter against `list`. A value the list (even a saved, stale one) holds applies at once. One it
+ * doesn't is asked about once more (it may be new) and decided on that answer, which then stays: a later
+ * refresh in the background doesn't undo it. Offline, or once an ask has failed, it is decided on what there is.
+ */
+function useCheckedFilter(value: string | null, known: boolean | undefined, list: CheckList, online: boolean): Checked {
+  const unknown = Boolean(value) && known !== true;
+  const pending = unknown && online && !list.isFetchedAfterMount && list.failureCount === 0;
+  const { refetch, isFetching } = list;
+  useEffect(() => {
+    if (pending && !isFetching) void refetch();
+  }, [pending, isFetching, refetch]);
+  return checkFilter(value, known, pending);
 }
 
 function setParams(next: Partial<Params>) {
@@ -129,10 +146,11 @@ export function ProductList({ page }: { page: ListPage }) {
   // One checked category and one checked brand, used for everything below. A category's page and a brand's page
   // are their own category and brand; a brand's page checks its category against the brand's categories.
   const rawCategory = page.kind === 'all' ? categoryParam(params.category) : null;
-  const categoryCheck = checkFilter(
+  const categoryCheck = useCheckedFilter(
     rawCategory,
     categories.data ? categories.data.some((entry) => entry.name === rawCategory) : undefined,
-    categories.isFetching,
+    categories,
+    online,
   );
   const category =
     page.kind === 'category'
@@ -143,13 +161,19 @@ export function ProductList({ page }: { page: ListPage }) {
           : null
         : categoryCheck.value;
   const missingCategory = categoryCheck.dropped ? rawCategory : null;
-  const rawBrand = page.kind === 'brand' ? '' : parseBrandSlug(params.brand);
-  const brandCheck = checkFilter(rawBrand || null, allBrands.data ? chosenBrand(allBrands.data, rawBrand) !== null : undefined, allBrands.isFetching);
-  const brandFilter = brandCheck.value ?? '';
-  const checking = categoryCheck.waiting || brandCheck.waiting;
-
   // The brand chips: the brands with products on sale in this list (all products, or this category).
   const brands = useBrands(page.kind === 'brand' || categoryCheck.waiting ? undefined : (category ?? undefined));
+  // A brand is known when all brands or this category's brands have it (either may be the fresher).
+  const rawBrand = page.kind === 'brand' ? '' : parseBrandSlug(params.brand);
+  const brandLists = [allBrands.data, brands.data].filter((entry) => entry !== undefined);
+  const brandCheck = useCheckedFilter(
+    rawBrand || null,
+    brandLists.length > 0 ? brandLists.some((entry) => chosenBrand(entry, rawBrand) !== null) : undefined,
+    allBrands,
+    online,
+  );
+  const brandFilter = brandCheck.value ?? '';
+  const checking = categoryCheck.waiting || brandCheck.waiting;
   const brandOptions = page.kind === 'brand' ? [] : (brands.data ?? []);
   const brandName =
     allBrands.data?.find((entry) => entry.slug === brandFilter)?.name ?? brandOptions.find((entry) => entry.slug === brandFilter)?.name ?? brandFilter;
@@ -384,6 +408,7 @@ export function ProductList({ page }: { page: ListPage }) {
     >
       <FlashList
         key={columns}
+        testID="product-list"
         data={body ? [] : products}
         numColumns={columns}
         keyExtractor={(product, index) => `${product.id}-${index}`}
@@ -402,10 +427,17 @@ export function ProductList({ page }: { page: ListPage }) {
         contentContainerStyle={styles.content}
         onEndReachedThreshold={0.5}
         onEndReached={() => {
-          if (list.hasNextPage && !list.isFetchingNextPage && online) void list.fetchNextPage();
+          if (list.hasNextPage && !list.isFetchingNextPage && online && !checking) void list.fetchNextPage();
         }}
         refreshing={list.isRefetching && !list.isFetchingNextPage}
-        onRefresh={() => void list.refetch()}
+        // While the link's filters are being checked, a pull asks the lists they are checked against (a refetch
+        // would ignore the hold and ask for the products with an unchecked filter).
+        onRefresh={() => {
+          if (checking) {
+            void categories.refetch();
+            void allBrands.refetch();
+          } else void list.refetch();
+        }}
         keyboardShouldPersistTaps="handled"
       />
       <FiltersSheet

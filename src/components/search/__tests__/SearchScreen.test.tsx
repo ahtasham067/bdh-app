@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 
 import { SearchScreen, suggestionPrice } from '@/components/search/SearchScreen';
 import { renderWithProviders, serveApi } from '@/test/render';
@@ -24,11 +24,11 @@ const brands = [{ id: 4, name: 'Dollar', slug: 'dollar', productCount: 12, activ
 beforeEach(() => router.push.mockReset());
 afterEach(() => act(async () => onlineManager.setOnline(true)));
 
-test('suggestions once typing rests: brands with their first categories, products, View all results', async () => {
+test('suggestions once typing rests: brands with their count and categories, products, View all results', async () => {
   const urls = serveApi({ '/api/products/search': answer, '/api/categories': categories, '/api/brands': brands });
   await renderWithProviders(<SearchScreen />);
   await userEvent.type(screen.getByLabelText('Search products'), 'pen');
-  expect(await screen.findByText('Stationery, Art Supplies, Office')).toBeOnTheScreen();
+  expect(await screen.findByText('12 products')).toBeOnTheScreen();
   const asked = urls.filter((url) => url.pathname === '/api/products/search');
   expect(asked).toHaveLength(1);
   expect(asked[0].searchParams.get('q')).toBe('pen');
@@ -37,8 +37,29 @@ test('suggestions once typing rests: brands with their first categories, product
   expect(router.push).toHaveBeenLastCalledWith('/products/4');
   await userEvent.press(screen.getByRole('link', { name: 'Dollar, 12 products' }));
   expect(router.push).toHaveBeenLastCalledWith('/brands/dollar');
+  // Every category the answer gives is a link to the brand's page narrowed to it (search-autocomplete.tsx).
+  expect(
+    within(screen.getByLabelText('Dollar categories'))
+      .getAllByRole('link')
+      .map((chip) => chip.props.accessibilityLabel),
+  ).toEqual(['Stationery', 'Art Supplies', 'Office', 'Kids']);
+  await userEvent.press(screen.getByRole('link', { name: 'Art Supplies' }));
+  expect(router.push).toHaveBeenLastCalledWith('/brands/dollar?category=Art%20Supplies');
   await userEvent.press(screen.getByText('View all results for “pen”'));
   expect(router.push).toHaveBeenLastCalledWith('/products?search=pen');
+});
+
+test('a brand with one product: "1 product"', async () => {
+  serveApi({
+    '/api/products/search': { products: [], brands: [{ name: 'Piano', slug: 'piano', productCount: 1, categories: [] }] },
+    '/api/categories': categories,
+    '/api/brands': brands,
+  });
+  await renderWithProviders(<SearchScreen />);
+  await userEvent.type(screen.getByLabelText('Search products'), 'pia');
+  expect(await screen.findByText('1 product')).toBeOnTheScreen();
+  expect(screen.getByRole('link', { name: 'Piano, 1 product' })).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Piano categories')).toBeNull();
 });
 
 test('Search in a category: the suggestions and the results keep to it', async () => {

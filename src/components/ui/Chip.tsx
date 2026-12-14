@@ -19,16 +19,18 @@ export interface ChipProps {
   /** A brand's logo (or initial) before the label. */
   leading?: ReactNode;
   accessibilityLabel?: string;
+  /** `link` when the chip opens another screen (a brand's category); a filter is a `button`. */
+  role?: 'button' | 'link';
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
-export function Chip({ label, onPress, selected = false, count, variant = 'plain', leading, accessibilityLabel, style, testID }: ChipProps) {
+export function Chip({ label, onPress, selected = false, count, variant = 'plain', leading, accessibilityLabel, role = 'button', style, testID }: ChipProps) {
   const on = selected && variant === 'plain';
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      accessibilityRole={role}
       accessibilityLabel={accessibilityLabel ?? (count !== undefined ? `${label}, ${count}` : label)}
       accessibilityState={{ selected }}
       testID={testID}

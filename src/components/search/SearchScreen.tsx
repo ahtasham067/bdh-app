@@ -1,6 +1,6 @@
 // The Search tab (SCREENS_AND_FLOWS "Search (tab)", designs 03 and 03b; the website's header search,
 // components/search-autocomplete.tsx): typing shows up to 8 suggestions 300 ms after it rests — the
-// brands that match, each with its first categories, then the products with their covers — and
+// brands that match, each with its product count and its categories as links, then the products with their covers — and
 // "View all results for “pen”". "Search in" (All products, a category or a brand) keeps the
 // suggestions and the results to that choice. Offline, the suggestions are off; the results come from
 // the lists saved on the phone. No recent searches (the website has none).
@@ -17,11 +17,12 @@ import { productHref } from '@/components/product/ProductCard';
 import { ProductImage } from '@/components/product/ProductImage';
 import { priceLabel } from '@/components/product/ProductPrice';
 import { Screen } from '@/components/Screen';
+import { Chip } from '@/components/ui/Chip';
 import { SearchField, type SearchFieldRef } from '@/components/ui/SearchField';
 import { Sheet, type SheetHandle } from '@/components/ui/Sheet';
 import { Ring } from '@/components/ui/States';
 import { targetSlop } from '@/components/ui/target';
-import { brandPath } from '@/lib/brands';
+import { brandCategoryPath, brandPath } from '@/lib/brands';
 import type { ProductJson } from '@/lib/client/purchase';
 import { parseSearchTerm, scopedSearchHref, type SearchScope } from '@/lib/listing-query';
 import { useOnline } from '@/offline/network';
@@ -33,9 +34,6 @@ import { colors } from '@/theme/tokens';
 export function suggestionPrice(suggestion: SuggestionProduct): string {
   return priceLabel(suggestion as unknown as ProductJson & { priceRange?: string | null });
 }
-
-/** The brand rows show the first few categories that hold its products. */
-const BRAND_CATEGORIES = 3;
 
 function SectionLabel({ children }: { children: string }) {
   return (
@@ -53,27 +51,35 @@ function SuggestionList({ data, term, scope }: { data: Suggestions; term: string
       {data.brands.length > 0 ? (
         <>
           <SectionLabel>Brands</SectionLabel>
-          {data.brands.map((brand) => (
-            <Pressable
-              key={brand.slug}
-              onPress={() => router.push(brandPath(brand.slug) as `/brands/${string}`)}
-              accessibilityRole="link"
-              accessibilityLabel={`${brand.name}, ${brand.productCount} product${brand.productCount === 1 ? '' : 's'}`}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-            >
-              <Ring background={colors.lilacSoft}>
-                <Store size={20} color={colors.navy} strokeWidth={2} />
-              </Ring>
-              <View style={styles.grow}>
-                <Text style={type.name}>{brand.name}</Text>
+          {data.brands.map((brand) => {
+            const count = `${brand.productCount} product${brand.productCount === 1 ? '' : 's'}`;
+            return (
+              <View key={brand.slug} style={styles.brand}>
+                <Pressable
+                  onPress={() => router.push(brandPath(brand.slug) as `/brands/${string}`)}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${brand.name}, ${count}`}
+                  style={({ pressed }) => [styles.row, styles.brandRow, pressed && styles.pressed]}
+                >
+                  <Ring background={colors.lilacSoft}>
+                    <Store size={20} color={colors.navy} strokeWidth={2} />
+                  </Ring>
+                  <View style={styles.grow}>
+                    <Text style={type.name}>{brand.name}</Text>
+                    <Text style={[type.small, styles.muted]}>{count}</Text>
+                  </View>
+                </Pressable>
+                {/* Each category opens the brand's page narrowed to it (search-autocomplete.tsx). Beside the row, not in it, so each is reached on its own. */}
                 {brand.categories.length > 0 ? (
-                  <Text style={[type.small, styles.muted]} numberOfLines={1}>
-                    {brand.categories.slice(0, BRAND_CATEGORIES).join(', ')}
-                  </Text>
+                  <View style={styles.brandChips} accessibilityLabel={`${brand.name} categories`}>
+                    {brand.categories.map((category) => (
+                      <Chip key={category} label={category} role="link" onPress={() => router.push(brandCategoryPath(brand.slug, category) as never)} />
+                    ))}
+                  </View>
                 ) : null}
               </View>
-            </Pressable>
-          ))}
+            );
+          })}
         </>
       ) : null}
       {data.products.length > 0 ? (
@@ -243,6 +249,9 @@ const styles = StyleSheet.create({
     borderTopColor: colors.line,
   },
   pressed: { backgroundColor: colors.skySoft },
+  brand: { borderTopWidth: 1, borderTopColor: colors.line },
+  brandRow: { borderTopWidth: 0 },
+  brandChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 12 },
   grow: { flex: 1 },
   muted: { color: colors.inkMuted },
   cover: { width: 48, height: 48, borderRadius: 12 },

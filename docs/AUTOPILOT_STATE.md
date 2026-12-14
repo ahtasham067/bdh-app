@@ -41,8 +41,8 @@ Status: TODO, IN PROGRESS, MERGED (pull request, merge commit), BLOCKED, SUPERSE
 | A2 live end-to-end runs of the API layer                                             | app        | MERGED      | #7 `46ff5ce`                 |
 | A3 help and info pages, footer, contact, home copy                                   | app        | MERGED      | #8 `cd2e29b`                 |
 | A4 cart and checkout parity (idempotency key after 5xx)                              | app        | MERGED      | #9 `d207c88`                 |
-| A5 orders parity (order links, confirmation, refresh)                                | app        | IN PROGRESS | pull request                 |
-| A6 account parity (push flag, offline forms)                                         | app        | TODO        |                              |
+| A5 orders parity (order links, confirmation, refresh)                                | app        | MERGED      | #10 `3939184`                |
+| A6 account parity (push flag, offline forms)                                         | app        | IN PROGRESS | pull request                 |
 | A7 catalog parity (filters, headings, search states)                                 | app        | TODO        |                              |
 | A8 remaining tests (cache limits, deep links, motion)                                | app        | TODO        |                              |
 | A9 Maestro flows for the main journeys (not run: no device)                          | app        | TODO        |                              |
@@ -57,4 +57,4 @@ The parity audit (2026-12-13, four independent reviews of the app against the we
 
 ## Next action
 
-A5 (`feature/orders-parity`, plan `docs/plans/orders-parity.md`, reviewed): implementation, code review, pull request, merge. Then A6 (account parity).
+A6 (`feature/account-parity`, plan `docs/plans/account-parity.md`, reviewed): implementation, code review, pull request, merge. Then A7 (catalog parity).

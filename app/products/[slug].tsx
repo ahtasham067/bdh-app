@@ -41,9 +41,11 @@ import { type } from '@/theme/type';
 import { colors } from '@/theme/tokens';
 
 const LOAD_PRODUCT = { action: 'load this product' };
-/** The "category · brand" line's height; each link's slop brings it to 48 points (vertical; the dot keeps them apart). */
+/** The "category · brand" line's height, and each link's least width (a short name such as "BIC" too); the
+ * slop brings each link to 48 × 48 (4 points across, so the two links' slops don't meet over the dot). */
 const CAPS_LINE = 20;
-const CAPS_SLOP = targetSlop(CAPS_LINE, 40);
+const CAPS_MIN_WIDTH = 40;
+const CAPS_SLOP = targetSlop(CAPS_LINE, CAPS_MIN_WIDTH);
 
 /** "Hi, I'm interested in: Pencil (HB, pack of 10) (₨230)" (the website's WhatsApp order). */
 export function whatsappMessage(name: string, summary: string, price: number | undefined): string {
@@ -165,7 +167,7 @@ function ProductDetails({ product }: { product: CatalogProduct }) {
                   style={styles.capsTarget}
                   testID="product-brand-link"
                 >
-                  <Text style={[styles.caps, styles.brandLink]}>{product.brand.name}</Text>
+                  <Text style={[styles.caps, styles.capsLink]}>{product.brand.name}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -283,10 +285,10 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingTop: 12, paddingBottom: 24, gap: 22 },
   titleBox: { gap: 8 },
   capsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 },
-  capsTarget: { minHeight: CAPS_LINE, justifyContent: 'center' },
+  capsTarget: { minHeight: CAPS_LINE, minWidth: CAPS_MIN_WIDTH, justifyContent: 'center' },
   caps: { ...font(800), fontSize: 14, lineHeight: CAPS_LINE, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.inkMuted },
-  capsLink: { textDecorationLine: 'underline' },
-  brandLink: { color: colors.cobalt, textDecorationLine: 'underline' },
+  // Both links look like the website's brand link.
+  capsLink: { color: colors.cobalt, textDecorationLine: 'underline' },
   name: { color: colors.navy },
   orders: { gap: 12 },
   or: { flexDirection: 'row', alignItems: 'center', gap: 12 },

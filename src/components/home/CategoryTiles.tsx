@@ -16,8 +16,8 @@ import { colors } from '@/theme/tokens';
 
 /** Tiles on a phone (the website's narrow limit). */
 const PHONE_LIMIT = 6;
-/** A tile with a one-line name: padding 2 × 14, the square 40, the gap 10, the line 20 and the border
- * 2 × 1 (the skeletons take it, so nothing moves when the tiles arrive). */
+/** A tile with a one-line name at the default text size: padding 2 × 14, the square 40, the gap 10, the
+ * line 20 and the border 2 × 1. The skeletons take it, so one-line tiles land where they were. */
 const TILE_HEIGHT = 100;
 
 /** A tile: the kind's drawing (picked by the category's name, or its place in the list) over the name. */
@@ -56,30 +56,31 @@ export function CategoryTiles({ categories, loading }: { categories: Category[];
         moreLabel={`View all ${categories.length} categories`}
         onMore={() => router.push(CATEGORIES_PATH)}
       />
-      {loading ? (
-        <View style={styles.row}>
-          <Skeleton height={TILE_HEIGHT} radius={24} style={styles.cell} />
-          <Skeleton height={TILE_HEIGHT} radius={24} style={styles.cell} />
-        </View>
-      ) : (
-        rows.map((row, rowIndex) => (
-          <View key={categoryKey(row[0]!)} style={styles.row}>
-            {row.map((category, index) =>
-              category ? (
-                <View key={categoryKey(category)} style={styles.cell}>
-                  <CategoryTile
-                    name={category.name}
-                    place={rowIndex * 2 + index}
-                    onPress={() => router.push(categoryPath(category.name) as `/categories/${string}`)}
-                  />
-                </View>
-              ) : (
-                <View key={`empty-${index}`} style={styles.cell} />
-              ),
-            )}
-          </View>
-        ))
-      )}
+      {loading
+        ? // As many as a phone shows (the website's skeletons fill the grid too).
+          Array.from({ length: PHONE_LIMIT / 2 }, (_, row) => (
+            <View key={row} style={styles.row} testID="category-tile-skeleton-row">
+              <Skeleton height={TILE_HEIGHT} radius={24} style={styles.cell} />
+              <Skeleton height={TILE_HEIGHT} radius={24} style={styles.cell} />
+            </View>
+          ))
+        : rows.map((row, rowIndex) => (
+            <View key={categoryKey(row[0]!)} style={styles.row}>
+              {row.map((category, index) =>
+                category ? (
+                  <View key={categoryKey(category)} style={styles.cell}>
+                    <CategoryTile
+                      name={category.name}
+                      place={rowIndex * 2 + index}
+                      onPress={() => router.push(categoryPath(category.name) as `/categories/${string}`)}
+                    />
+                  </View>
+                ) : (
+                  <View key={`empty-${index}`} style={styles.cell} />
+                ),
+              )}
+            </View>
+          ))}
       <Button label="Browse all products" tone="outline" block onPress={() => router.push('/products')} />
     </View>
   );
@@ -89,8 +90,10 @@ const styles = StyleSheet.create({
   section: { gap: 10 },
   row: { flexDirection: 'row', gap: 10 },
   cell: { flex: 1 },
-  // A column, so the name has the tile's whole width (two across on a 360-point phone).
+  // A column, so the name has the tile's whole width (two across on a 360-point phone); it fills its cell,
+  // so two tiles side by side stay the same height when one name takes two lines.
   tile: {
+    flexGrow: 1,
     gap: 10,
     minHeight: TILE_HEIGHT,
     paddingVertical: 14,

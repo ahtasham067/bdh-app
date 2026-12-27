@@ -46,9 +46,11 @@ Sources:
 - **The headers keep the screen names the designs and the website's breadcrumbs use:** "Products", "Categories", "Brands". The website's page headings ("Stationery & School Supplies in Sahiwal", "All categories", "Shop by brand") are for search engines, and the website's leads are shown under the headers.
 - **Where the designs differ from the website's words, the website's are used:**
   - design 04: the sheet's "Category", "Brand" and "All";
+  - design 06: the Categories lead;
   - design 09: "All in Dollar";
   - designs 05, 08 and 09: "{total} products";
   - design 10: the category as plain text.
+- **Home's category tiles keep the app's own tile** (white, with the drawing in a square of its kind's tint, as on the Categories screen, design 06). The website's `PastelTile` is the other way round: a pastel fill picked by place, with the drawing in a white square.
 
 ### 2. The directories
 
@@ -57,10 +59,10 @@ Sources:
 
 ### 3. Home's category tiles show their kind's drawing
 
-`CategoryTiles.tsx`'s tile gets the kind's drawing: `kindFor(name, index)` from `@/components/product/kinds` (the app's port), in a pastel square, as on the website's `PastelTile`.
+`CategoryTiles.tsx`'s tile gets the kind's drawing: `kindFor(name, index)` from `@/components/product/kinds` (the app's port), in a square of its kind's tint, as on the app's Categories screen (see "Decided" above).
 
 - **Layout:** the tile becomes a column, so a name isn't squeezed beside the square in a two-across tile on a 360-point phone. The square (40 points, icon 22 at stroke 1.8, hidden from screen readers) and the chevron sit on top, with the name below at full width.
-- **Skeletons:** they take the new height, so nothing moves when the tiles arrive.
+- **Skeletons:** six, as many as a phone shows, at the new height, so one-line tiles land where they were. A tile fills its cell, so two tiles side by side keep the same height when one name takes two lines.
 - **The index** is the tile's place in the list (`row * 2 + column`), as on the website.
 - **The link's name** is still the category.
 
@@ -128,3 +130,18 @@ The independent review found 4 must-fix, 6 should-fix and 5 nits. All are folded
 - `categoryTitle` removed;
 - the Categories drawing by its place in the whole list;
 - the Brands lead always shown.
+
+## Code review
+
+The independent review of the diff found no must-fix, 1 should-fix and 9 nits. All are fixed or recorded:
+
+- **Should-fix:** a short category or brand name ("BIC") gave a link under 48 points wide. Each link is now at least 40 wide, and its slop brings it to 48 × 48. The test checks both sizes.
+- **The category link** looks like the brand link (cobalt, underlined).
+- **Home's tile look** is recorded as decided (above), and the plan's description of the website's tile is corrected.
+- **Two tiles side by side** keep the same height, and the skeletons cover the six tiles a phone shows.
+- **Tests:**
+  - the count stays while a next page loads;
+  - the footer's order (an old error stays hidden while the page is asked again);
+  - each tile's drawing, not only its tint;
+  - a description of spaces only reads as none.
+- **Found while testing the footer's order:** a next page that failed was asked again about every 2 seconds by the list's end, and its message never showed. It now shows the website's message with Try again, as the website's "Show more products" asks again, and the list's end doesn't ask again while it shows.

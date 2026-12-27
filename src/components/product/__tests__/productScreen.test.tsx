@@ -57,11 +57,12 @@ test('a product with several colors: Add to cart waits for the color, then adds 
   // The category opens its list, as the website's breadcrumb does.
   await userEvent.press(screen.getByRole('link', { name: 'Stationery' }));
   expect(router.navigate).toHaveBeenLastCalledWith('/categories/stationery');
-  // Each link reaches 48 points: its line's height plus its slop.
+  // Each link reaches 48 × 48 whatever its name's length: its least size plus its slop.
   for (const id of ['product-category-link', 'product-brand-link']) {
     const link = screen.getByTestId(id);
-    const { minHeight } = StyleSheet.flatten(link.props.style) as { minHeight: number };
+    const { minHeight, minWidth } = StyleSheet.flatten(link.props.style) as { minHeight: number; minWidth: number };
     expect(minHeight + link.props.hitSlop.top + link.props.hitSlop.bottom).toBeGreaterThanOrEqual(48);
+    expect(minWidth + link.props.hitSlop.left + link.props.hitSlop.right).toBeGreaterThanOrEqual(48);
   }
 });
 

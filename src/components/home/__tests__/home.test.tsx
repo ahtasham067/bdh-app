@@ -1,9 +1,10 @@
 import { act, screen, userEvent, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { BrandStrip, phoneStrip } from '@/components/home/BrandStrip';
 import { CategoryTiles } from '@/components/home/CategoryTiles';
 import { ClosureDialog } from '@/components/home/ClosureDialog';
+import { EraserIcon, PaletteIcon, PenIcon } from '@/components/ink/icons';
 import { showcaseOf } from '@/components/home/HeroBanner';
 import { trustItems } from '@/components/home/TrustRow';
 import type { BrandSummary } from '@/lib/brands';
@@ -162,18 +163,35 @@ test('the day-off notice shows once per day', async () => {
   await act(async () => {});
 });
 
+type HostNode = string | { props: Record<string, unknown>; children: HostNode[] };
+/** A drawing's paths, which tell one icon from another. */
+const shapesOf = (node: HostNode): string[] =>
+  typeof node === 'string' ? [] : [...(typeof node.props.d === 'string' ? [node.props.d] : []), ...node.children.flatMap(shapesOf)];
+
 // SCREENS_AND_FLOWS Home "Pictures": each tile shows its kind's drawing (kindFor: by its name, else its place).
 test("category tiles: each with its kind's drawing, picked by name or by its place in the list", async () => {
   await renderWithProviders(
-    <CategoryTiles
-      categories={[
-        { id: 1, name: 'Odds and Ends' },
-        { id: 2, name: 'Art Supplies' },
-        { id: 3, name: 'Sundries' },
-        { id: 4, name: 'Stationery' },
-      ]}
-      loading={false}
-    />,
+    <>
+      <CategoryTiles
+        categories={[
+          { id: 1, name: 'Odds and Ends' },
+          { id: 2, name: 'Art Supplies' },
+          { id: 3, name: 'Sundries' },
+          { id: 4, name: 'Stationery' },
+        ]}
+        loading={false}
+      />
+      {/* The drawings themselves, to tell the tiles' apart (the pen and the marker share a tint). */}
+      <View testID="drawing-pen">
+        <PenIcon />
+      </View>
+      <View testID="drawing-palette">
+        <PaletteIcon />
+      </View>
+      <View testID="drawing-eraser">
+        <EraserIcon />
+      </View>
+    </>,
   );
   const tint = (name: string) =>
     StyleSheet.flatten(screen.getByTestId(`tile-kind-${name}`, { includeHiddenElements: true }).props.style).backgroundColor as string;
@@ -185,9 +203,21 @@ test("category tiles: each with its kind's drawing, picked by name or by its pla
     colors.tintTeal,
     colors.tintBlue,
   ]);
+  const shapes = (id: string) => shapesOf(screen.getByTestId(id, { includeHiddenElements: true }));
+  expect([shapes('tile-kind-Odds and Ends'), shapes('tile-kind-Art Supplies'), shapes('tile-kind-Sundries'), shapes('tile-kind-Stationery')]).toEqual([
+    shapes('drawing-pen'),
+    shapes('drawing-palette'),
+    shapes('drawing-eraser'),
+    shapes('drawing-pen'),
+  ]);
   // The drawing isn't read out: the link is the category's name alone.
   expect(screen.getByRole('link', { name: 'Odds and Ends' })).toBeOnTheScreen();
   expect(screen.getByTestId('tile-kind-Sundries', { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
+});
+
+test('category tiles while loading: skeletons for the six a phone shows', async () => {
+  await renderWithProviders(<CategoryTiles categories={[]} loading />);
+  expect(screen.getAllByTestId('category-tile-skeleton-row', { includeHiddenElements: true })).toHaveLength(3);
 });
 
 test('category tiles sharing a legacy id: both shown, no duplicate keys', async () => {

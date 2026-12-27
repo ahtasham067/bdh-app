@@ -403,14 +403,14 @@ export function ProductList({ page }: { page: ListPage }) {
     );
   }
 
+  // A next page that failed waits for Try again (the website's "Show more products" asks again), so a
+  // failing server isn't asked over and over by the list's end.
   const footer = list.isFetchingNextPage ? (
     slowNextPage ? (
       <ActivityIndicator color={colors.navy} style={styles.footer} accessibilityLabel="Loading more products" testID="list-next-page" />
     ) : null
   ) : list.isFetchNextPageError ? (
-    <Notice tone="error" style={styles.footer}>
-      {userMessage(list.error, { action: 'load more products' })}
-    </Notice>
+    <LoadError message={userMessage(list.error, { action: 'load more products' })} onRetry={() => void list.fetchNextPage()} style={styles.footer} />
   ) : list.hasNextPage && !online ? (
     <Text style={[type.small, styles.muted, styles.footer, styles.center]}>More products need a connection</Text>
   ) : null;
@@ -449,7 +449,7 @@ export function ProductList({ page }: { page: ListPage }) {
         contentContainerStyle={styles.content}
         onEndReachedThreshold={0.5}
         onEndReached={() => {
-          if (list.hasNextPage && !list.isFetchingNextPage && online && !checking) void list.fetchNextPage();
+          if (list.hasNextPage && !list.isFetchingNextPage && !list.isFetchNextPageError && online && !checking) void list.fetchNextPage();
         }}
         refreshing={list.isRefetching && !list.isFetchingNextPage}
         // While the link's filters are being checked, a pull asks the lists they are checked against (a refetch

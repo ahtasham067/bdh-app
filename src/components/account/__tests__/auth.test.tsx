@@ -8,7 +8,9 @@ import { LoginScreen } from '@/components/account/LoginScreen';
 import { ChangePasswordScreen, ForgotPasswordScreen, RESET_DONE_DELAY_MS, ResetPasswordScreen } from '@/components/account/PasswordScreens';
 import { fieldOf, RegisterScreen } from '@/components/account/RegisterScreen';
 import { OFFLINE_NOTHING } from '@/components/ui/States';
+import { OFFLINE_MESSAGE } from '@/offline/reachability';
 import { appStore } from '@/storage/kv';
+import { settleAnnouncements, watchAnnouncements } from '@/test/announce';
 import { renderWithProviders, reply, serveApi, servedRequests } from '@/test/render';
 import { PUSH_OFFERED_KEY } from '@/update/appConfig';
 
@@ -474,5 +476,92 @@ describe('every form that sends says when the phone is offline', () => {
     expect(screen.getByText(OFFLINE_NOTHING)).toBeOnTheScreen();
     await act(async () => onlineManager.setOnline(true));
     expect(screen.queryByText(OFFLINE_NOTHING)).toBeNull();
+  });
+});
+
+describe('what VoiceOver and TalkBack are told', () => {
+  const said = watchAnnouncements();
+  const fillRegister = async (password: string, confirm = password) => {
+    await type('Full name', 'Ali Raza');
+    await type('Email address', 'ali@example.com');
+    await type('Phone number', '0300 1234567');
+    await type('Address', 'House 12, Street 4, Farid Town, Sahiwal');
+    await type('Password', password);
+    await type('Confirm password', confirm);
+  };
+
+  test('Log in: why it is asked for is read in place, not said; each refusal is said', async () => {
+    mockParams = { redirect: '/checkout' };
+    serveApi({ 'POST /api/auth/user-login': reply(401, { message: 'Invalid email/phone number or password' }) });
+    await renderWithProviders(<LoginScreen />);
+    await type('Email address or phone number', 'ali@example.com');
+    await type('Password', 'nope');
+    await press('Log in');
+    await screen.findByText('Invalid email/phone number or password.');
+    await settleAnnouncements();
+    serveApi({ 'POST /api/auth/user-login': reply(401, { message: 'Invalid email/phone number or password' }) });
+    await press('Log in');
+    await settleAnnouncements();
+    expect(said()).toEqual(['Invalid email/phone number or password.', 'Invalid email/phone number or password.']);
+    expect(screen.getByRole('alert', { name: 'Invalid email/phone number or password.' })).toBeOnTheScreen();
+  });
+
+  test('Register: passwords that differ are said under their field', async () => {
+    serveApi({});
+    await renderWithProviders(<RegisterScreen />);
+    await fillRegister('password123', 'password124');
+    await press('Create account');
+    await settleAnnouncements();
+    expect(said()).toEqual(["The passwords don't match. Please type the same password twice."]);
+  });
+
+  test('Register: the server’s refusals, on top and under their fields, in one announcement, each once', async () => {
+    serveApi({ 'POST /api/auth/user-register': reply(422, { errors: ['Email has already been taken', 'Password is too short (minimum is 8 characters)'] }) });
+    await renderWithProviders(<RegisterScreen />);
+    await fillRegister('short');
+    await press('Create account');
+    await screen.findByText('Email has already been taken');
+    await settleAnnouncements();
+    expect(said()).toEqual(['Email has already been taken. Password is too short (minimum is 8 characters).']);
+  });
+
+  test('Forgot password: the server’s answer is said', async () => {
+    serveApi({ 'POST /api/auth/forgot-password': { message: 'If an account exists with that email, a reset link has been sent.' } });
+    await renderWithProviders(<ForgotPasswordScreen />);
+    await type('Email address', 'someone@example.com');
+    await press('Send reset instructions');
+    await screen.findByText('If an account exists with that email, a reset link has been sent.');
+    await settleAnnouncements();
+    expect(said()).toEqual(['If an account exists with that email, a reset link has been sent.']);
+  });
+
+  test('Delete account: a wrong password is said, then the account closed', async () => {
+    await saveSession(tokens);
+    serveApi({ 'DELETE /api/account': reply(401, { error: 'Incorrect password' }) });
+    await renderWithProviders(<DeleteAccountScreen />);
+    await type('Password', 'wrong');
+    await press('Delete account');
+    await settleAnnouncements();
+    const refused = said();
+    expect(refused).toHaveLength(1);
+    serveApi({ 'DELETE /api/account': { message: 'Your account has been closed.' } });
+    await press('Delete account');
+    await screen.findByText('Account closed');
+    await settleAnnouncements();
+    expect(said()).toEqual([...refused, 'Your account has been closed.']);
+  });
+
+  test('Account: the profile’s error, then going offline: the banner and the offline line in one announcement', async () => {
+    await saveSession(tokens);
+    serveApi({ 'GET /api/me': reply(500, { error: 'Something went wrong' }), '/api/app/config': {} });
+    await renderWithProviders(<AccountScreen />);
+    await screen.findByRole('button', { name: 'Try again' });
+    await settleAnnouncements();
+    const failed = said();
+    expect(failed).toHaveLength(1);
+    await act(async () => onlineManager.setOnline(false));
+    await screen.findByText(OFFLINE_NOTHING);
+    await settleAnnouncements();
+    expect(said()).toEqual([...failed, `${OFFLINE_MESSAGE}. ${OFFLINE_NOTHING}`]);
   });
 });

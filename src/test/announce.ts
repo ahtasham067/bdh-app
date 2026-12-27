@@ -8,7 +8,10 @@ import { AccessibilityInfo } from 'react-native';
 export function watchAnnouncements(): () => string[] {
   let spy: jest.SpyInstance | null = null;
   beforeEach(() => {
+    // React Native's Jest setup already mocks it, and spyOn then hands back that mock with the calls of
+    // earlier tests: start each test from none.
     spy = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => undefined);
+    spy.mockClear();
   });
   afterEach(() => {
     spy?.mockRestore();

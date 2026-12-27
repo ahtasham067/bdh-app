@@ -26,10 +26,20 @@ let generation = 0;
 
 const CLOSED = /[.!?…:;]["”’)]?$/;
 
-/** The messages as one announcement: each once, in order, each but the last closed with a full stop. */
+const bare = (sentence: string) => sentence.trim().replace(/[.!?…:;]+["”’)]?$/, '');
+const sentencesOf = (message: string) => message.replace(/([.!?…])\s+/g, '$1\n').split('\n').map(bare);
+
+/**
+ * The messages as one announcement: each once, in order, each but the last closed with a full stop.
+ * A message that is already a whole sentence of another one is left out (a form's notice that lists
+ * the errors also shown under their fields).
+ */
 export function joinSpoken(messages: readonly string[]): string {
   const unique = [...new Set(messages.map((message) => message.trim()).filter(Boolean))];
-  return unique.map((message, at) => (at < unique.length - 1 && !CLOSED.test(message) ? `${message}.` : message)).join(' ');
+  const kept = unique.filter(
+    (message) => !unique.some((other) => other !== message && sentencesOf(other).length > 1 && sentencesOf(other).includes(bare(message))),
+  );
+  return kept.map((message, at) => (at < kept.length - 1 && !CLOSED.test(message) ? `${message}.` : message)).join(' ');
 }
 
 function say(messages: readonly Message[]): void {

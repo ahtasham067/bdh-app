@@ -19,6 +19,18 @@ describe('joinSpoken', () => {
     );
   });
 
+  test('a message that is a whole sentence of another is left out; a part of a sentence is not', () => {
+    expect(
+      joinSpoken([
+        'Email has already been taken. Password is too short (minimum is 8 characters).',
+        'Email has already been taken',
+        'Password is too short (minimum is 8 characters)',
+      ]),
+    ).toBe('Email has already been taken. Password is too short (minimum is 8 characters).');
+    expect(joinSpoken(['Quantity 30 pieces', 'Quantity 3'])).toBe('Quantity 30 pieces. Quantity 3');
+    expect(joinSpoken(['Only 3 left', 'Only 3 left. Bulk orders start at 10.'])).toBe('Only 3 left. Bulk orders start at 10.');
+  });
+
   test('blank messages are dropped; one message is said as it is', () => {
     expect(joinSpoken(['  ', 'You are offline, showing saved items', ''])).toBe('You are offline, showing saved items');
     expect(joinSpoken([])).toBe('');

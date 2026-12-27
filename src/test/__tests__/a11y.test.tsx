@@ -60,3 +60,47 @@ test('nothing rendered: nothing to audit', () => {
   expect(renderedA11yProblems()).toEqual([]);
   expect(screen).toBeDefined();
 });
+
+test('a control inside an accessible element is reported, also a link in a sentence held by one', async () => {
+  await render(
+    <View>
+      <View accessible accessibilityLabel="Couldn’t load">
+        <Pressable onPress={press} accessibilityRole="button" accessibilityLabel="Try again" style={{ minHeight: 48 }} />
+      </View>
+      <View accessible>
+        <Text>
+          Removed.{' '}
+          <Text onPress={press} accessibilityRole="button">
+            Undo
+          </Text>
+        </Text>
+      </View>
+      <Pressable onPress={press} accessibilityRole="link" accessibilityLabel="Pencil" style={{ minHeight: 48 }}>
+        <Pressable onPress={press} accessibilityRole="button" accessibilityLabel="Save to wishlist" style={{ minHeight: 48 }} />
+      </Pressable>
+    </View>,
+  );
+  expect(await auditAndClean()).toEqual([
+    'Try again: inside an accessible element (Couldn’t load), which VoiceOver can’t see into',
+    'Undo: inside an accessible element (Removed. Undo), which VoiceOver can’t see into',
+    'Save to wishlist: inside an accessible element (Pencil), which VoiceOver can’t see into',
+  ]);
+});
+
+test('a link in a sentence on its own, and a control beside an accessible element, are fine', async () => {
+  await render(
+    <View>
+      <View accessible>
+        <Text>Couldn’t load.</Text>
+      </View>
+      <Pressable onPress={press} accessibilityRole="button" accessibilityLabel="Try again" style={{ minHeight: 48 }} />
+      <Text>
+        Couldn’t check your cart.{' '}
+        <Text onPress={press} accessibilityRole="button">
+          Try again
+        </Text>
+      </Text>
+    </View>,
+  );
+  expect(await auditAndClean()).toEqual([]);
+});

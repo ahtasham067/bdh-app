@@ -43,6 +43,19 @@ function sizeOf(value: unknown): number | null {
   return typeof value === 'number' ? value : null;
 }
 
+/**
+ * The nearest accessible ancestor that isn't a Text (a View or a Pressable), by its name: VoiceOver
+ * reads an accessible element as one and can't reach a control inside it. Links and buttons inside a
+ * Text are elements of their own, so the walk goes on past a Text to what holds it.
+ */
+function accessibleAncestor(node: Instance): string | null {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (typeof parent.type !== 'string' || parent.type === 'Text') continue;
+    if (parent.props.accessible === true) return nameOf(parent) || `<${parent.type}>`;
+  }
+  return null;
+}
+
 /** A switch's own size: the platform's (Android 48 dp tall with its touch area, iOS 51 × 31 pt, inside a 48 row). */
 function isSwitch(node: Instance): boolean {
   return SWITCHES.has(String(node.type));
@@ -62,6 +75,8 @@ export function a11yProblems(root: Instance | null = screen.root): string[] {
     if (!name) problems.push(`${who}: no accessible name`);
     const role = node.props.accessibilityRole ?? node.props.role;
     if (!role && !isSwitch(node)) problems.push(`${who}: no role`);
+    const cover = accessibleAncestor(node);
+    if (cover) problems.push(`${who}: inside an accessible element (${cover}), which VoiceOver can’t see into`);
     // Switches have the platform's own size; a link inside a sentence takes the line's height (WCAG 2.2's
     // inline exception).
     if (isSwitch(node) || node.type === 'Text') continue;

@@ -7,7 +7,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import Package from 'lucide-react-native/icons/package';
 import Share2 from 'lucide-react-native/icons/share-2';
-import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CatalogProduct } from '@/api/catalog';
@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/Button';
 import { SectionHead } from '@/components/ui/SectionHead';
 import { Skeleton, SkeletonCard } from '@/components/ui/Skeleton';
 import { EmptyState, LoadError, OfflineNothing } from '@/components/ui/States';
+import { targetSlop } from '@/components/ui/target';
 import { BRAND } from '@/lib/brand';
 import { brandPath } from '@/lib/brands';
 import { categoryPath } from '@/lib/categories';
@@ -40,6 +41,9 @@ import { type } from '@/theme/type';
 import { colors } from '@/theme/tokens';
 
 const LOAD_PRODUCT = { action: 'load this product' };
+/** The "category · brand" line's height; each link's slop brings it to 48 points (vertical; the dot keeps them apart). */
+const CAPS_LINE = 20;
+const CAPS_SLOP = targetSlop(CAPS_LINE, 40);
 
 /** "Hi, I'm interested in: Pencil (HB, pack of 10) (₨230)" (the website's WhatsApp order). */
 export function whatsappMessage(name: string, summary: string, price: number | undefined): string {
@@ -131,16 +135,40 @@ function ProductDetails({ product }: { product: CatalogProduct }) {
       <ScrollView contentContainerStyle={styles.content} testID="product-details">
         <Gallery name={product.name} category={product.category} image={product.image} images={product.images} />
         <View style={styles.titleBox}>
+          {/* "category · brand", each a link with its own 48-point target (a link inside a Text can't have one).
+              The category opens its list, as the website's breadcrumb does; the brand its page. */}
           {product.category || product.brand ? (
-            <Text style={styles.caps}>
-              {product.category}
-              {product.category && product.brand ? ' · ' : ''}
-              {product.brand ? (
-                <Text style={styles.brandLink} accessibilityRole="link" onPress={() => router.navigate(brandPath(product.brand!.slug) as `/brands/${string}`)}>
-                  {product.brand.name}
+            <View style={styles.capsRow}>
+              {product.category ? (
+                <Pressable
+                  onPress={() => router.navigate(categoryPath(product.category!) as never)}
+                  accessibilityRole="link"
+                  accessibilityLabel={product.category}
+                  hitSlop={CAPS_SLOP}
+                  style={styles.capsTarget}
+                  testID="product-category-link"
+                >
+                  <Text style={[styles.caps, styles.capsLink]}>{product.category}</Text>
+                </Pressable>
+              ) : null}
+              {product.category && product.brand ? (
+                <Text style={styles.caps} accessibilityElementsHidden importantForAccessibility="no">
+                  ·
                 </Text>
               ) : null}
-            </Text>
+              {product.brand ? (
+                <Pressable
+                  onPress={() => router.navigate(brandPath(product.brand!.slug) as `/brands/${string}`)}
+                  accessibilityRole="link"
+                  accessibilityLabel={product.brand.name}
+                  hitSlop={CAPS_SLOP}
+                  style={styles.capsTarget}
+                  testID="product-brand-link"
+                >
+                  <Text style={[styles.caps, styles.brandLink]}>{product.brand.name}</Text>
+                </Pressable>
+              ) : null}
+            </View>
           ) : null}
           <Text style={[type.hero, styles.name]} accessibilityRole="header">
             {product.name}
@@ -254,7 +282,10 @@ export default function ProductScreen() {
 const styles = StyleSheet.create({
   content: { padding: 16, paddingTop: 12, paddingBottom: 24, gap: 22 },
   titleBox: { gap: 8 },
-  caps: { ...font(800), fontSize: 14, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.inkMuted },
+  capsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 },
+  capsTarget: { minHeight: CAPS_LINE, justifyContent: 'center' },
+  caps: { ...font(800), fontSize: 14, lineHeight: CAPS_LINE, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.inkMuted },
+  capsLink: { textDecorationLine: 'underline' },
   brandLink: { color: colors.cobalt, textDecorationLine: 'underline' },
   name: { color: colors.navy },
   orders: { gap: 12 },

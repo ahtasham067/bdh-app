@@ -4,10 +4,11 @@ import { Keyboard, StyleSheet } from 'react-native';
 
 import { addToCart, readCart, type CartItem } from '@/cart/cart';
 import { BillRows } from '@/components/cart/BillRows';
-import { CartScreen } from '@/components/cart/CartScreen';
+import { CartScreen, OFFLINE_ORDER_MESSAGE } from '@/components/cart/CartScreen';
+import { OFFLINE_MESSAGE } from '@/offline/reachability';
 import { appStore } from '@/storage/kv';
 import { settleAnnouncements, watchAnnouncements } from '@/test/announce';
-import { renderWithProviders, serveApi, servedRequests } from '@/test/render';
+import { renderWithProviders, reply, serveApi, servedRequests } from '@/test/render';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true } }));
 const { router } = jest.requireMock('expo-router') as { router: { push: jest.Mock; navigate: jest.Mock } };
@@ -415,6 +416,24 @@ describe('what VoiceOver and TalkBack are told', () => {
     expect(said()[0]).toBe('Quantity 3 pieces');
     expect(said()).toHaveLength(2);
     expect(screen.root!.queryAll((node) => typeof node.type === 'string' && node.props.accessibilityLiveRegion != null)).toEqual([]);
+  });
+
+  test('the quote’s error: its message, without Try again; offline, the banner only; a day off, nothing', async () => {
+    fill();
+    let failing = true;
+    serveApi({
+      'POST /api/cart/quote': () => (failing ? reply(500, { error: 'Internal Server Error' }) : quote()),
+      '/api/ordering': { ...open, open: false, nextOpenDate: '2026-11-24', nextOpenLabel: 'tomorrow' },
+    });
+    await renderWithProviders(<CartScreen />);
+    await screen.findByRole('button', { name: 'Try again' }, { timeout: 15000 });
+    await settleAnnouncements();
+    expect(said()).toEqual(['Something went wrong on our end while trying to check the prices and stock of your cart. Please try again in a moment.']);
+    failing = false;
+    await act(async () => onlineManager.setOnline(false));
+    await screen.findByText(OFFLINE_ORDER_MESSAGE);
+    await settleAnnouncements();
+    expect(said().slice(1)).toEqual([OFFLINE_MESSAGE]);
   });
 
   test('below the minimum: its title and text said together; a changed price said', async () => {

@@ -6,6 +6,7 @@ import { saveGuestToken, saveSession, __resetSessionForTests } from '@/auth/sess
 import { redirectSystemPath } from '@/navigation/incomingLink';
 import { CACHE_SCHEMA_VERSION, deserializeCache, persistOptions, serializeCache } from '@/offline/queryClient';
 import { ConfirmationScreen } from '@/components/checkout/ConfirmationScreen';
+import { settleAnnouncements, watchAnnouncements } from '@/test/announce';
 import { renderWithProviders, reply, serveApi, servedRequests, testQueryClient, withProviders } from '@/test/render';
 
 jest.mock('expo-router', () => ({
@@ -330,5 +331,22 @@ describe('the order while loading, failing and offline', () => {
     expect(await screen.findByTestId('offline-nothing')).toBeOnTheScreen();
     expect(screen.queryByText('Order confirmed!')).toBeNull();
     expect(asked()).toBe(0);
+  });
+});
+
+describe('what VoiceOver and TalkBack are told', () => {
+  const said = watchAnnouncements();
+
+  test('each Copy link is said; the WhatsApp note and the link’s advice are not', async () => {
+    await saveGuestToken('128', TOKEN);
+    serveApi({ 'POST /api/orders/128/guest': order(), '/api/settings': { whatsappConfirmation: true } });
+    await renderWithProviders(<ConfirmationScreen />);
+    await screen.findByText('Order confirmed!');
+    await settleAnnouncements();
+    expect(said()).toEqual([]);
+    await userEvent.press(screen.getByRole('button', { name: 'Copy link' }));
+    await waitFor(() => expect(said()).toEqual(['Link copied']));
+    await userEvent.press(screen.getByRole('button', { name: 'Copy link' }));
+    await waitFor(() => expect(said()).toEqual(['Link copied', 'Link copied']));
   });
 });

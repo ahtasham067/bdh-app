@@ -4,6 +4,7 @@ import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/rea
 import { emptyMessage, ProductList, type ListPage } from '@/components/catalog/ProductList';
 import { PRICE_HINT } from '@/components/catalog/FiltersSheet';
 import { NOT_SAVED } from '@/components/ui/States';
+import { settleAnnouncements, watchAnnouncements } from '@/test/announce';
 import { geometryBox, notebook } from '@/test/fixtures';
 import { queryKeys } from '@/api/queries';
 import { page, renderWithProviders, reply, serveApi, testQueryClient, withProviders } from '@/test/render';
@@ -617,5 +618,25 @@ describe('the first page, on every list', () => {
     await userEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Showing 1 product')).toBeOnTheScreen();
     expect(listUrls(urls)).toHaveLength(2);
+  });
+});
+
+describe('what VoiceOver and TalkBack are told', () => {
+  const said = watchAnnouncements();
+
+  test('a bad price is said on Apply, once while it stays the same; the category gone is the list’s content', async () => {
+    mockParams = { category: 'Nope' };
+    serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
+    await screen.findByText('The category “Nope” is no longer available. Showing all products.');
+    await screen.findByText('Showing 1 product');
+    await settleAnnouncements();
+    expect(said()).toEqual([]);
+    await userEvent.type(screen.getByLabelText('Lowest price'), 'abc');
+    await userEvent.press(screen.getByRole('button', { name: 'Apply' }));
+    await settleAnnouncements();
+    await userEvent.press(screen.getByRole('button', { name: 'Apply' }));
+    await settleAnnouncements();
+    expect(said()).toEqual([PRICE_HINT]);
   });
 });

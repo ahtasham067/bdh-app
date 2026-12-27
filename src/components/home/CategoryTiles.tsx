@@ -1,6 +1,7 @@
 // "Shop by category" (design categoryTiles(); components/home/hero.tsx CategoryTiles): white tiles two
 // across, each with its kind's drawing (kindFor, SCREENS_AND_FLOWS Home "Pictures") and a chevron over its
-// name, at most 6 on phones; "View all" past 6; then Browse all products.
+// name, at most 6 on phones; "View all" past 6; then Browse all products. As on the website, the heading
+// and Browse all products stay while loading and when the categories can't be had, which says why.
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -10,8 +11,10 @@ import { kindFor } from '@/components/product/kinds';
 import { Button } from '@/components/ui/Button';
 import { SectionHead } from '@/components/ui/SectionHead';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { LoadError, NOT_SAVED } from '@/components/ui/States';
 import { CATEGORIES_PATH, categoryPath } from '@/lib/categories';
 import { font } from '@/theme/fonts';
+import { type } from '@/theme/type';
 import { colors } from '@/theme/tokens';
 
 /** Tiles on a phone (the website's narrow limit). */
@@ -43,44 +46,61 @@ export function CategoryTile({ name, place, onPress }: { name: string; place: nu
   );
 }
 
-export function CategoryTiles({ categories, loading }: { categories: Category[]; loading: boolean }) {
-  if (!loading && categories.length === 0) return null;
+interface CategoryTilesProps {
+  categories: Category[];
+  /** None to show yet and an answer on its way (the first, or Try again's): the skeletons. */
+  loading: boolean;
+  /** None saved, and offline: nothing to ask for. */
+  notSaved?: boolean;
+  /** None could be had: the website's message and Try again (left out under Home's own notice). */
+  failure?: { message: string; onRetry: () => void };
+}
+
+export function CategoryTiles({ categories, loading, notSaved = false, failure }: CategoryTilesProps) {
+  // None on sale (or Home's notice speaks for the section): no section, as on the website.
+  if (!loading && !notSaved && !failure && categories.length === 0) return null;
   const shown = categories.slice(0, PHONE_LIMIT);
   const rows: (Category | null)[][] = [];
   for (let i = 0; i < shown.length; i += 2) rows.push([shown[i], shown[i + 1] ?? null]);
   return (
-    <View style={styles.section}>
+    <View style={styles.section} testID="home-categories">
       <SectionHead
         title="Shop by category"
         more={categories.length > PHONE_LIMIT ? 'View all' : undefined}
         moreLabel={`View all ${categories.length} categories`}
         onMore={() => router.push(CATEGORIES_PATH)}
       />
-      {loading
-        ? // As many as a phone shows (the website's skeletons fill the grid too).
-          Array.from({ length: PHONE_LIMIT / 2 }, (_, row) => (
-            <View key={row} style={styles.row} testID="category-tile-skeleton-row">
-              <Skeleton height={TILE_HEIGHT} radius={24} style={styles.cell} />
-              <Skeleton height={TILE_HEIGHT} radius={24} style={styles.cell} />
-            </View>
-          ))
-        : rows.map((row, rowIndex) => (
-            <View key={categoryKey(row[0]!)} style={styles.row}>
-              {row.map((category, index) =>
-                category ? (
-                  <View key={categoryKey(category)} style={styles.cell}>
-                    <CategoryTile
-                      name={category.name}
-                      place={rowIndex * 2 + index}
-                      onPress={() => router.push(categoryPath(category.name) as `/categories/${string}`)}
-                    />
-                  </View>
-                ) : (
-                  <View key={`empty-${index}`} style={styles.cell} />
-                ),
-              )}
-            </View>
-          ))}
+      {loading ? (
+        // As many as a phone shows (the website's skeletons fill the grid too).
+        Array.from({ length: PHONE_LIMIT / 2 }, (_, row) => (
+          <View key={row} style={styles.row} testID="category-tile-skeleton-row">
+            <Skeleton height={TILE_HEIGHT} radius={24} style={styles.cell} />
+            <Skeleton height={TILE_HEIGHT} radius={24} style={styles.cell} />
+          </View>
+        ))
+      ) : notSaved ? (
+        <Text style={[type.body, styles.notSaved]}>{NOT_SAVED}</Text>
+      ) : failure ? (
+        <LoadError message={failure.message} onRetry={failure.onRetry} />
+      ) : (
+        rows.map((row, rowIndex) => (
+          <View key={categoryKey(row[0]!)} style={styles.row}>
+            {row.map((category, index) =>
+              category ? (
+                <View key={categoryKey(category)} style={styles.cell}>
+                  <CategoryTile
+                    name={category.name}
+                    place={rowIndex * 2 + index}
+                    onPress={() => router.push(categoryPath(category.name) as `/categories/${string}`)}
+                  />
+                </View>
+              ) : (
+                <View key={`empty-${index}`} style={styles.cell} />
+              ),
+            )}
+          </View>
+        ))
+      )}
       <Button label="Browse all products" tone="outline" block onPress={() => router.push('/products')} />
     </View>
   );
@@ -104,6 +124,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   pressed: { backgroundColor: colors.skySoft },
+  notSaved: { color: colors.inkSoft },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   thumb: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   name: { ...font(800), fontSize: 15, lineHeight: 20, color: colors.navy },

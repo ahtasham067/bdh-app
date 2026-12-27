@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useRef, type ComponentRef } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { userMessage } from '@/api/errors';
 import { useBrands, useCategories, useFeatured, useProductList, useSettings } from '@/api/queries';
 import { HomeHeader } from '@/components/AppHeader';
 import { BrandStrip } from '@/components/home/BrandStrip';
@@ -26,6 +27,8 @@ import { type } from '@/theme/type';
 import { colors } from '@/theme/tokens';
 import { useWishlist } from '@/wishlist/wishlist';
 
+const LOAD_CATEGORIES = { action: 'load the categories' };
+
 export default function HomeScreen() {
   const wishlist = useWishlist();
   const online = useOnline();
@@ -42,6 +45,17 @@ export default function HomeScreen() {
   const savedAt = Math.max(featured.dataUpdatedAt, firstPage.dataUpdatedAt, categories.dataUpdatedAt);
   const nothingLoaded = !featured.data && !firstPage.data && !categories.data;
   const failed = nothingLoaded && featured.isError && firstPage.isError && categories.isError;
+  // Then Home's one notice speaks for every section, which adds no error of its own.
+  const allFailed = failed && online;
+  // "Shop by category" with none to show (CategoryTiles takes them in this order): on its way (also once
+  // offline, while an answer already asked for is still coming), not saved for offline use, or the
+  // website's error. Asking again clears the error (TanStack sets a query with no data back to pending).
+  const categoriesLoading = !categories.data && (categories.isFetching || (categories.isPending && online));
+  const categoriesNotSaved = !categories.data && !online;
+  const categoriesFailure =
+    !categories.data && online && categories.isError && !allFailed
+      ? { message: userMessage(categories.error, LOAD_CATEGORIES), onRetry: () => void categories.refetch() }
+      : undefined;
   const refreshing = featured.isRefetching || firstPage.isRefetching || categories.isRefetching;
 
   const refresh = () => {
@@ -55,6 +69,7 @@ export default function HomeScreen() {
     >
       <ScrollView
         ref={scroll}
+        testID="home-scroll"
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.navy} colors={[colors.navy]} />}
       >
@@ -64,10 +79,16 @@ export default function HomeScreen() {
             <SavedBadge updatedAt={savedAt} />
           </View>
         ) : null}
-        {failed && online ? <Notice tone="error">Couldn&apos;t load. Pull to refresh.</Notice> : null}
+        {allFailed ? <Notice tone="error">Couldn&apos;t load. Pull to refresh.</Notice> : null}
         <HeroBanner showcase={showcase} onShopProducts={() => scroll.current?.scrollTo({ y: productsAt.current, animated: true })} />
         <BrandStrip brands={brands.data} />
-        <CategoryTiles categories={categories.data ?? []} loading={categories.isPending} />
+        <CategoryTiles
+          categories={categories.data ?? []}
+          loading={categoriesLoading}
+          notSaved={categoriesNotSaved}
+          failure={categoriesFailure}
+          quiet={allFailed}
+        />
         <TrustRow settings={settings.data} />
         <FeaturedRail products={featured.data ?? []} />
         <View
@@ -75,7 +96,7 @@ export default function HomeScreen() {
             productsAt.current = event.nativeEvent.layout.y;
           }}
         >
-          <ShopProducts categories={categories.data ?? []} />
+          <ShopProducts categories={categories.data ?? []} quiet={allFailed} />
         </View>
         <WhatsAppBand />
         <View style={styles.visit}>

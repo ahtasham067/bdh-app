@@ -74,7 +74,7 @@ export default function BrandsScreen() {
         {/* The website's lead (app/brands/client.tsx); the header keeps the screen's name. */}
         <Text style={[type.body, styles.soft]}>{`The brands ${BRAND.name} sells. Open one to see its products by category.`}</Text>
         {brands.isPending && online ? (
-          <View style={styles.grid}>
+          <View style={styles.grid} testID="brands-loading">
             {[0, 1, 2, 3].map((index) => (
               <Skeleton key={index} height={140} radius={22} style={styles.cell} />
             ))}

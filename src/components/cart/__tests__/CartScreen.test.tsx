@@ -196,15 +196,12 @@ describe('a typed quantity (the website’s “Quantity of …” field)', () =>
       '/api/ordering': open,
     });
   const field = (name: string) => screen.getByLabelText(`Quantity of ${name}`);
+  // fireEvent is async (it acts itself): awaited, so its act scope closes before the next step.
   const typeIn = async (name: string, text: string) => {
-    await act(async () => {
-      fireEvent.changeText(field(name), text);
-    });
+    await fireEvent.changeText(field(name), text);
   };
   const endEditing = async (name: string) => {
-    await act(async () => {
-      fireEvent(field(name), 'endEditing');
-    });
+    await fireEvent(field(name), 'endEditing');
   };
 
   test('above the stock: the limit, its message, and the field shows what was kept', async () => {

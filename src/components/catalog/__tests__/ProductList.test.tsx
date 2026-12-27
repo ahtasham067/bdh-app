@@ -1,7 +1,7 @@
 import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
 
-import { emptyMessage, ProductList } from '@/components/catalog/ProductList';
+import { emptyMessage, ProductList, type ListPage } from '@/components/catalog/ProductList';
 import { PRICE_HINT } from '@/components/catalog/FiltersSheet';
 import { NOT_SAVED } from '@/components/ui/States';
 import { geometryBox, notebook } from '@/test/fixtures';
@@ -565,4 +565,50 @@ test("a next page that fails: the website's message with Try again, not asked ag
   } finally {
     jest.useRealTimers();
   }
+});
+
+// TEST_PLAN "Screen states", for every list: all products, a category's and a brand's.
+describe('the first page, on every list', () => {
+  const lists: [string, ListPage][] = [
+    ['all products', { kind: 'all' }],
+    ['a category', { kind: 'category', category: categories[0] }],
+    ['a brand', { kind: 'brand', brand: { ...dollar, categories: [] } }],
+  ];
+
+  test.each(lists)('%s: the skeleton while it loads, and no count', async (_, listPage) => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    serveApi({
+      '/api/products': async () => {
+        await held;
+        return page([notebook]);
+      },
+      '/api/categories': categories,
+      '/api/brands': [dollar],
+    });
+    try {
+      await renderWithProviders(<ProductList page={listPage} />);
+      expect(screen.getByTestId('list-loading')).toBeOnTheScreen();
+      expect(screen.queryByText(/^Showing/)).toBeNull();
+      await act(async () => answer());
+      expect(await screen.findByText('Showing 1 product')).toBeOnTheScreen();
+      expect(screen.queryByTestId('list-loading')).toBeNull();
+    } finally {
+      answer();
+    }
+  });
+
+  test.each(lists)("%s: a 500 gives the website's message with Try again, which asks again", async (_, listPage) => {
+    let calls = 0;
+    const urls = serveApi({
+      '/api/products': () => (calls++ === 0 ? reply(500, { error: 'Internal Server Error' }) : page([notebook])),
+      '/api/categories': categories,
+      '/api/brands': [dollar],
+    });
+    await renderWithProviders(<ProductList page={listPage} />);
+    expect(await screen.findByText('Something went wrong on our end while trying to load the products. Please try again in a moment.')).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Showing 1 product')).toBeOnTheScreen();
+    expect(listUrls(urls)).toHaveLength(2);
+  });
 });

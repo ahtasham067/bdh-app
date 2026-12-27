@@ -298,4 +298,15 @@ describe('Order details', () => {
     await userEvent.press(screen.getByRole('button', { name: 'Back to shopping' }));
     expect(router.navigate).toHaveBeenCalledWith('/products');
   });
+
+  test("a 500 gives the website's message for its order view, with Try again, which shows the order", async () => {
+    mockParams = { id: '121' };
+    let calls = 0;
+    serveApi({ 'GET /api/orders/121': () => (calls++ === 0 ? reply(500, { message: 'Internal Server Error' }) : order(121)), '/api/settings': {} });
+    await renderWithProviders(<OrderDetailsScreen />);
+    expect(await screen.findByText('Something went wrong on our end while trying to see this order. Please try again in a moment.')).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Thank you for your order')).toBeOnTheScreen();
+    expect(servedRequests().filter((entry) => entry.url.pathname === '/api/orders/121')).toHaveLength(2);
+  });
 });

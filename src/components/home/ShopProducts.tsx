@@ -24,7 +24,11 @@ import { colors } from '@/theme/tokens';
 
 const LOAD_PRODUCTS = { action: 'load the products' };
 
-export function ShopProducts({ categories }: { categories: Category[] }) {
+/**
+ * `quiet`: Home's own notice already says nothing could be loaded, so the grid adds no error for Home's
+ * own list. A category or a search picked here is a list of its own, with its own error and Try again.
+ */
+export function ShopProducts({ categories, quiet = false }: { categories: Category[]; quiet?: boolean }) {
   const [view, setView] = useProductView();
   const [category, setCategory] = useState('All');
   const [input, setInput] = useState('');
@@ -57,7 +61,9 @@ export function ShopProducts({ categories }: { categories: Category[] }) {
           <SkeletonCard style={styles.cell} />
         </View>
       ) : list.isError && products.length === 0 ? (
-        <LoadError message={userMessage(list.error, LOAD_PRODUCTS)} onRetry={() => list.refetch()} />
+        quiet && category === 'All' && !search ? null : (
+          <LoadError message={userMessage(list.error, LOAD_PRODUCTS)} onRetry={() => list.refetch()} />
+        )
       ) : products.length === 0 ? (
         <Text style={[type.body, styles.empty]}>{search ? 'No products found matching your search' : 'No products found in this category'}</Text>
       ) : (

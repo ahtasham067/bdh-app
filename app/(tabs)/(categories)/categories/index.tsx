@@ -35,7 +35,11 @@ export default function CategoriesScreen() {
         {/* The website's lead (app/categories/client.tsx); the header keeps the screen's name. */}
         <Text style={[type.body, styles.soft]}>Pick a category to see its products.</Text>
         {categories.isPending && online ? (
-          [0, 1, 2].map((index) => <Skeleton key={index} height={72} radius={24} />)
+          <View style={styles.tiles} testID="categories-loading">
+            {[0, 1, 2].map((index) => (
+              <Skeleton key={index} height={72} radius={24} />
+            ))}
+          </View>
         ) : !categories.data && !online ? (
           <OfflineNothing onRetry={() => categories.refetch()} />
         ) : categories.isError && !categories.data ? (

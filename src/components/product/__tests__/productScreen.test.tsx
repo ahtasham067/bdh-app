@@ -1,6 +1,9 @@
+import * as Sentry from '@sentry/react-native';
 import { onlineManager } from '@tanstack/react-query';
-import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, userEvent, waitFor, within } from '@testing-library/react-native';
+import { Image } from 'expo-image';
 import { Pressable, Share, StyleSheet, Text } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { NetworkError } from '@/api/errors';
 import { queryKeys } from '@/api/queries';
@@ -12,7 +15,7 @@ import { missingLabel } from '@/components/product/usePurchase';
 import { OFFLINE_NOTHING } from '@/components/ui/States';
 import { appStore } from '@/storage/kv';
 import { bulkBox, markerSet, notebook, pencil, pictures } from '@/test/fixtures';
-import { networkDown, renderWithProviders, reply, serveApi, testQueryClient } from '@/test/render';
+import { networkDown, renderWithProviders, reply, serveApi, testQueryClient, withProviders } from '@/test/render';
 
 import ProductScreen, { whatsappMessage } from '../../../../app/products/[slug]';
 
@@ -141,6 +144,174 @@ test('no picture: the placeholder, no hint and nothing to open', async () => {
   expect(pictureLabel('Pencil', 1, 5)).toBe('Pencil, image 2 of 5');
 });
 
+// The gallery's pager, set out at 320 points with its first two pictures drawn (FlatList draws the rest
+// as they come near).
+type Host = ReturnType<typeof screen.getByTestId>;
+const nodesIn = (node: Host | string, keep: (node: Host) => boolean): Host[] =>
+  typeof node === 'string' ? [] : [...(keep(node) ? [node] : []), ...node.children.flatMap((child) => nodesIn(child, keep))];
+const nodesWithin = (testID: string, keep: (node: Host) => boolean) => nodesIn(screen.getByTestId(testID), keep);
+/** The photos (expo-image views) inside an element. */
+const photosIn = (testID: string) => nodesWithin(testID, (node) => node.type === 'ViewManagerAdapter_ExpoImage');
+/** The kind's drawing (the placeholder's paths) inside an element. */
+const drawingIn = (testID: string) => nodesWithin(testID, (node) => typeof node.props.d === 'string');
+const showPicture = (index: number) =>
+  fireEvent.scroll(screen.getByTestId('gallery-pager'), {
+    nativeEvent: { contentOffset: { x: 320 * index, y: 0 }, contentSize: { width: 1600, height: 320 }, layoutMeasurement: { width: 320, height: 320 } },
+  });
+const pencilGallery = (images = pictures(5)) => <Gallery name="Pencil" category="Stationery" image={images[0].url} images={images} />;
+async function renderGallery() {
+  const shown = await renderWithProviders(pencilGallery());
+  await act(async () => layout('product-gallery'));
+  await act(async () => layout('gallery-pager'));
+  await act(async () => fireEvent(screen.getByTestId('gallery-pager'), 'contentSizeChange', 1600, 320));
+  await waitFor(() => expect(screen.getByTestId('gallery-picture-1')).toBeOnTheScreen());
+  return shown;
+}
+const sourceOf = (photo: Host) => JSON.stringify(photo.props.source);
+/** What expo-image sends when a photo has loaded (a new object each time: it adds to the event). */
+const loadedEvent = () => ({ nativeEvent: { cacheType: 'none', source: { url: 'x', width: 640, height: 640, mediaType: null } } });
+
+// TEST_PLAN "Pictures: missing files and old-site": the placeholder in its slot, no zoom hint, the counter
+// unchanged, no error text and no Sentry event.
+test('picture 2 of 5 fails: the placeholder in its slot, no zoom hint while it shows, still "2 / 5"', async () => {
+  jest.mocked(Sentry.captureException).mockClear();
+  jest.mocked(Sentry.captureMessage).mockClear();
+  await renderGallery();
+  await fireEvent(photosIn('gallery-picture-1')[0], 'error', { nativeEvent: { error: 'HTTP 404' } });
+  expect(photosIn('gallery-picture-1')).toHaveLength(0);
+  expect(drawingIn('gallery-picture-1').length).toBeGreaterThan(0);
+  // Picture 1 is the one in view, and it has its hint.
+  expect(screen.getByTestId('gallery-zoom-hint')).toBeOnTheScreen();
+  await act(async () => showPicture(1));
+  expect(screen.getByTestId('gallery-counter')).toHaveTextContent('2 / 5');
+  expect(screen.queryByTestId('gallery-zoom-hint')).toBeNull();
+  // The large view shows the placeholder in that picture's place, and the next picture's photo.
+  await userEvent.press(screen.getByRole('imagebutton', { name: 'Pencil, image 2 of 5' }));
+  expect(screen.getByRole('header', { name: 'Pencil, image 2 of 5' })).toBeOnTheScreen();
+  expect(photosIn('gallery-large')).toHaveLength(0);
+  expect(drawingIn('gallery-large').length).toBeGreaterThan(0);
+  await userEvent.press(screen.getByRole('button', { name: 'Next image' }));
+  expect(photosIn('gallery-large')).toHaveLength(1);
+  await userEvent.press(screen.getByRole('button', { name: 'Close' }));
+  await act(async () => showPicture(0));
+  expect(screen.getByTestId('gallery-counter')).toHaveTextContent('1 / 5');
+  expect(screen.getByTestId('gallery-zoom-hint')).toBeOnTheScreen();
+  expect(Sentry.captureException).not.toHaveBeenCalled();
+  expect(Sentry.captureMessage).not.toHaveBeenCalled();
+});
+
+// "No retry loop (one request per screen visit)": the pager draws only the cells near the one in view,
+// so a cell swiped far away is drawn anew when it comes back.
+test('a failed picture isn’t asked for again when its cell is drawn anew (a swipe to 5 and back)', async () => {
+  await renderGallery();
+  await fireEvent(photosIn('gallery-picture-1')[0], 'error', { nativeEvent: { error: 'HTTP 404' } });
+  for (const index of [2, 3, 4]) await act(async () => showPicture(index));
+  await waitFor(() => expect(screen.queryByTestId('gallery-picture-1')).toBeNull());
+  for (const index of [3, 2, 1]) await act(async () => showPicture(index));
+  await waitFor(() => expect(screen.getByTestId('gallery-picture-1')).toBeOnTheScreen());
+  expect(screen.getByTestId('gallery-counter')).toHaveTextContent('2 / 5');
+  // Drawn anew with the placeholder, and no photo view (no request) for the file that failed.
+  expect(photosIn('gallery-picture-1')).toHaveLength(0);
+  expect(drawingIn('gallery-picture-1').length).toBeGreaterThan(0);
+  expect(screen.queryByTestId('gallery-zoom-hint')).toBeNull();
+});
+
+test('the large copy of a picture the pager never drew fails: the placeholder there, not asked for again', async () => {
+  jest.mocked(Sentry.captureException).mockClear();
+  await renderGallery();
+  await userEvent.press(screen.getByRole('imagebutton', { name: 'Pencil, image 1 of 5' }));
+  await userEvent.press(screen.getByRole('button', { name: 'Previous image' }));
+  expect(screen.getByRole('header', { name: 'Pencil, image 5 of 5' })).toBeOnTheScreen();
+  const [large] = photosIn('gallery-large');
+  expect(sourceOf(large)).toContain('p5.jpg');
+  await fireEvent(large, 'error', { nativeEvent: { error: 'HTTP 404' } });
+  expect(photosIn('gallery-large')).toHaveLength(0);
+  expect(drawingIn('gallery-large').length).toBeGreaterThan(0);
+  // Another picture and back: the copy that failed isn't asked for again.
+  await userEvent.press(screen.getByRole('button', { name: 'Next image' }));
+  expect(photosIn('gallery-large')).toHaveLength(1);
+  await userEvent.press(screen.getByRole('button', { name: 'Previous image' }));
+  expect(photosIn('gallery-large')).toHaveLength(0);
+  await userEvent.press(screen.getByRole('button', { name: 'Close' }));
+  // The pager's own (smaller) copy of picture 5 is still asked for, with its zoom hint.
+  for (const index of [1, 2, 3, 4]) await act(async () => showPicture(index));
+  await waitFor(() => expect(screen.getByTestId('gallery-picture-4')).toBeOnTheScreen());
+  expect(photosIn('gallery-picture-4')).toHaveLength(1);
+  expect(screen.getByTestId('gallery-zoom-hint')).toBeOnTheScreen();
+  // Opened again from there: still the placeholder, and no new request for the large copy.
+  await userEvent.press(screen.getByRole('imagebutton', { name: 'Pencil, image 5 of 5' }));
+  expect(photosIn('gallery-large')).toHaveLength(0);
+  expect(Sentry.captureException).not.toHaveBeenCalled();
+});
+
+// A refresh can bring the product back with its pictures in another order (a new cover comes first), or
+// one fewer: what failed is the picture, not its place.
+test('a new cover, then a picture deleted: a failure stays with its picture, not its place', async () => {
+  const pics = pictures(5);
+  const shown = await renderGallery();
+  await fireEvent(photosIn('gallery-picture-1')[0], 'error', { nativeEvent: { error: 'HTTP 404' } });
+  // Picture 5 is the cover now: p5, p1, p2, p3, p4.
+  await shown.rerender(withProviders(pencilGallery(pics.map((picture, n) => ({ ...picture, isCover: n === 4 }))), shown.client));
+  await act(async () => showPicture(1));
+  await waitFor(() => expect(screen.getByTestId('gallery-picture-2')).toBeOnTheScreen());
+  expect(photosIn('gallery-picture-1').map(sourceOf)).toEqual([expect.stringContaining('p1.jpg')]);
+  expect(screen.getByTestId('gallery-zoom-hint')).toBeOnTheScreen();
+  expect(photosIn('gallery-picture-2')).toHaveLength(0);
+  expect(drawingIn('gallery-picture-2').length).toBeGreaterThan(0);
+  // Picture 2 deleted (the cover back on p1): p3 takes the second place with its photo.
+  await shown.rerender(withProviders(pencilGallery([pics[0], pics[2], pics[3], pics[4]]), shown.client));
+  expect(photosIn('gallery-picture-1').map(sourceOf)).toEqual([expect.stringContaining('p3.jpg')]);
+  expect(screen.getByTestId('gallery-zoom-hint')).toBeOnTheScreen();
+  expect(screen.getByTestId('gallery-counter')).toHaveTextContent('2 / 4');
+});
+
+test('the next picture isn’t fetched ahead once it has failed', async () => {
+  const prefetch = jest.spyOn(Image, 'prefetch').mockResolvedValue(true);
+  try {
+    const prefetched = (name: string) => prefetch.mock.calls.filter(([url]) => String(url).includes(name)).length;
+    await renderGallery();
+    // Picture 2 has loaded, so picture 3 is fetched ahead; then picture 3 fails.
+    await act(async () => fireEvent(photosIn('gallery-picture-1')[0], 'load', loadedEvent()));
+    expect(prefetched('p3.jpg')).toBe(1);
+    await act(async () => showPicture(1));
+    await waitFor(() => expect(screen.getByTestId('gallery-picture-2')).toBeOnTheScreen());
+    await fireEvent(photosIn('gallery-picture-2')[0], 'error', { nativeEvent: { error: 'HTTP 404' } });
+    // Away and back: picture 2 is drawn anew and loads again, and picture 3 isn't fetched again.
+    for (const index of [2, 3, 4]) await act(async () => showPicture(index));
+    await waitFor(() => expect(screen.queryByTestId('gallery-picture-1')).toBeNull());
+    for (const index of [3, 2, 1]) await act(async () => showPicture(index));
+    await waitFor(() => expect(screen.getByTestId('gallery-picture-1')).toBeOnTheScreen());
+    await act(async () => fireEvent(photosIn('gallery-picture-1')[0], 'load', loadedEvent()));
+    expect(prefetched('p3.jpg')).toBe(1);
+  } finally {
+    prefetch.mockRestore();
+  }
+});
+
+// TEST_PLAN "Pictures: accessibility": with Reduce Motion the pictures change without sliding.
+describe('Reduce Motion', () => {
+  afterEach(() => jest.mocked(useReducedMotion).mockReturnValue(false));
+
+  test('off: the pager slides and settles at the normal speed', async () => {
+    await renderGallery();
+    expect(screen.getByTestId('gallery-pager').props.decelerationRate).toBe('normal');
+  });
+
+  test('on: the pager stops at once; the large view swaps its one picture without sliding', async () => {
+    jest.mocked(useReducedMotion).mockReturnValue(true);
+    await renderGallery();
+    expect(screen.getByTestId('gallery-pager').props.decelerationRate).toBe('fast');
+    await userEvent.press(screen.getByRole('imagebutton', { name: 'Pencil, image 1 of 5' }));
+    // No pager in the large view (nothing that scrolls): Next puts the next picture in place at once.
+    expect(nodesWithin('gallery-large', (node) => node.type === 'RCTScrollView')).toHaveLength(0);
+    expect(photosIn('gallery-large').map((photo) => JSON.stringify(photo.props.source))).toEqual([expect.stringContaining('p1.jpg')]);
+    await userEvent.press(screen.getByRole('button', { name: 'Next image' }));
+    expect(photosIn('gallery-large').map((photo) => JSON.stringify(photo.props.source))).toEqual([expect.stringContaining('p2.jpg')]);
+    await userEvent.press(screen.getByRole('button', { name: 'Previous image' }));
+    expect(photosIn('gallery-large').map((photo) => JSON.stringify(photo.props.source))).toEqual([expect.stringContaining('p1.jpg')]);
+  });
+});
+
 function OpenButton({ onAdded }: { onAdded: () => void }) {
   const open = useOpenOptions();
   return (
@@ -256,13 +427,46 @@ describe('the product screen while loading, failing and offline', () => {
   });
 
   test('offline with the product saved: it shows, and Add to cart works', async () => {
-    const urls = serveApi({ [BY_SLUG]: notebook });
+    const urls = serveApi({ [BY_SLUG]: notebook, '/api/products/2/related': { data: [pencil] } });
     await act(async () => onlineManager.setOnline(false));
     await renderWithProviders(<ProductScreen />, savedNotebook());
     expect(screen.getAllByRole('header', { name: 'Red Notebook' })).toHaveLength(2);
     await userEvent.press(screen.getByTestId('add-to-cart'));
     expect(readCart()).toEqual([expect.objectContaining({ id: notebook.id, quantity: 1 })]);
     expect(asked(urls)).toBe(0);
+    // Its related list isn't saved (kept 3 days, the product 7): no section, no cards waiting.
+    expect(screen.queryByText('Related products')).toBeNull();
+    expect(screen.queryByText('No related products found.')).toBeNull();
+    // Back online, the related products come.
+    await act(async () => onlineManager.setOnline(true));
+    expect(await screen.findByTestId('related-products')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('related-products')).getByText(pencil.name)).toBeOnTheScreen();
+  });
+
+  test('online, the related products on their way: the section with skeleton cards, then the cards', async () => {
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    serveApi({
+      [BY_SLUG]: notebook,
+      '/api/products/2/related': async () => {
+        await held;
+        return { data: [pencil] };
+      },
+    });
+    await renderWithProviders(<ProductScreen />, savedNotebook());
+    expect(await screen.findByText('Related products')).toBeOnTheScreen();
+    expect(screen.queryByTestId('related-products')).toBeNull();
+    await act(async () => answer());
+    expect(within(await screen.findByTestId('related-products')).getByText(pencil.name)).toBeOnTheScreen();
+  });
+
+  test('offline with the product and its related list saved: both show', async () => {
+    serveApi({ [BY_SLUG]: notebook });
+    await act(async () => onlineManager.setOnline(false));
+    const client = savedNotebook();
+    client.setQueryData(queryKeys.related(notebook.id), [pencil]);
+    await renderWithProviders(<ProductScreen />, client);
+    expect(within(screen.getByTestId('related-products')).getByText(pencil.name)).toBeOnTheScreen();
   });
 
   test('a saved product deleted since: its refresh answers 404, so Product not found (no gallery, no name)', async () => {

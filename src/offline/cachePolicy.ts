@@ -7,14 +7,16 @@
 // | featured      | 5 min     | 3 days   | one page (Home)              |
 // | list          | 5 min     | 3 days   | first page of 20 newest lists|
 // | product       | 10 min    | 7 days   | 200 newest products          |
-// | related       | 10 min    | 3 days   | with the products (200)      |
+// | related       | 10 min    | 3 days   | with its product (200)       |
 // | settings,     | 1 min     | 3 days   | one (display only)           |
 // | store-hours   |           |          |                              |
 // | orders        | 1 min     | 3 days   | the last 20 (two pages)      |
 // | my-order      | 1 min     | 3 days   | 20 newest order details      |
 // The customer's orders are saved only while logged in: logging out removes them (src/auth/accountData.ts).
-// Ordering status, quotes, places and payments are never saved. The saved cache stays under 5 MB:
-// lists go first (oldest first), then products. Pages 2+ of a list are memory only.
+// Ordering status, quotes, places and payments are never saved. The keep times count when the cache is
+// read back too (src/offline/queryClient.ts), so a cache left unused returns without what has expired.
+// The saved cache stays under 5 MB: lists go first (oldest first), then products, each with its related
+// list. Pages 2+ of a list are memory only.
 import type { PersistedClient } from '@tanstack/react-query-persist-client';
 
 const MINUTE = 60 * 1000;
@@ -46,7 +48,19 @@ export const FAMILIES = {
 export type Family = keyof typeof FAMILIES;
 
 /** Saved families, in the order they give way when the 5 MB cap is reached. */
-const EVICTION_ORDER: Family[] = ['list', 'product', 'related', 'featured', 'brand', 'brands', 'store-hours', 'settings', 'categories', 'my-order', 'orders'];
+export const EVICTION_ORDER: Family[] = [
+  'list',
+  'product',
+  'related',
+  'featured',
+  'brand',
+  'brands',
+  'store-hours',
+  'settings',
+  'categories',
+  'my-order',
+  'orders',
+];
 
 export function familyOf(queryKey: readonly unknown[]): Family | null {
   const [first] = queryKey;
@@ -83,9 +97,15 @@ export function byteLength(text: string): number {
   return bytes;
 }
 
+/** The product a product query holds (its key is the link, a slug or an id; its data has the id). */
+function productIdOf(query: DehydratedQuery): unknown {
+  return (query.state.data as { id?: unknown } | undefined)?.id;
+}
+
 /**
  * The queries to save: only saved families, none older than their family keeps them, lists cut to
- * their saved pages, each family within its cap (newest first).
+ * their saved pages, each family within its cap (newest first), and a product's related list only
+ * with that product.
  */
 export function prune(queries: readonly DehydratedQuery[], now = Date.now()): DehydratedQuery[] {
   const kept: DehydratedQuery[] = [];
@@ -102,22 +122,61 @@ export function prune(queries: readonly DehydratedQuery[], now = Date.now()): De
     const pages = SAVED_PAGES[family];
     kept.push(pages ? firstPages(query, pages) : query);
   }
-  return kept;
+  const products = new Set(kept.filter((query) => familyOf(query.queryKey) === 'product').map(productIdOf));
+  return kept.filter((query) => familyOf(query.queryKey) !== 'related' || products.has(query.queryKey[1]));
 }
 
-/** The saved cache as text, within `maxBytes`: lists give way first (oldest first), then products… */
+/**
+ * The saved cache as text, within `maxBytes`: lists give way first (oldest first), then products, each
+ * with its related list once no other key holds that product, and so on (EVICTION_ORDER).
+ */
 export function serializeWithinCap(client: PersistedClient, maxBytes: number, now = Date.now()): string {
   const queries = prune(client.clientState.queries, now);
   const encode = (list: DehydratedQuery[]) => JSON.stringify({ ...client, clientState: { ...client.clientState, queries: list } });
-  let text = encode(queries);
-  if (byteLength(text) <= maxBytes) return text;
-  const remaining = [...queries];
+  const whole = encode(queries);
+  let total = byteLength(whole);
+  if (total <= maxBytes) return whole;
+
+  // Over the cap. Each query is measured once, and the text's size worked out as queries leave (each
+  // query, and one comma between two), rather than the whole cache encoded again after each one.
+  const sizes = new Map(queries.map((query) => [query, byteLength(JSON.stringify(query))]));
+  const removed = new Set<DehydratedQuery>();
+  let count = queries.length;
+  const remove = (query: DehydratedQuery) => {
+    if (removed.has(query)) return;
+    removed.add(query);
+    count -= 1;
+    total -= sizes.get(query)! + (count > 0 ? 1 : 0);
+  };
+  // Once the worked-out size fits, the text itself is measured. Were the worked-out size ever too low,
+  // that text would be refused, and so would each one after it until one really fits.
+  const fitted = (): string | null => {
+    if (total > maxBytes) return null;
+    const text = encode(queries.filter((query) => !removed.has(query)));
+    return byteLength(text) <= maxBytes ? text : null;
+  };
+
+  // A product can be saved under two keys (its slug and its id): its related list goes with the last.
+  const related = new Map(queries.filter((query) => familyOf(query.queryKey) === 'related').map((query) => [query.queryKey[1], query]));
+  const keysOfProduct = new Map<unknown, number>();
+  for (const query of queries) {
+    if (familyOf(query.queryKey) === 'product') keysOfProduct.set(productIdOf(query), (keysOfProduct.get(productIdOf(query)) ?? 0) + 1);
+  }
+
   for (const family of EVICTION_ORDER) {
-    const oldestFirst = remaining.filter((query) => familyOf(query.queryKey) === family).sort((a, b) => a.state.dataUpdatedAt - b.state.dataUpdatedAt);
+    const oldestFirst = queries.filter((query) => familyOf(query.queryKey) === family).sort((a, b) => a.state.dataUpdatedAt - b.state.dataUpdatedAt);
     for (const query of oldestFirst) {
-      remaining.splice(remaining.indexOf(query), 1);
-      text = encode(remaining);
-      if (byteLength(text) <= maxBytes) return text;
+      if (removed.has(query)) continue;
+      remove(query);
+      if (family === 'product') {
+        const id = productIdOf(query);
+        const left = (keysOfProduct.get(id) ?? 1) - 1;
+        keysOfProduct.set(id, left);
+        const list = related.get(id);
+        if (left === 0 && list) remove(list);
+      }
+      const text = fitted();
+      if (text !== null) return text;
     }
   }
   return encode([]);

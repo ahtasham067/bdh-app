@@ -1,8 +1,10 @@
+import { QueryClient } from '@tanstack/react-query';
 import { Platform } from 'react-native';
 
 import { api, authApi, call } from '../client';
 import { ApiError } from '../errors';
 import { APP_VERSION, NetworkError, REQUEST_TIMEOUT_MS } from '../http';
+import { watchSession } from '@/auth/accountData';
 import { __resetSessionForTests, loadSession, saveSession, sessionStatus } from '@/auth/session';
 
 jest.mock('@/observability/sentry', () => ({ addApiBreadcrumb: jest.fn() }));
@@ -125,5 +127,103 @@ describe('customer calls', () => {
     });
     await Promise.all([call(authApi.GET('/api/addresses')), call(authApi.GET('/api/orders')), call(authApi.GET('/api/addresses'))]);
     expect(refreshes).toBe(1);
+  });
+});
+
+// TEST_PLAN "Token refresh": "Access token expiring in 30 s → refreshed once even with 5 parallel requests;
+// a refresh reused after rotation → logged out cleanly". Refresh tokens are single use, so one refresh
+// serves every request waiting on it.
+describe('five requests at once', () => {
+  const NOW = Math.floor(Date.now() / 1000);
+  const five = () => [
+    call(authApi.GET('/api/addresses')),
+    call(authApi.GET('/api/orders')),
+    call(authApi.GET('/api/addresses')),
+    call(authApi.GET('/api/orders')),
+    call(authApi.GET('/api/addresses')),
+  ];
+  const sent = () => fetchMock.mock.calls.map(([request]) => request).filter((request) => !request.url.endsWith('/api/auth/refresh'));
+  const refreshes = () => fetchMock.mock.calls.filter(([request]) => request.url.endsWith('/api/auth/refresh')).length;
+
+  test('a token expiring in 30 s: one refresh first, and all five carry the new token', async () => {
+    await saveSession({ token: 'old', refreshToken: 'r1', expiresAt: NOW + 30 });
+    fetchMock.mockImplementation(async (request) =>
+      request.url.endsWith('/api/auth/refresh') ? json(200, { token: jwt('b'), refreshToken: 'r2', expiresAt: NOW + 3600 }) : json(200, []),
+    );
+    await Promise.all(five());
+    expect(refreshes()).toBe(1);
+    expect(sent()).toHaveLength(5);
+    expect(sent().map((request) => request.headers.get('Authorization'))).toEqual(Array(5).fill(`Bearer ${jwt('b')}`));
+    expect(await loadSession()).toMatchObject({ token: jwt('b'), refreshToken: 'r2' });
+  });
+
+  test('five refused, three of them after the new token is in: one refresh, each sent once more with it', async () => {
+    await saveSession({ token: jwt('a'), refreshToken: 'r1' });
+    let newTokenSent!: () => void;
+    const newTokenInUse = new Promise<void>((resolve) => (newTokenSent = resolve));
+    let refused = 0;
+    fetchMock.mockImplementation(async (request) => {
+      if (request.url.endsWith('/api/auth/refresh')) return json(200, { token: jwt('b'), refreshToken: 'r2' });
+      if (request.headers.get('Authorization') === `Bearer ${jwt('b')}`) {
+        newTokenSent();
+        return json(200, []);
+      }
+      // Two answers come back at once; the other three only once a request has gone with the new token.
+      refused += 1;
+      if (refused > 2) await newTokenInUse;
+      return json(401, { error: 'Unauthorized' });
+    });
+    await Promise.all(five());
+    // The late ones take the token the first refresh saved: the rotated refresh token is never used twice.
+    expect(refreshes()).toBe(1);
+    const tokens = sent().map((request) => request.headers.get('Authorization'));
+    expect(tokens.filter((token) => token === `Bearer ${jwt('a')}`)).toHaveLength(5);
+    expect(tokens.filter((token) => token === `Bearer ${jwt('b')}`)).toHaveLength(5);
+  });
+
+  test('a refresh token reused after rotation: the lost answer keeps the session, the reuse logs out cleanly', async () => {
+    await saveSession({ token: 'old', refreshToken: 'r1', expiresAt: NOW + 30 });
+    const cache = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    cache.setQueryData(['me'], { id: 1, name: 'Test Customer' });
+    cache.setQueryData(['addresses'], []);
+    cache.setQueryData(['orders'], { pages: [], pageParams: [] });
+    cache.setQueryData(['my-order', '128'], { id: 128 });
+    cache.setQueryData(['product', 'red-notebook'], { id: 4 });
+    const stop = watchSession(cache);
+    try {
+      let refresh: 'lost' | 'refused' = 'lost';
+      fetchMock.mockImplementation(async (request) => {
+        if (request.url.endsWith('/api/auth/refresh')) {
+          // The server rotates r1 the first time, but that answer never reaches the phone.
+          if (refresh === 'lost') throw new TypeError('Network request failed');
+          return json(401, { message: 'Invalid refresh token' });
+        }
+        return request.headers.get('Authorization') ? json(200, []) : json(401, { error: 'Unauthorized' });
+      });
+
+      // The answer is lost: the session is kept, and the five go with the old token.
+      await Promise.all(five());
+      expect(refreshes()).toBe(1);
+      expect(sent().map((request) => request.headers.get('Authorization'))).toEqual(Array(5).fill('Bearer old'));
+      expect(sessionStatus()).toBe('signedIn');
+
+      // The next five: the old refresh token is refused, once, and the phone logs out.
+      fetchMock.mockClear();
+      refresh = 'refused';
+      const results = await Promise.allSettled(five());
+      expect(refreshes()).toBe(1);
+      expect(results.map((result) => (result.status === 'rejected' ? (result.reason as ApiError).status : 'ok'))).toEqual(Array(5).fill(401));
+      // Each sent once, with no token (the API refuses them), and nothing sent again.
+      expect(sent()).toHaveLength(5);
+      expect(sent().every((request) => request.headers.get('Authorization') === null)).toBe(true);
+      expect(await loadSession()).toBeNull();
+      expect(sessionStatus()).toBe('signedOut');
+      // Logged out cleanly: the customer's own data is forgotten, the catalog stays.
+      for (const key of [['me'], ['addresses'], ['orders'], ['my-order', '128']]) expect(cache.getQueryData(key)).toBeUndefined();
+      expect(cache.getQueryData(['product', 'red-notebook'])).toEqual({ id: 4 });
+    } finally {
+      stop();
+      cache.clear();
+    }
   });
 });

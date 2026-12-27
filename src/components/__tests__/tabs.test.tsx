@@ -1,5 +1,5 @@
 import { QueryClientProvider, onlineManager } from '@tanstack/react-query';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
 
@@ -154,4 +154,50 @@ test('the day-off dialog belongs to Home: not over the cart when the day off sta
   expect(await screen.findByTestId('closure-dialog')).toBeOnTheScreen();
   expect(screen.getByText('The shop is closed today.')).toBeOnTheScreen();
   appStore.remove('cart');
+});
+
+// The Cart tab's count (SCREENS_AND_FLOWS "Tabs"; kit.css .badge-count): the units in the cart, "99+"
+// past 99 on the badge, and the real count in the tab's label ("Cart, 120 items").
+describe('the Cart tab’s count', () => {
+  const line = (id: number) => ({ id, product_id: id, name: `Item ${id}`, price: '100' });
+  /** The figures on the Cart tab's badge, or null without one. */
+  const badge = (tab: ReturnType<typeof screen.getByRole>) => within(tab).queryByText(/^(\d+|99\+)$/)?.props.children ?? null;
+
+  beforeEach(() => appStore.remove('cart'));
+  afterEach(() => appStore.remove('cart'));
+
+  test('an empty cart: the tab reads "Cart", with no badge', async () => {
+    await renderRouter(routes, { initialUrl: '/', wrapper });
+    expect(badge(screen.getByRole('tab', { name: 'Cart' }))).toBeNull();
+  });
+
+  test('one unit: "Cart, 1 item" and 1', async () => {
+    addToCart(line(4), 1);
+    await renderRouter(routes, { initialUrl: '/', wrapper });
+    expect(String(badge(screen.getByRole('tab', { name: 'Cart, 1 item' })))).toBe('1');
+  });
+
+  test('three lines of 5 units: units, not lines ("Cart, 5 items" and 5)', async () => {
+    addToCart(line(4), 1);
+    addToCart(line(7), 2);
+    addToCart(line(9), 2);
+    await renderRouter(routes, { initialUrl: '/', wrapper });
+    expect(String(badge(screen.getByRole('tab', { name: 'Cart, 5 items' })))).toBe('5');
+  });
+
+  test('past 99: "99+" on the badge, the real count in the label', async () => {
+    addToCart(line(4), 40);
+    addToCart(line(7), 40);
+    addToCart(line(9), 40);
+    await renderRouter(routes, { initialUrl: '/', wrapper });
+    expect(badge(screen.getByRole('tab', { name: 'Cart, 120 items' }))).toBe('99+');
+  });
+
+  test('it follows the cart while the tabs show', async () => {
+    await renderRouter(routes, { initialUrl: '/', wrapper });
+    expect(badge(screen.getByRole('tab', { name: 'Cart' }))).toBeNull();
+    await act(async () => addToCart(line(4), 2));
+    expect(String(badge(screen.getByRole('tab', { name: 'Cart, 2 items' })))).toBe('2');
+    await act(async () => appStore.remove('cart'));
+  });
 });

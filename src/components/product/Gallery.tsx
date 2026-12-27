@@ -2,7 +2,9 @@
 // 1024 px, lib/product-images.ts; designs 10, 10c–10h, 10e): one square well, swiped a picture at a
 // time and stopping at the ends, the "2 / 5" counter from 2 pictures, a magnifier on each picture
 // (none on one that failed or isn't saved offline), and a tap opens the large view. The cover loads
-// first and the next one once it has; the others as they are swiped near.
+// first and the next one once it has; the others as they are swiped near. A picture that fails shows
+// its placeholder and isn't asked for again while the screen shows, even when the product's pictures
+// change order; nor is the large view's copy.
 import { Image } from 'expo-image';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
@@ -62,7 +64,12 @@ export function Gallery({ name, category, image, images }: GalleryProps) {
   const count = urls.length;
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState(0);
-  const [failed, setFailed] = useState<ReadonlySet<number>>(new Set());
+  // Pictures that failed, by their address. The pager's copy failing gives its slot and the large view
+  // the placeholder, with no zoom hint. The large view's own bigger copy failing gives the large view
+  // the placeholder only: the pager's smaller copy may still be there (offline, it can be saved while
+  // the large one isn't).
+  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  const [largeFailed, setLargeFailed] = useState<ReadonlySet<string>>(new Set());
   const [large, setLarge] = useState<number | null>(null);
   const reduceMotion = useReducedMotion();
 
@@ -72,8 +79,15 @@ export function Gallery({ name, category, image, images }: GalleryProps) {
     const index = Math.max(0, Math.min(count - 1, Math.round(event.nativeEvent.contentOffset.x / width)));
     if (index !== active) setActive(index);
   };
-  // The next picture loads once this one has.
-  const loaded = useCallback((index: number) => prefetchNextPicture(urls[index + 1], width), [urls, width]);
+  // The next picture loads once this one has, unless it has failed already.
+  const loaded = useCallback(
+    (index: number) => {
+      const next = urls[index + 1];
+      if (next && failed.has(next)) return;
+      prefetchNextPicture(next, width);
+    },
+    [failed, urls, width],
+  );
 
   if (count === 0) {
     return (
@@ -122,21 +136,24 @@ export function Gallery({ name, category, image, images }: GalleryProps) {
                 <ProductImage
                   name={name}
                   category={category}
-                  image={item}
+                  // A picture that failed isn't asked for again when its cell is drawn anew (the pager
+                  // keeps only the cells near the one in view).
+                  image={failed.has(item) ? null : item}
                   points={width}
                   iconSize={140}
                   priority={index === 0}
                   style={StyleSheet.absoluteFill}
                   onLoad={() => loaded(index)}
-                  onFailed={() => setFailed((current) => new Set(current).add(index))}
+                  onFailed={() => setFailed((current) => new Set(current).add(item))}
                 />
               </Pressable>
             )}
             // With Reduce Motion the pictures change without the sliding animation.
             decelerationRate={reduceMotion ? 'fast' : 'normal'}
+            testID="gallery-pager"
           />
         ) : null}
-        {failed.has(active) ? null : (
+        {failed.has(urls[active]) ? null : (
           <View style={styles.zoomHint} pointerEvents="none" testID="gallery-zoom-hint">
             <ZoomIn size={18} color={colors.inkSoft} strokeWidth={2} />
           </View>
@@ -149,7 +166,15 @@ export function Gallery({ name, category, image, images }: GalleryProps) {
           </View>
         ) : null}
       </View>
-      <LargeView name={name} category={category} urls={urls} index={large} failed={failed} onIndex={setLarge} />
+      <LargeView
+        name={name}
+        category={category}
+        urls={urls}
+        index={large}
+        failed={(url) => failed.has(url) || largeFailed.has(url)}
+        onFailed={(url) => setLargeFailed((current) => new Set(current).add(url))}
+        onIndex={setLarge}
+      />
     </View>
   );
 }
@@ -161,13 +186,16 @@ function LargeView({
   urls,
   index,
   failed,
+  onFailed,
   onIndex,
 }: {
   name: string;
   category?: string | null;
   urls: string[];
   index: number | null;
-  failed: ReadonlySet<number>;
+  /** Whether a picture shows its placeholder here (its pager copy or its large copy failed). */
+  failed: (url: string) => boolean;
+  onFailed: (url: string) => void;
   onIndex: (index: number | null) => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -195,7 +223,8 @@ function LargeView({
             category={category}
             url={urls[index]}
             label={title}
-            failed={failed.has(index)}
+            failed={failed(urls[index])}
+            onFailed={() => onFailed(urls[index])}
             onSwipe={count > 1 ? (direction) => (direction === 'next' ? next() : previous()) : undefined}
           />
           {count > 1 ? (
@@ -224,6 +253,7 @@ function ZoomFrame({
   url,
   label,
   failed,
+  onFailed,
   onSwipe,
 }: {
   name: string;
@@ -231,6 +261,8 @@ function ZoomFrame({
   url: string;
   label: string;
   failed: boolean;
+  /** The large copy couldn't be had (a deleted file, or not saved offline). */
+  onFailed: () => void;
   onSwipe?: (direction: 'next' | 'previous') => void;
 }) {
   const { width: screenWidth } = useWindowDimensions();
@@ -328,6 +360,7 @@ function ZoomFrame({
               contentFit="contain"
               cachePolicy="memory-disk"
               recyclingKey={url}
+              onError={onFailed}
               accessible={false}
             />
           )}

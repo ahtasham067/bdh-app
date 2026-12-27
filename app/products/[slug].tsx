@@ -81,6 +81,9 @@ function Description({ text }: { text: string }) {
 
 function Related({ product }: { product: CatalogProduct }) {
   const related = useRelated(product.id);
+  // Offline with no related list saved (one is kept 3 days, its product 7): no section, rather than
+  // cards that wait for the connection. It comes back with the connection.
+  if (related.isPending && related.isPaused) return null;
   if (related.isPending) {
     return (
       <View style={styles.section}>

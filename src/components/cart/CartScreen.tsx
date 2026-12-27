@@ -97,10 +97,10 @@ export function CartScreen() {
   const plusDelivery = !quote || quote.deliveryCharges === null;
   const total = quote ? (quote.total ?? quote.subtotal) : subtotal;
 
-  // Said to VoiceOver and TalkBack as they appear or change (src/a11y). They vanish while the quote is
-  // fetched again (`quote` is undefined while the lines differ from the quoted ones), so they are held
-  // meanwhile: one back unchanged isn't said again.
-  const quoting = quoteQuery.isFetching;
+  // Said to VoiceOver and TalkBack as they appear or change (src/a11y). They vanish until the next quote
+  // (`quote` is undefined while the lines differ from the quoted ones: through the 250 ms wait before
+  // it is asked for, then its fetch), so they are held meanwhile: one back unchanged isn't said again.
+  const quoting = online && lines.length > 0 && !quoteQuery.isError && (quoteQuery.isFetching || !quote);
   const attention =
     problemCount === 1
       ? 'One item needs your attention before checkout. Please see the item above.'

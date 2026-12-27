@@ -11,6 +11,8 @@ import { CONTACT_FAQ_IDS, faqEntries, faqText } from '@/lib/faq';
 import { DEFAULT_STORE_HOURS, hoursNote, hoursRows } from '@/lib/store-hours';
 import { outletAddress, STORE_CONTACT, STORE_OUTLETS } from '@/lib/store-contact';
 import { HELP_PAGES, SITE_PAGES } from '@/navigation/links';
+import { OFFLINE_MESSAGE } from '@/offline/reachability';
+import { settleAnnouncements, watchAnnouncements } from '@/test/announce';
 import { renderWithProviders, reply, serveApi, servedRequests } from '@/test/render';
 
 jest.mock('expo-router', () => ({
@@ -32,6 +34,7 @@ afterEach(async () => {
 });
 
 describe('Contact us', () => {
+  const said = watchAnnouncements();
   const fill = async () => {
     await userEvent.type(screen.getByLabelText('Name, required'), 'Ali Raza');
     await userEvent.type(screen.getByLabelText('Email, required'), 'ali@example.com');
@@ -47,6 +50,8 @@ describe('Contact us', () => {
     await act(async () => onlineManager.setOnline(false));
     expect(screen.getByText(OFFLINE_NOTHING)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled();
+    await settleAnnouncements();
+    expect(said()).toEqual([`${OFFLINE_MESSAGE}. ${OFFLINE_NOTHING}`]);
     await act(async () => onlineManager.setOnline(true));
     expect(screen.queryByText(OFFLINE_NOTHING)).toBeNull();
   });
@@ -58,6 +63,8 @@ describe('Contact us', () => {
     await fill();
     await userEvent.press(screen.getByRole('button', { name: 'Send message' }));
     expect(await screen.findByText('Your message has been sent successfully!')).toBeOnTheScreen();
+    await settleAnnouncements();
+    expect(said()).toEqual(['Your message has been sent successfully!']);
     expect(servedRequests().find((request) => request.method === 'POST' && request.url.pathname === '/api/contact')?.body).toEqual({
       name: 'Ali Raza',
       email: 'ali@example.com',

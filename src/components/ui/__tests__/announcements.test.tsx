@@ -15,8 +15,8 @@ const said = watchAnnouncements();
 
 /** Every host in the tree with an Android live region. */
 function liveRegions(): string[] {
-  return screen.root
-    .queryAll((node) => typeof node.type === 'string' && node.props.accessibilityLiveRegion != null)
+  return screen
+    .root!.queryAll((node) => typeof node.type === 'string' && node.props.accessibilityLiveRegion != null)
     .map((node) => String(node.props.accessibilityLabel ?? node.type));
 }
 

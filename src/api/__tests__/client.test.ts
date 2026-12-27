@@ -190,37 +190,40 @@ describe('five requests at once', () => {
     cache.setQueryData(['my-order', '128'], { id: 128 });
     cache.setQueryData(['product', 'red-notebook'], { id: 4 });
     const stop = watchSession(cache);
-    let refresh: 'lost' | 'refused' = 'lost';
-    fetchMock.mockImplementation(async (request) => {
-      if (request.url.endsWith('/api/auth/refresh')) {
-        // The server rotates r1 the first time, but that answer never reaches the phone.
-        if (refresh === 'lost') throw new TypeError('Network request failed');
-        return json(401, { message: 'Invalid refresh token' });
-      }
-      return request.headers.get('Authorization') ? json(200, []) : json(401, { error: 'Unauthorized' });
-    });
+    try {
+      let refresh: 'lost' | 'refused' = 'lost';
+      fetchMock.mockImplementation(async (request) => {
+        if (request.url.endsWith('/api/auth/refresh')) {
+          // The server rotates r1 the first time, but that answer never reaches the phone.
+          if (refresh === 'lost') throw new TypeError('Network request failed');
+          return json(401, { message: 'Invalid refresh token' });
+        }
+        return request.headers.get('Authorization') ? json(200, []) : json(401, { error: 'Unauthorized' });
+      });
 
-    // The answer is lost: the session is kept, and the five go with the old token.
-    await Promise.all(five());
-    expect(refreshes()).toBe(1);
-    expect(sent().map((request) => request.headers.get('Authorization'))).toEqual(Array(5).fill('Bearer old'));
-    expect(sessionStatus()).toBe('signedIn');
+      // The answer is lost: the session is kept, and the five go with the old token.
+      await Promise.all(five());
+      expect(refreshes()).toBe(1);
+      expect(sent().map((request) => request.headers.get('Authorization'))).toEqual(Array(5).fill('Bearer old'));
+      expect(sessionStatus()).toBe('signedIn');
 
-    // The next five: the old refresh token is refused, once, and the phone logs out.
-    fetchMock.mockClear();
-    refresh = 'refused';
-    const results = await Promise.allSettled(five());
-    expect(refreshes()).toBe(1);
-    expect(results.map((result) => (result.status === 'rejected' ? (result.reason as ApiError).status : 'ok'))).toEqual(Array(5).fill(401));
-    // Each sent once, with no token (the API refuses them), and nothing sent again.
-    expect(sent()).toHaveLength(5);
-    expect(sent().every((request) => request.headers.get('Authorization') === null)).toBe(true);
-    expect(await loadSession()).toBeNull();
-    expect(sessionStatus()).toBe('signedOut');
-    // Logged out cleanly: the customer's own data is forgotten, the catalog stays.
-    for (const key of [['me'], ['addresses'], ['orders'], ['my-order', '128']]) expect(cache.getQueryData(key)).toBeUndefined();
-    expect(cache.getQueryData(['product', 'red-notebook'])).toEqual({ id: 4 });
-    stop();
-    cache.clear();
+      // The next five: the old refresh token is refused, once, and the phone logs out.
+      fetchMock.mockClear();
+      refresh = 'refused';
+      const results = await Promise.allSettled(five());
+      expect(refreshes()).toBe(1);
+      expect(results.map((result) => (result.status === 'rejected' ? (result.reason as ApiError).status : 'ok'))).toEqual(Array(5).fill(401));
+      // Each sent once, with no token (the API refuses them), and nothing sent again.
+      expect(sent()).toHaveLength(5);
+      expect(sent().every((request) => request.headers.get('Authorization') === null)).toBe(true);
+      expect(await loadSession()).toBeNull();
+      expect(sessionStatus()).toBe('signedOut');
+      // Logged out cleanly: the customer's own data is forgotten, the catalog stays.
+      for (const key of [['me'], ['addresses'], ['orders'], ['my-order', '128']]) expect(cache.getQueryData(key)).toBeUndefined();
+      expect(cache.getQueryData(['product', 'red-notebook'])).toEqual({ id: 4 });
+    } finally {
+      stop();
+      cache.clear();
+    }
   });
 });

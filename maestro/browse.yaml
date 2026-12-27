@@ -52,6 +52,9 @@ tags:
     visible:
       id: screen-products
     timeout: 30000
-- extendedWaitUntil:
-    visible: Blue Ball Pen
+# Newest first, Blue Ball Pen is the 4th "pen".
+- scrollUntilVisible:
+    element:
+      text: Blue Ball Pen
+    direction: DOWN
     timeout: 30000

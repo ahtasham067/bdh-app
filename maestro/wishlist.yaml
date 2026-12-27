@@ -1,5 +1,5 @@
 # The wishlist (TEST_PLAN "wishlist", the app's part): a card's heart on Home, the header's count,
-# the wishlist lists the product, Remove takes it off. Undo, a link inside the notice's sentence, is
+# the wishlist lists the product (online, as its list card), Remove takes it off. Undo, a link inside the notice's sentence, is
 # not its own element on Android, so it is tested in Jest (WishlistScreen.test.tsx).
 appId: pk.bdh.app
 name: Wishlist
@@ -22,10 +22,10 @@ tags:
       id: screen-wishlist
     timeout: 10000
 - assertVisible:
-    id: wishlist-saved-1
+    id: product-row-1
 - tapOn: Remove Blue Ball Pen from wishlist
 - extendedWaitUntil:
     visible: Your wishlist is empty
     timeout: 10000
 - assertNotVisible:
-    id: wishlist-saved-1
+    id: product-row-1

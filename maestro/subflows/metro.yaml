@@ -1,9 +1,11 @@
 # A development build starts in Expo's launcher: it opens the JavaScript from Metro (METRO_URL).
-# A release-like build (METRO_URL empty) has its JavaScript inside, so nothing happens.
+# A release-like build (no METRO_URL) has its JavaScript inside, so nothing happens. The other parameters
+# are the ones Expo's docs give for automation (development-workflows, "Deep linking to an update's URL"):
+# no onboarding screen, no floating button over the app, no launch of the last project on its own.
 appId: pk.bdh.app
 ---
 - runFlow:
     when:
       true: ${typeof METRO_URL === 'string' && METRO_URL.length > 0}
     commands:
-      - openLink: exp+bdh-app://?__expo_url=${encodeURIComponent(METRO_URL)}
+      - openLink: exp+bdh-app://?__expo_url=${encodeURIComponent(METRO_URL)}&__expo_disable_onboarding=1&__expo_disable_fab=1&__expo_disable_auto_launch=1

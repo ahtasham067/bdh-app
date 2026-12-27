@@ -1,5 +1,6 @@
 # Maestro's workspace settings, for `maestro test maestro/`: the flows at the top of this folder (not
-# subflows/), without the ones that change the test stack's data or turn airplane mode on.
+# subflows/), without the ones that change the test stack's data, turn airplane mode on or need Metro's
+# address (smoke-dev: npm run e2e:smoke:dev).
 # npm run e2e:flows runs the stack's flows one by one instead, with the stack reset before each
 # (README "Maestro flows").
 flows:
@@ -7,3 +8,4 @@ flows:
 excludeTags:
   - writes
   - offline
+  - smoke-dev

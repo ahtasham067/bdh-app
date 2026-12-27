@@ -8,5 +8,5 @@ tags:
 ---
 - launchApp:
     clearState: true
-- openLink: exp+bdh-app://?__expo_url=${encodeURIComponent(METRO_URL)}
+- openLink: exp+bdh-app://?__expo_url=${encodeURIComponent(METRO_URL)}&__expo_disable_onboarding=1&__expo_disable_fab=1&__expo_disable_auto_launch=1
 - runFlow: subflows/tabs.yaml

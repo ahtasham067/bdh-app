@@ -1,12 +1,14 @@
 # Checkout offline (TEST_PLAN "Offline checkout"), Android only: with airplane mode on the cart
 # can't go on to checkout and says why; back online it checks the prices again and can; on the
 # checkout screen, offline again, Place order is off with the same words.
-# Needs an emulator, or a cable with adb reverse (see offline-browse.yaml).
+# Needs an Android emulator with the `e2e` build (see offline-browse.yaml).
 appId: pk.bdh.app
 name: Offline checkout
 tags:
   - stack
   - offline
+onFlowStart:
+  - runFlow: subflows/online.yaml
 onFlowComplete:
   - runFlow: subflows/online.yaml
 ---

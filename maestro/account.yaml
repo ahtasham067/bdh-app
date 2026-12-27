@@ -81,7 +81,7 @@ tags:
 - tapOn:
     id: login-submit
 - extendedWaitUntil:
-    visible: Invalid email/phone number or password
+    visible: 'Invalid email/phone number or password\.'
     timeout: 30000
 - tapOn:
     id: login-password

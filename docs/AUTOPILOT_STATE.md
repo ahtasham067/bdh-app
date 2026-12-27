@@ -60,4 +60,4 @@ The parity audit (2026-12-13, four independent reviews of the app against the we
 
 ## Next action
 
-A8b (`feature/test-gaps`, plan `docs/plans/test-gaps.md`): plan reviewed and revised; next the implementation, code review, pull request and merge. It covers the rest of the tests TEST_PLAN asks for, with the fixes they need. Then A8c (the announcements: the error notice's alert, which the A8a review found, and the places the A8b plan review listed), then A9 (Maestro flows).
+A8b (`feature/test-gaps`, plan `docs/plans/test-gaps.md`): plan reviewed and revised, built, code-reviewed and fixed; next the pull request, its checks and the merge. It covers the rest of the tests TEST_PLAN asks for, with the fixes they need. Then A8c (the announcements: the error notice's alert, which the A8a review found, and the places the A8b plan review listed), then A9 (Maestro flows).

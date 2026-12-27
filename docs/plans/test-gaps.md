@@ -35,7 +35,7 @@ Each item names its source and what is already tested. The device-only checks ar
 
 - **When it writes.** The persister (`@tanstack/query-sync-storage-persister`) uses a trailing throttle. It writes 1 s after the first unsaved change, with the latest snapshot. Its throttle state lives in the module's one `persister`. So if a test clears its pending timer, nothing is written again in that file. Write errors are swallowed.
 - **Reading it back.** `persistQueryClientRestore` checks only the saved timestamp (30 days) and the buster (`CACHE_SCHEMA_VERSION`). `hydrate` has no age check, and `prune` runs only when the cache is written. So today a cache left unused for 29 days comes back whole: products kept "7 days" and featured kept "3 days" alike.
-- **Where it is stored.** The `query-cache` store is private to `queryClient.ts`. A second `createStore('query-cache')` in a test sees nothing, because the MMKV stand-in in `jest.setup.ts` makes a new map for each instance. The tests measure what was written through `persister.restoreClient()`. A JSON round trip of that gives the same bytes.
+- **Where it is stored.** The `query-cache` store is private to `queryClient.ts`. A second `createStore('query-cache')` in a test sees nothing, because the MMKV stand-in in `jest.setup.ts` makes a new map for each instance. The tests read the text from the store itself, through a mock of `createStore` that records the stores it makes. Reading it through `persister.restoreClient()` would prune it again.
 - **What is cleared.** `clearPictureCache` empties expo-image's disk cache only. Its memory cache is empty at launch anyway.
 - **The sizes.** A realistic product is about 3 KB: the API's shape, 5 Cloudinary URLs, a 600-character description, 3 sizes and 5 colours. So 250 of them save about 690 KB, and the 200-product cap evicts, not the 5 MB cap. With an 8-card related list for each product, the total is about 2 MB.
 - **Related lists.** They aren't tied to their product today:
@@ -52,7 +52,8 @@ Each item names its source and what is already tested. The device-only checks ar
 - **The cap without re-encoding.** `serializeWithinCap` measures each query once, then works out the size of the text as queries leave:
   - the size is the empty cache, plus each query, plus one comma between two;
   - it encodes the result once, and checks that result's real size;
-  - if the check fails, which should never happen, it falls back to removing one query at a time.
+  - if the check fails, which should never happen, each later step is measured the same way.
+- **Related products offline.** With keep times applied on reading, a product viewed 3 to 7 days ago comes back without its related list. Opened offline, its related section is left out, rather than skeleton cards that wait for the connection. The section comes back with the connection.
 
 **New tests** (a new file, `src/offline/__tests__/cacheAtSize.test.ts`). They go through the app's real path:
 
@@ -121,8 +122,9 @@ Products are opened one minute apart, so all of them are within their keep time 
 
 **Fixes** (`src/components/product/Gallery.tsx`):
 
-- **The gallery remembers its failed pictures.** A failed slot gets `image={null}` (`failed.has(index)`), so a remounted cell shows the placeholder without asking again.
-- **The large view's picture shows the placeholder when it fails.** It doesn't mark the pager's slot as failed: the pager's own copy may still be there (offline, the smaller copy can be saved while the large one isn't).
+- **The gallery remembers its failed pictures by their address.** A failed picture's slot gets `image={null}`, so a remounted cell shows the placeholder without asking again. Kept by address, a failure stays with its picture when a refresh brings the pictures in another order (a new cover) or one fewer.
+- **The large view's picture shows the placeholder when it fails, and is remembered too.** Its failure doesn't mark the pager's slot: the pager's own copy may still be there (offline, the smaller copy can be saved while the large one isn't).
+- **No fetching ahead of a failed picture.** The next picture is prefetched once one has loaded, but not once it has failed.
 
 **New tests:**
 
@@ -141,7 +143,9 @@ Products are opened one minute apart, so all of them are within their keep time 
   - back on picture 1, the hint is there again;
   - the large view shows the placeholder in picture 2's place;
   - a swipe to picture 5 and back: picture 2 isn't asked for again;
-  - the large copy of a picture the pager never drew (Previous from 1 to 5) fails: the large view shows the placeholder, and the pager's slot isn't marked;
+  - the large copy of a picture the pager never drew (Previous from 1 to 5) fails: the large view shows the placeholder, it isn't asked for again (another picture and back, or the large view opened again), and the pager's slot isn't marked;
+  - a new cover, then a picture deleted: a failure stays with its picture, not its place;
+  - the next picture isn't fetched ahead once it has failed;
   - no Sentry call.
 
 **Test mechanics:**
@@ -289,3 +293,54 @@ The independent review found 3 must-fix, 11 should-fix and 8 nits. All are folde
 - resetting the Reduce Motion mock;
 - the cart reset between badge tests;
 - the purchase picker's repeated message and the Notice's props, moved to A8c.
+
+## As built
+
+Built as planned, in six commits after the plan, then six more for the code review:
+
+1. **The tab badge** (`tabs.test.tsx`, 5 tests).
+2. **Five requests at once** (`client.test.ts`, 3 tests).
+3. **No long real timers left when a file ends:**
+   - `kv.test.ts` on fake timers, with 2 new tests of the store's retry;
+   - fake timers for `ProductList.test.tsx`'s 60 s retry;
+   - held answers given at the end in `shopProducts.test.tsx` and `CartScreen.test.tsx`.
+4. **A failed picture.**
+   - The gallery remembers its failed pictures, and the large view shows the placeholder when its own copy fails.
+   - Tests: `ProductImage.test.tsx` (3 tests), and gallery tests in `productScreen.test.tsx`.
+5. **Reduce Motion** (2 tests).
+6. **The saved cache:**
+   - keep times count when it is read back;
+   - related lists are saved and dropped with their product;
+   - the 5 MB cap works without re-encoding.
+   - Tests: `cacheAtSize.test.ts` (7 tests), and a `prune` test in `queryClient.test.ts`.
+
+**What the tests found while they were written:**
+
+- **The stale-token check.** All five refusals came back before the refresh ended, so the five-request test passed without `refreshSession`'s stale-token check. Three of the refusals now come back after the new token is in.
+- **The cap's size arithmetic.** A coarse sweep of caps stepped over arithmetic errors of a few bytes. The sweep now tests each size the cap can give, and one byte under it, and counts the whole-cache encodes.
+- **The cost of the cap.** On a cache of 200 products with 30 KB descriptions, their related lists and 20 lists, the new cap takes 143 ms on this machine. The loop it replaces took 2,012 ms. That loop also kept 32 related lists whose products were gone.
+
+**Mutation checks:** 54 mutations, 53 caught.
+
+- the gallery and the pictures: 16;
+- related products offline: 2;
+- Reduce Motion: 2;
+- the tab badge: 6;
+- the refresh: 8;
+- the store's retry: 3;
+- the saved cache: 17.
+
+The survivor is an equivalent mutant: removing the cap's exact size check changes nothing while the arithmetic is right. The check is a safety net. With the arithmetic broken on purpose, the check still gives the right text, and the encode count catches the break.
+
+## Code review
+
+The independent review of the diff found no must-fix, 4 should-fix and 4 nits. All are fixed, each with a test that fails without the fix where it changes behaviour:
+
+- **Failures kept by place.** The gallery kept failed pictures by their place, so a refresh that changed the cover or deleted a picture hid a good picture and asked for the broken one again. Failures are now kept by address.
+- **A failed large copy asked for again.** It was asked for again on each opening and each change of picture. It is now remembered by address in the gallery.
+- **Fetching ahead of a failed picture.** The next picture was fetched ahead again after it had failed. It no longer is.
+- **The size tests read the pruned copy.** They read the cache back through `restoreClient`, which prunes it again, so a cap without `prune` passed. They now read the text as saved.
+- **The cap's exact-check flag** never changed anything. It is gone, and the comment says what the check does.
+- **Related products offline.** With keep times applied on reading, a product viewed 3 to 7 days ago showed related skeleton cards for as long as the phone was offline. The section is now left out until the connection is back.
+- **The rotation test's watcher** is let go in a `finally`.
+- **Two stale texts:** a test comment, and the state file's next action.

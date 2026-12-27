@@ -98,3 +98,60 @@ Reading the app's code against those words found three gaps.
   tests fail.
 - No device and no DSN here: nothing is sent to Sentry. The scrubbers are tested on event objects shaped like
   the SDK's (`@sentry/core` `fetch.js`).
+
+## Plan review
+
+An independent review (read-only, against the code and the SDK's source in `node_modules`) confirmed the three
+gaps. It found 2 must-fix and 5 should-fix items, plus nits. All are folded in below. Where this section and
+"Changes" differ, this section wins.
+
+- **Must-fix:**
+  - **Touch breadcrumbs carry on-screen text.** `Sentry.wrap` wraps the app in `TouchEventBoundary` with
+    `extractTextFromChildren: true` (`touchevents.js` defaults). Each touch records `Touch event within
+element: <label>`, and `data.path[].label`. The label is the `sentry-label`, the accessibility label, the
+    test id or up to 64 characters of the touched element's text, such as the name on an address card.
+    Rage taps (`ui.multiClick`) record the same, plus a `node`. Fix:
+    - `Sentry.wrap(component, { touchEventBoundaryProps: { extractTextFromChildren: false } })`;
+    - `scrubBreadcrumb` rewrites `touch` and `ui.multiClick` breadcrumbs. The message names only the touched
+      component (its name and file, as the SDK writes it without a label). The path keeps each entry's
+      `name`, `element` and `file`, without its `label`. A rage tap keeps `clickCount` and `route`, without
+      its `node`.
+  - **"About 1 in 10 uses" is not what `tracesSampleRate: 0.1` does.** Each screen and the app start begin
+    a new trace with its own random draw, so a use with 7 screens sends timing about half the time. Fix:
+    the decision is made once per launch: `tracesSampler: () => (traced ? 1 : 0)`, with `traced` drawn when
+    Sentry starts. The policy's words then hold.
+- **Should-fix:**
+  - **Native crashes never pass the JS hooks.** The SDK strips `beforeSend`, `beforeSendTransaction` and
+    `beforeBreadcrumb` before starting the native SDK. A native crash carries the native scope: the JS
+    breadcrumbs (already scrubbed, as they are synced after `beforeBreadcrumb`), native breadcrumbs, tags
+    and the installation id. Recorded under "Not changed". The owner's Sentry settings (the data scrubber,
+    the default scrubbers, "Prevent Storing of IP Addresses", the additional sensitive fields) are what
+    covers them. `docs/YOU_MUST_DO.md` lists all four, as the spec's YOU_MUST_DO §6 does. The comment in
+    `sentry.ts` points to the spec's file.
+  - **`http.query` and `http.fragment` are dropped everywhere** (in `scrubValue`), not only in span data:
+    iOS network breadcrumbs are merged into JS events.
+  - **The `trace` context isn't just ids.** `contexts.trace.data` holds the root span's attributes. It goes
+    through the same scrubber in errors and transactions.
+  - **"Guests have no user" is wrong.** The SDK copies the native user (Sentry's installation id on iOS;
+    probably on Android too, unverified here) into every event. The existing test's name changes.
+  - **Store forms:**
+    - Play's "Device or other IDs" is collected automatically for everyone (Sentry's installation id),
+      not only with notifications on;
+    - App Store adds "Other Diagnostic Data" (session health, device context), not linked;
+    - "Not linked" holds only once the touch labels are gone and nothing calls `setUser`;
+    - the reasoning behind "Device ID: not collected" on Apple next to "Device or other IDs" on Play goes
+      into the doc;
+    - whether to declare Device ID on Apple anyway (not linked) is the owner's call.
+- **Nits:**
+  - **Trace headers:** `tracePropagationTargets: []`. The website doesn't trace, so no API call needs the
+    `sentry-trace` and `baggage` headers.
+  - **Tests and checks:**
+    - the source scan catches any `setUser(` and an `initialScope`;
+    - the new tests cover the touch and rage-tap scrubbing, the per-launch sampler, `http.query` in
+      breadcrumbs, `contexts.trace.data`, and that `traceLifecycle` (span streaming) is not set;
+    - the mutation check covers the touch scrubbing and the sampler too.
+  - **README:**
+    - "10% of sessions" (line 609) follows the new sampler;
+    - the manual check (line 539) adds: touch your name and address on Order and Account, then read the
+      touch breadcrumbs.
+  - **YOU_MUST_DO.md:43:** the policy item is done.

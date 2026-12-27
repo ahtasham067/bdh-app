@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/react-native';
 import { onlineManager } from '@tanstack/react-query';
-import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import { Image } from 'expo-image';
 import { Pressable, Share, StyleSheet, Text } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -427,13 +427,46 @@ describe('the product screen while loading, failing and offline', () => {
   });
 
   test('offline with the product saved: it shows, and Add to cart works', async () => {
-    const urls = serveApi({ [BY_SLUG]: notebook });
+    const urls = serveApi({ [BY_SLUG]: notebook, '/api/products/2/related': { data: [pencil] } });
     await act(async () => onlineManager.setOnline(false));
     await renderWithProviders(<ProductScreen />, savedNotebook());
     expect(screen.getAllByRole('header', { name: 'Red Notebook' })).toHaveLength(2);
     await userEvent.press(screen.getByTestId('add-to-cart'));
     expect(readCart()).toEqual([expect.objectContaining({ id: notebook.id, quantity: 1 })]);
     expect(asked(urls)).toBe(0);
+    // Its related list isn't saved (kept 3 days, the product 7): no section, no cards waiting.
+    expect(screen.queryByText('Related products')).toBeNull();
+    expect(screen.queryByText('No related products found.')).toBeNull();
+    // Back online, the related products come.
+    await act(async () => onlineManager.setOnline(true));
+    expect(await screen.findByTestId('related-products')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('related-products')).getByText(pencil.name)).toBeOnTheScreen();
+  });
+
+  test('online, the related products on their way: the section with skeleton cards, then the cards', async () => {
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    serveApi({
+      [BY_SLUG]: notebook,
+      '/api/products/2/related': async () => {
+        await held;
+        return { data: [pencil] };
+      },
+    });
+    await renderWithProviders(<ProductScreen />, savedNotebook());
+    expect(await screen.findByText('Related products')).toBeOnTheScreen();
+    expect(screen.queryByTestId('related-products')).toBeNull();
+    await act(async () => answer());
+    expect(within(await screen.findByTestId('related-products')).getByText(pencil.name)).toBeOnTheScreen();
+  });
+
+  test('offline with the product and its related list saved: both show', async () => {
+    serveApi({ [BY_SLUG]: notebook });
+    await act(async () => onlineManager.setOnline(false));
+    const client = savedNotebook();
+    client.setQueryData(queryKeys.related(notebook.id), [pencil]);
+    await renderWithProviders(<ProductScreen />, client);
+    expect(within(screen.getByTestId('related-products')).getByText(pencil.name)).toBeOnTheScreen();
   });
 
   test('a saved product deleted since: its refresh answers 404, so Product not found (no gallery, no name)', async () => {

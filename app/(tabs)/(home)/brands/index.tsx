@@ -15,6 +15,7 @@ import { Screen } from '@/components/Screen';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { MIN_TARGET } from '@/components/ui/target';
 import { LoadError, OfflineNothing } from '@/components/ui/States';
+import { BRAND } from '@/lib/brand';
 import { brandPath, type BrandSummary } from '@/lib/brands';
 import { useOnline } from '@/offline/network';
 import { font } from '@/theme/fonts';
@@ -70,6 +71,8 @@ export default function BrandsScreen() {
           <RefreshControl refreshing={brands.isRefetching} onRefresh={() => void brands.refetch()} tintColor={colors.navy} colors={[colors.navy]} />
         }
       >
+        {/* The website's lead (app/brands/client.tsx); the header keeps the screen's name. */}
+        <Text style={[type.body, styles.soft]}>{`The brands ${BRAND.name} sells. Open one to see its products by category.`}</Text>
         {brands.isPending && online ? (
           <View style={styles.grid}>
             {[0, 1, 2, 3].map((index) => (
@@ -104,6 +107,7 @@ export default function BrandsScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingTop: 12, paddingBottom: 24, gap: 12 },
+  soft: { color: colors.inkSoft },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   cell: { width: '48.5%', flexGrow: 1, maxWidth: '50%' },
   tile: { alignItems: 'center', gap: 8, minHeight: MIN_TARGET, backgroundColor: colors.surface, borderRadius: 22, padding: 14 },

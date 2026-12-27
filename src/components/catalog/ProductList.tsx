@@ -25,6 +25,7 @@ import { ViewToggle } from '@/components/product/ViewToggle';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
 import { ActiveFilterChip, Chip } from '@/components/ui/Chip';
+import { useDelayedFlag } from '@/components/ui/delayed';
 import { Notice } from '@/components/ui/Notice';
 import { SearchField } from '@/components/ui/SearchField';
 import type { SheetHandle } from '@/components/ui/Sheet';
@@ -46,6 +47,7 @@ export type ListPage = { kind: 'all' } | { kind: 'category'; category: Category 
 type Params = { search?: string; brand?: string; category?: string; sort?: string; min?: string; max?: string };
 
 const LOAD_PRODUCTS = { action: 'load the products' };
+const NEXT_PAGE_SPINNER_MS = 300;
 
 /** The empty list's words (products-client.tsx emptyMessage). */
 export function emptyMessage({
@@ -191,7 +193,8 @@ export function ProductList({ page }: { page: ListPage }) {
     { enabled: !checking },
   );
   const products: CatalogProduct[] = list.data?.pages.flatMap((entry) => entry.products) ?? [];
-  const total = list.data?.pages[0]?.pagination.totalCount ?? products.length;
+  // The next page's spinner only if it takes over 300 ms (NON_FUNCTIONAL "Lists").
+  const slowNextPage = useDelayedFlag(list.isFetchingNextPage, NEXT_PAGE_SPINNER_MS);
 
   // A search that names a brand: its page and its categories.
   const namedBrands = useBrandSearch(search, page.kind !== 'brand' && search.length >= 2).data ?? [];
@@ -242,7 +245,7 @@ export function ProductList({ page }: { page: ListPage }) {
     page.kind === 'brand'
       ? undefined
       : [
-          { key: 'all', label: 'All', selected: category === null, onPress: () => goCategory(null) },
+          { key: 'all', label: 'All products', selected: category === null, onPress: () => goCategory(null) },
           ...(categories.data ?? []).map((entry) => ({
             key: categoryKey(entry),
             label: entry.name,
@@ -264,10 +267,17 @@ export function ProductList({ page }: { page: ListPage }) {
           })),
         ];
 
+  // The headers keep the screen names (the designs, the website's breadcrumbs); the leads are the website's.
   const title = page.kind === 'brand' ? page.brand.name : page.kind === 'category' ? page.category.name : 'Products';
-  const sub = page.kind === 'brand' && list.data ? `${total} ${total === 1 ? 'product' : 'products'}` : undefined;
+  // The brand's own total (the sum of its categories, the website's brandTotal), whatever is picked below.
+  const brandTotal = brandCategories.reduce((sum, entry) => sum + entry.productCount, 0);
+  const sub = page.kind === 'brand' && brandTotal > 0 ? `${brandTotal} ${brandTotal === 1 ? 'product' : 'products'}` : undefined;
   const lead =
-    page.kind === 'category' ? page.category.description?.trim() || `Browse ${page.category.name.toLowerCase()} at ${BRAND.name}, Sahiwal.` : undefined;
+    page.kind === 'category'
+      ? page.category.description?.trim() || `Browse ${page.category.name.toLowerCase()} at ${BRAND.name}, Sahiwal.`
+      : page.kind === 'brand'
+        ? page.brand.description?.trim() || `${page.brand.name} products at ${BRAND.name}, Sahiwal, by category.`
+        : 'Browse our full range of quality stationery and general store items. Find everything you need for your home, office and school.';
   const sortLabel = LISTING_SORTS.find((entry) => entry.value === sort)?.label ?? LISTING_SORTS[0].label;
   const openFilters = () => {
     setFiltersOpen(true);
@@ -277,15 +287,22 @@ export function ProductList({ page }: { page: ListPage }) {
   const header = (
     <View style={styles.tools}>
       {lead ? <Text style={[type.body, styles.soft]}>{lead}</Text> : null}
-      {page.kind === 'brand' && brandCategories.length > 0 ? (
-        <View style={styles.chipRow}>
-          {[
-            { name: null as string | null, label: `All in ${page.brand.name}`, count: undefined as number | undefined },
-            ...brandCategories.map((entry) => ({ name: entry.name as string | null, label: entry.name, count: entry.productCount })),
-          ].map((entry) => (
-            <Chip key={entry.label} label={entry.label} count={entry.count} selected={category === entry.name} onPress={() => goCategory(entry.name)} />
-          ))}
-        </View>
+      {page.kind === 'brand' ? (
+        <>
+          <Text style={styles.heading} accessibilityRole="header">
+            {brandCategories.length > 0 ? `${page.brand.name} by category` : `No ${page.brand.name} products on sale right now`}
+          </Text>
+          {brandCategories.length > 0 ? (
+            <View style={styles.chipRow}>
+              {[
+                { name: null as string | null, label: 'All categories', count: brandTotal },
+                ...brandCategories.map((entry) => ({ name: entry.name as string | null, label: entry.name, count: entry.productCount })),
+              ].map((entry) => (
+                <Chip key={entry.label} label={entry.label} count={entry.count} selected={category === entry.name} onPress={() => goCategory(entry.name)} />
+              ))}
+            </View>
+          ) : null}
+        </>
       ) : null}
       <View style={styles.toolRow}>
         <Pressable
@@ -311,7 +328,10 @@ export function ProductList({ page }: { page: ListPage }) {
         <ViewToggle view={view} onChange={setView} />
       </View>
       {missingCategory ? <Notice tone="info">{`The category “${missingCategory}” is no longer available. Showing all products.`}</Notice> : null}
-      {list.data ? <Text style={[type.small, styles.muted]}>{`${total} ${total === 1 ? 'product' : 'products'}`}</Text> : null}
+      {/* The products shown so far, once this list's own answer is in (the website shows it when not loading). */}
+      {products.length > 0 && !list.isPlaceholderData ? (
+        <Text style={[type.small, styles.muted]}>{`Showing ${products.length} ${products.length === 1 ? 'product' : 'products'}`}</Text>
+      ) : null}
       {active.length > 0 ? (
         <View style={styles.chipRow} accessibilityLabel="Active filters">
           {active.map((filter) => (
@@ -383,12 +403,14 @@ export function ProductList({ page }: { page: ListPage }) {
     );
   }
 
+  // A next page that failed waits for Try again (the website's "Show more products" asks again), so a
+  // failing server isn't asked over and over by the list's end.
   const footer = list.isFetchingNextPage ? (
-    <ActivityIndicator color={colors.navy} style={styles.footer} />
+    slowNextPage ? (
+      <ActivityIndicator color={colors.navy} style={styles.footer} accessibilityLabel="Loading more products" testID="list-next-page" />
+    ) : null
   ) : list.isFetchNextPageError ? (
-    <Notice tone="error" style={styles.footer}>
-      {userMessage(list.error, { action: 'load more products' })}
-    </Notice>
+    <LoadError message={userMessage(list.error, { action: 'load more products' })} onRetry={() => void list.fetchNextPage()} style={styles.footer} />
   ) : list.hasNextPage && !online ? (
     <Text style={[type.small, styles.muted, styles.footer, styles.center]}>More products need a connection</Text>
   ) : null;
@@ -427,7 +449,7 @@ export function ProductList({ page }: { page: ListPage }) {
         contentContainerStyle={styles.content}
         onEndReachedThreshold={0.5}
         onEndReached={() => {
-          if (list.hasNextPage && !list.isFetchingNextPage && online && !checking) void list.fetchNextPage();
+          if (list.hasNextPage && !list.isFetchingNextPage && !list.isFetchNextPageError && online && !checking) void list.fetchNextPage();
         }}
         refreshing={list.isRefetching && !list.isFetchingNextPage}
         // While the link's filters are being checked, a pull asks the lists they are checked against (a refetch
@@ -458,6 +480,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 11, paddingTop: 12, paddingBottom: 24 },
   tools: { gap: 12, paddingHorizontal: 5, paddingBottom: 12 },
   soft: { color: colors.inkSoft },
+  heading: { ...font(800), fontSize: 16, color: colors.navy },
   muted: { color: colors.inkMuted },
   toolRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   grow: { flex: 1 },

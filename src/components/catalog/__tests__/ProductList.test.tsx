@@ -1,5 +1,5 @@
 import { onlineManager, QueryClient } from '@tanstack/react-query';
-import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
 
 import { emptyMessage, ProductList } from '@/components/catalog/ProductList';
 import { PRICE_HINT } from '@/components/catalog/FiltersSheet';
@@ -32,7 +32,7 @@ const listUrls = (urls: URL[]) => urls.filter((url) => url.pathname === '/api/pr
 test('all products: 20 a page, with sizes, the count and the cards', async () => {
   const urls = serveApi({ '/api/products': page([notebook, geometryBox]), '/api/categories': categories, '/api/brands': [dollar] });
   await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
-  expect(await screen.findByText('2 products')).toBeOnTheScreen();
+  expect(await screen.findByText('Showing 2 products')).toBeOnTheScreen();
   expect(screen.getByTestId(`product-card-${notebook.id}`)).toBeOnTheScreen();
   const query = listUrls(urls)[0].searchParams;
   expect(query.get('perPage')).toBe('20');
@@ -88,7 +88,7 @@ test('the empty list words', async () => {
 test('Filters: sort applies at once, the price on Apply (swapped), a bad price shows the hint', async () => {
   serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
   await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
-  await screen.findByText('1 product');
+  await screen.findByText('Showing 1 product');
   await userEvent.press(screen.getByRole('button', { name: 'Sort by: Newest first' }));
   await userEvent.press(screen.getByRole('radio', { name: 'Price: low to high' }));
   expect(router.setParams).toHaveBeenLastCalledWith({ sort: 'price_asc' });
@@ -118,7 +118,7 @@ test("a brand's page: its categories as chips, filtered in place", async () => {
   const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': categories });
   const brand = { ...dollar, categories: [{ name: 'Stationery', productCount: 9 }] };
   await renderWithProviders(<ProductList page={{ kind: 'brand', brand }} />);
-  expect(await screen.findByText('All in Dollar')).toBeOnTheScreen();
+  expect(await screen.findByText('All categories')).toBeOnTheScreen();
   expect(listUrls(urls)[0].searchParams.get('brand')).toBe('dollar');
   await userEvent.press(screen.getByRole('button', { name: 'Stationery, 9' }));
   expect(router.setParams).toHaveBeenLastCalledWith({ category: 'Stationery' });
@@ -166,13 +166,13 @@ describe('the category and the brand from the link are checked, and kept togethe
     const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
     await renderWithProviders(<ProductList page={{ kind: 'all' }} />, client);
     expect(await screen.findByText(NOPE)).toBeOnTheScreen();
-    expect(await screen.findByText('1 product')).toBeOnTheScreen();
+    expect(await screen.findByText('Showing 1 product')).toBeOnTheScreen();
     expect(listUrls(urls).length).toBeGreaterThan(0);
     expect(listUrls(urls).every((url) => url.searchParams.get('category') === null)).toBe(true);
     expect(urls.filter((url) => url.pathname === '/api/brands').every((url) => url.searchParams.get('category') === null)).toBe(true);
     expect(screen.queryByRole('button', { name: /^Remove filter Category/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Filters' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'All' })).toBeSelected();
+    expect(screen.getByRole('button', { name: 'All products' })).toBeSelected();
     // Picking a brand drops the category that no longer exists (the website's brand links don't carry it).
     await userEvent.press(screen.getByRole('button', { name: 'Dollar, 12' }));
     expect(lastParams()).toStrictEqual({ brand: 'dollar', category: undefined });
@@ -226,7 +226,7 @@ describe('the category and the brand from the link are checked, and kept togethe
     expect(listUrls(urls)[0].searchParams.get('category')).toBe('Stationery');
     // Asked while the categories were still on their way (not after they failed or answered).
     expect(client.getQueryState(queryKeys.categories())).toMatchObject({ fetchStatus: 'fetching', status: 'success', errorUpdateCount: 0 });
-    expect(await screen.findByText('1 product')).toBeOnTheScreen();
+    expect(await screen.findByText('Showing 1 product')).toBeOnTheScreen();
     await slow.answer();
   });
 
@@ -236,7 +236,7 @@ describe('the category and the brand from the link are checked, and kept togethe
     serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
     const { client } = await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
     expect(await screen.findByText(NOPE)).toBeOnTheScreen();
-    expect(await screen.findByText('1 product')).toBeOnTheScreen();
+    expect(await screen.findByText('Showing 1 product')).toBeOnTheScreen();
     serveApi({ '/api/products': page([notebook]), '/api/categories': slow.route, '/api/brands': [dollar] });
     await act(async () => void client.invalidateQueries({ queryKey: queryKeys.categories() }));
     await act(async () => {});
@@ -244,7 +244,7 @@ describe('the category and the brand from the link are checked, and kept togethe
     expect(screen.getByText(NOPE)).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /^Remove filter Category/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Filters' })).toBeOnTheScreen();
-    expect(screen.getByText('1 product')).toBeOnTheScreen();
+    expect(screen.getByText('Showing 1 product')).toBeOnTheScreen();
     await slow.answer();
   });
 
@@ -318,7 +318,7 @@ describe('the category and the brand from the link are checked, and kept togethe
     mockParams = { category: 'all' };
     const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
     await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
-    expect(await screen.findByText('1 product')).toBeOnTheScreen();
+    expect(await screen.findByText('Showing 1 product')).toBeOnTheScreen();
     expect(listUrls(urls).every((url) => url.searchParams.get('category') === null)).toBe(true);
     expect(screen.queryByText(/is no longer available/)).toBeNull();
   });
@@ -329,7 +329,7 @@ describe('the category and the brand from the link are checked, and kept togethe
     client.setQueryData(queryKeys.brands(), [dollar]);
     const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
     await renderWithProviders(<ProductList page={{ kind: 'all' }} />, client);
-    expect(await screen.findByText('1 product')).toBeOnTheScreen();
+    expect(await screen.findByText('Showing 1 product')).toBeOnTheScreen();
     expect(listUrls(urls).length).toBeGreaterThan(0);
     expect(listUrls(urls).every((url) => url.searchParams.get('brand') === null)).toBe(true);
     expect(screen.queryByRole('button', { name: /^Remove filter Brand/ })).toBeNull();
@@ -354,7 +354,7 @@ describe('the category and the brand from the link are checked, and kept togethe
     mockParams = { brand: 'nope' };
     const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
     await renderWithProviders(<ProductList page={{ kind: 'category', category: categories[0] }} />);
-    expect(await screen.findByText('1 product')).toBeOnTheScreen();
+    expect(await screen.findByText('Showing 1 product')).toBeOnTheScreen();
     expect(listUrls(urls).length).toBeGreaterThan(0);
     expect(listUrls(urls).every((url) => url.searchParams.get('brand') === null && url.searchParams.get('category') === 'Stationery')).toBe(true);
     expect(screen.queryByRole('button', { name: /^Remove filter Brand/ })).toBeNull();
@@ -388,4 +388,181 @@ describe('the category and the brand from the link are checked, and kept togethe
         .map((query) => query.queryKey),
     ).toEqual([['list', expect.objectContaining({ category: 'Kites' })]]);
   });
+});
+
+// The website's words on the list (products-client.tsx); the headers keep the screen names.
+describe("the list's words", () => {
+  const LEAD = 'Browse our full range of quality stationery and general store items. Find everything you need for your home, office and school.';
+  const thirty = (products: unknown[]) => ({ products, pagination: { currentPage: 1, totalPages: 1, totalCount: 30 } });
+
+  test('all products: the lead, and "Showing" the products shown so far (not the total)', async () => {
+    serveApi({ '/api/products': thirty([notebook, geometryBox]), '/api/categories': categories, '/api/brands': [dollar] });
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
+    expect(await screen.findByText('Showing 2 products')).toBeOnTheScreen();
+    expect(screen.getByText(LEAD)).toBeOnTheScreen();
+    expect(screen.queryByText(/30/)).toBeNull();
+  });
+
+  test('no count while the next list is on its way (the previous products still show)', async () => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    serveApi({
+      '/api/products': async (url: URL) => {
+        if (url.searchParams.get('sort')) await held;
+        return page(url.searchParams.get('sort') ? [notebook] : [notebook, geometryBox]);
+      },
+      '/api/categories': categories,
+      '/api/brands': [dollar],
+    });
+    const shown = await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
+    expect(await screen.findByText('Showing 2 products')).toBeOnTheScreen();
+    mockParams = { sort: 'price_asc' };
+    await shown.rerender(withProviders(<ProductList page={{ kind: 'all' }} />, shown.client));
+    await act(async () => {});
+    expect(screen.getByTestId(`product-card-${geometryBox.id}`)).toBeOnTheScreen();
+    expect(screen.queryByText(/^Showing/)).toBeNull();
+    await act(async () => answer());
+    expect(await screen.findByText('Showing 1 product')).toBeOnTheScreen();
+  });
+
+  test('a brand\'s page: its lead, "{brand} by category" with All categories and the brand\'s own total', async () => {
+    const brand = {
+      ...dollar,
+      description: null,
+      categories: [
+        { name: 'Stationery', productCount: 9 },
+        { name: 'Art Supplies', productCount: 3 },
+      ],
+    };
+    serveApi({ '/api/products': page([notebook]), '/api/categories': categories });
+    const shown = await renderWithProviders(<ProductList page={{ kind: 'brand', brand }} />);
+    expect(await screen.findByText('Dollar products at Bharawan Di Hatti, Sahiwal, by category.')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Dollar by category' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'All categories, 12' })).toBeSelected();
+    expect(screen.getByText('12 products')).toBeOnTheScreen();
+    // A category picked: the header still gives the brand's total, not the list's.
+    mockParams = { category: 'Art Supplies' };
+    await shown.rerender(withProviders(<ProductList page={{ kind: 'brand', brand }} />, shown.client));
+    expect(await screen.findByRole('button', { name: 'Art Supplies, 3' })).toBeSelected();
+    expect(screen.getByText('12 products')).toBeOnTheScreen();
+  });
+
+  test("a brand's page: its own description; no categories reads as the website's", async () => {
+    serveApi({ '/api/products': page([]), '/api/categories': categories });
+    const shown = await renderWithProviders(<ProductList page={{ kind: 'brand', brand: { ...dollar, description: ' Pens since 1990. ', categories: [] } }} />);
+    expect(await screen.findByText('Pens since 1990.')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'No Dollar products on sale right now' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^All categories/ })).toBeNull();
+    await shown.unmount();
+    // A description of spaces only is none: the website's words instead.
+    const blank = await renderWithProviders(<ProductList page={{ kind: 'brand', brand: { ...dollar, description: '   ', categories: [] } }} />);
+    expect(await screen.findByText('Dollar products at Bharawan Di Hatti, Sahiwal, by category.')).toBeOnTheScreen();
+    await blank.unmount();
+  });
+
+  test('the Filters sheet: "Filter by category" from All products, "Filter by brand", and All brands closes it first', async () => {
+    serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
+    await screen.findByText('Showing 1 product');
+    expect(screen.getByRole('header', { name: 'Filter by category' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'All products' })).toBeSelected();
+    expect(screen.getByRole('header', { name: 'Filter by brand' })).toBeOnTheScreen();
+    // The chip "All brands" (a filter) and the link "All brands" (the Brands screen) are two things.
+    expect(screen.getByRole('button', { name: 'All brands' })).toBeOnTheScreen();
+    const { BottomSheetModal } = jest.requireMock('@gorhom/bottom-sheet') as { BottomSheetModal: { prototype: { dismiss: () => void } } };
+    const dismiss = jest.spyOn(BottomSheetModal.prototype, 'dismiss');
+    await userEvent.press(screen.getByRole('link', { name: 'All brands' }));
+    expect(router.push).toHaveBeenLastCalledWith('/brands');
+    // Closed first, so the sheet doesn't stay over Brands.
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(dismiss.mock.invocationCallOrder[0]).toBeLessThan(router.push.mock.invocationCallOrder.at(-1)!);
+    dismiss.mockRestore();
+  });
+});
+
+// NON_FUNCTIONAL "Lists": the next page's spinner "only if it takes > 300 ms".
+test('the next page: no spinner in its first 300 ms, then the spinner; the count stays meanwhile', async () => {
+  jest.useFakeTimers();
+  try {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    const urls = serveApi({
+      '/api/products': async (url: URL) => {
+        const at = Number(url.searchParams.get('page'));
+        if (at === 2) await held;
+        return { products: at === 2 ? [geometryBox] : [notebook], pagination: { currentPage: at, totalPages: 2, totalCount: 2 } };
+      },
+      '/api/categories': categories,
+      '/api/brands': [dollar],
+    });
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
+    // Fake time moves in small steps until the second page is asked for (the list's end is near).
+    for (let step = 0; step < 40 && !listUrls(urls).some((url) => url.searchParams.get('page') === '2'); step += 1) {
+      await act(async () => jest.advanceTimersByTime(5));
+    }
+    expect(listUrls(urls).some((url) => url.searchParams.get('page') === '2')).toBe(true);
+    await act(async () => jest.advanceTimersByTime(250));
+    expect(screen.queryByTestId('list-next-page')).toBeNull();
+    // The products shown so far stay counted while the next page loads, as on the website.
+    expect(screen.getByText('Showing 1 product')).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTime(60));
+    expect(screen.getByTestId('list-next-page')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Loading more products')).toBeOnTheScreen();
+    await act(async () => answer());
+    await act(async () => jest.advanceTimersByTime(10));
+    expect(screen.queryByTestId('list-next-page')).toBeNull();
+    expect(screen.getByTestId(`product-card-${geometryBox.id}`)).toBeOnTheScreen();
+    expect(screen.getByText('Showing 2 products')).toBeOnTheScreen();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("a next page that fails: the website's message with Try again, not asked again by the list's end", async () => {
+  jest.useFakeTimers();
+  try {
+    let fail = true;
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    const urls = serveApi({
+      '/api/products': async (url: URL) => {
+        const at = Number(url.searchParams.get('page'));
+        if (at === 2 && fail) return reply(500, { error: 'Internal Server Error' });
+        if (at === 2) await held;
+        return { products: at === 2 ? [geometryBox] : [notebook], pagination: { currentPage: at, totalPages: 2, totalCount: 2 } };
+      },
+      '/api/categories': categories,
+      '/api/brands': [dollar],
+    });
+    const secondPages = () => listUrls(urls).filter((url) => url.searchParams.get('page') === '2').length;
+    await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
+    for (let step = 0; step < 40 && secondPages() === 0; step += 1) {
+      await act(async () => jest.advanceTimersByTime(5));
+    }
+    const message = 'Something went wrong on our end while trying to load more products. Please try again in a moment.';
+    expect(await screen.findByText(message)).toBeOnTheScreen();
+    // A failing server isn't asked over and over: not as time passes, not when the list is scrolled.
+    await act(async () => jest.advanceTimersByTime(20_000));
+    const end = { contentOffset: { x: 0, y: 400 }, contentSize: { width: 400, height: 900 }, layoutMeasurement: { width: 400, height: 900 } };
+    await act(async () => fireEvent.scroll(screen.getByTestId('product-list'), { nativeEvent: end }));
+    await act(async () => jest.advanceTimersByTime(100));
+    expect(secondPages()).toBe(1);
+    expect(screen.getByText(message)).toBeOnTheScreen();
+    // Try again asks once more: the old message goes at once, and the spinner still waits its 300 ms.
+    fail = false;
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Try again' })));
+    // (The query's news reaches the screen on a 0 ms timer.)
+    await act(async () => jest.advanceTimersByTime(10));
+    expect(secondPages()).toBe(2);
+    expect(screen.queryByText(message)).toBeNull();
+    expect(screen.queryByTestId('list-next-page')).toBeNull();
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(screen.getByTestId('list-next-page')).toBeOnTheScreen();
+    await act(async () => answer());
+    await act(async () => jest.advanceTimersByTime(10));
+    expect(screen.getByTestId(`product-card-${geometryBox.id}`)).toBeOnTheScreen();
+    expect(screen.getByText('Showing 2 products')).toBeOnTheScreen();
+  } finally {
+    jest.useRealTimers();
+  }
 });

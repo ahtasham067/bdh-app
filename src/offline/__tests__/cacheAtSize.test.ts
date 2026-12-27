@@ -4,7 +4,8 @@
 // - The persister writes 1 s after the first unsaved change (a trailing throttle held in the module's
 //   one persister): every save is followed by advancing 1 s, and this file never clears its timers,
 //   or nothing would be written again.
-// - What was written is read through persister.restoreClient(); a JSON round trip gives the same bytes.
+// - What was written is read as text from its store (createStore records the stores it makes), not
+//   through persister.restoreClient(), which prunes it again as it reads.
 import type { QueryClient } from '@tanstack/react-query';
 import { persistQueryClientRestore, persistQueryClientSave, type PersistedClient } from '@tanstack/react-query-persist-client';
 import { Image } from 'expo-image';
@@ -13,6 +14,21 @@ import type { CatalogProduct } from '@/api/catalog';
 import { queryKeys } from '@/api/queries';
 import { byteLength, EVICTION_ORDER, familyOf, prune, serializeWithinCap } from '@/offline/cachePolicy';
 import { CACHE_SCHEMA_VERSION, createQueryClient, persistOptions, persister } from '@/offline/queryClient';
+
+jest.mock('@/storage/kv', () => {
+  const actual = jest.requireActual<typeof import('@/storage/kv')>('@/storage/kv');
+  const stores = new Map<string, ReturnType<typeof actual.createStore>>();
+  return {
+    ...actual,
+    createStore: (...args: Parameters<typeof actual.createStore>) => {
+      const store = actual.createStore(...args);
+      stores.set(args[0], store);
+      return store;
+    },
+    __stores: stores,
+  };
+});
+const { __stores: stores } = jest.requireMock('@/storage/kv') as { __stores: Map<string, { getString: (key: string) => string | undefined }> };
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -89,10 +105,11 @@ async function save(client: QueryClient, buster = CACHE_SCHEMA_VERSION) {
   await jest.advanceTimersByTimeAsync(1000);
 }
 
-/** What is saved now, as written (null when nothing is). */
-function saved(): PersistedClient | null {
-  return (persister.restoreClient() as PersistedClient | undefined) ?? null;
+/** The saved cache as it was written: the text in the query-cache store (null when there is none). */
+function savedText(): string | null {
+  return stores.get('query-cache')?.getString('query-cache') ?? null;
 }
+const savedQueries = () => (JSON.parse(savedText()!) as PersistedClient).clientState.queries;
 
 async function restoreInto(client: QueryClient) {
   await persistQueryClientRestore({ queryClient: client, persister, maxAge: persistOptions.maxAge, buster: persistOptions.buster });
@@ -122,9 +139,8 @@ test('100 brands and 250 products: under 5 MB, the 200 newest products saved wit
   client.setQueryData(queryKeys.brands(), brands);
   openProducts(client, 250);
   await save(client);
-  const text = JSON.stringify(saved());
-  expect(byteLength(text)).toBeLessThanOrEqual(FIVE_MB);
-  const queries = saved()!.clientState.queries;
+  expect(byteLength(savedText()!)).toBeLessThanOrEqual(FIVE_MB);
+  const queries = savedQueries();
   // The 200 newest products (51 to 250), each with its related list; the 50 oldest are gone with theirs.
   expect(
     keysOf('product', queries)
@@ -136,7 +152,7 @@ test('100 brands and 250 products: under 5 MB, the 200 newest products saved wit
       .map((key) => key[1])
       .sort(),
   ).toEqual(Array.from({ length: 200 }, (_, n) => 1000 + n + 51).sort());
-  expect(saved()!.clientState.queries.find((query) => familyOf(query.queryKey) === 'brands')?.state.data).toHaveLength(100);
+  expect(queries.find((query) => familyOf(query.queryKey) === 'brands')?.state.data).toHaveLength(100);
 });
 
 test('products too large for 5 MB together: the lists go first, then the oldest products with their related lists', async () => {
@@ -160,10 +176,10 @@ test('products too large for 5 MB together: the lists go first, then the oldest 
   } finally {
     stringify.mockRestore();
   }
-  const text = JSON.stringify(saved());
-  expect(byteLength(text)).toBeLessThanOrEqual(FIVE_MB);
-  expect(byteLength(text)).toBeGreaterThan(FIVE_MB - 40_000);
-  const queries = saved()!.clientState.queries;
+  const size = byteLength(savedText()!);
+  expect(size).toBeLessThanOrEqual(FIVE_MB);
+  expect(size).toBeGreaterThan(FIVE_MB - 40_000);
+  const queries = savedQueries();
   expect(keysOf('list', queries)).toEqual([]);
   const products = keysOf('product', queries).map((key) => Number(String(key[1]).slice('product-'.length)));
   expect(products.length).toBeGreaterThan(100);
@@ -285,7 +301,7 @@ test('read back 6 days later: the 7-day families are back, the 3-day ones are no
   await restoreInto(restored);
   expect(families(restored)).toEqual(['brand', 'brands', 'categories', 'product']);
   expect(restored.getQueryData(queryKeys.product(slugOf(3)))).toMatchObject({ id: 1003 });
-  expect(saved()).not.toBeNull();
+  expect(savedText()).not.toBeNull();
   expect(clearDiskCache).not.toHaveBeenCalled();
 });
 
@@ -296,7 +312,7 @@ test('read back 29 days later: nothing comes back, the text stays until the next
   await restoreInto(restored);
   expect(families(restored)).toEqual([]);
   expect(clearDiskCache).not.toHaveBeenCalled();
-  expect(saved()).not.toBeNull();
+  expect(savedText()).not.toBeNull();
 });
 
 test('read back 31 days later: nothing comes back, the text is removed and the pictures are emptied', async () => {
@@ -306,7 +322,7 @@ test('read back 31 days later: nothing comes back, the text is removed and the p
   await restoreInto(restored);
   expect(families(restored)).toEqual([]);
   expect(clearDiskCache).toHaveBeenCalledTimes(1);
-  expect(saved()).toBeNull();
+  expect(savedText()).toBeNull();
 });
 
 test('saved by another cache schema: nothing comes back, the text is removed and the pictures are emptied', async () => {
@@ -316,5 +332,5 @@ test('saved by another cache schema: nothing comes back, the text is removed and
   expect(families(restored)).toEqual([]);
   expect(clearDiskCache).toHaveBeenCalledTimes(1);
   clearDiskCache.mockClear();
-  expect(saved()).toBeNull();
+  expect(savedText()).toBeNull();
 });

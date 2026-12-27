@@ -557,7 +557,7 @@ describe('what VoiceOver and TalkBack are told', () => {
     ]);
   });
 
-  test('a refusal: the error and its problems together, each refusal said; the closure is not', async () => {
+  test('a refusal: the error and its problems together, said again on the next refused tap', async () => {
     const refusals = [
       reply(422, { message: 'Refused', errors: ['Only 3 pieces of “Red Notebook” are available.', 'Only 2 pieces of “Blue Pen” are available.'] }),
       reply(422, { message: 'Refused', errors: ['Only 3 pieces of “Red Notebook” are available.', 'Only 2 pieces of “Blue Pen” are available.'] }),
@@ -574,6 +574,11 @@ describe('what VoiceOver and TalkBack are told', () => {
     await settleAnnouncements();
     const refused = 'Your order could not be placed: Only 3 pieces of “Red Notebook” are available. Only 2 pieces of “Blue Pen” are available.';
     expect(said()).toEqual([refused]);
+    await userEvent.press(screen.getByRole('button', { name: 'Place order' }));
+    await waitFor(() => expect(orderRequests()).toHaveLength(2));
+    await screen.findByText('Your order could not be placed:');
+    await settleAnnouncements();
+    expect(said()).toEqual([refused, refused]);
   });
 
   test('no answer after the retries: the outcome is said', async () => {

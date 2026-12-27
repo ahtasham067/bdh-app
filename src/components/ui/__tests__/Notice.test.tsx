@@ -57,6 +57,8 @@ test('announce: its own text when true, the given text when a string, nothing wh
       <Text>Couldn’t load your wishlist.</Text>
     </Notice>,
   );
+  // Said before it goes: a notice gone before its batch is said isn't said.
+  await settleAnnouncements();
   await screen.rerender(<Text>Gone</Text>);
   await screen.rerender(
     <Notice tone="error" announce={false}>

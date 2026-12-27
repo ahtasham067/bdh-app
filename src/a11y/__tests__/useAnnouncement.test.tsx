@@ -243,11 +243,13 @@ describe('useChangeAnnouncement', () => {
     expect(said()).toEqual([]);
   });
 
-  test('showing again is not a change', async () => {
+  test('showing again is not a change: drawn anew, or gone and back in the same element', async () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
     await render(<Pictures text="Image 1 / 5" />);
     await screen.unmount();
     await render(<Pictures text="Image 3 / 5" />);
+    await screen.rerender(<Pictures text={null} />);
+    await screen.rerender(<Pictures text="Image 4 / 5" />);
     await settleAnnouncements();
     expect(said()).toEqual([]);
   });

@@ -1,5 +1,8 @@
-import { act, screen, userEvent, within } from '@testing-library/react-native';
+import { onlineManager } from '@tanstack/react-query';
+import { act, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import { StyleSheet, View } from 'react-native';
+
+import { queryKeys } from '@/api/queries';
 
 import { BrandStrip, phoneStrip } from '@/components/home/BrandStrip';
 import { CategoryTiles } from '@/components/home/CategoryTiles';
@@ -7,6 +10,7 @@ import { ClosureDialog } from '@/components/home/ClosureDialog';
 import { EraserIcon, PaletteIcon, PenIcon } from '@/components/ink/icons';
 import { showcaseOf } from '@/components/home/HeroBanner';
 import { trustItems } from '@/components/home/TrustRow';
+import { NOT_SAVED } from '@/components/ui/States';
 import type { BrandSummary } from '@/lib/brands';
 import { categoryPath } from '@/lib/categories';
 import { DEFAULT_STORE_HOURS, hoursNote } from '@/lib/store-hours';
@@ -14,7 +18,7 @@ import { outletAddress, STORE_CONTACT, STORE_OUTLETS } from '@/lib/store-contact
 import { HELP_PAGES } from '@/navigation/links';
 import { appStore } from '@/storage/kv';
 import { geometryBox, notebook, pencil } from '@/test/fixtures';
-import { renderWithProviders, serveApi } from '@/test/render';
+import { page, renderWithProviders, reply, serveApi, testQueryClient } from '@/test/render';
 import { colors } from '@/theme/tokens';
 
 import HomeScreen from '../../../../app/(tabs)/(home)/index';
@@ -236,4 +240,157 @@ test('category tiles sharing a legacy id: both shown, no duplicate keys', async 
   expect(screen.getByRole('link', { name: 'Shadowed Category' })).toBeOnTheScreen();
   expect(error.mock.calls.filter((call) => call.some((part) => String(part).includes('same key')))).toEqual([]);
   error.mockRestore();
+});
+
+// TEST_PLAN "Screen states" for Home: the website's CategoryTiles keeps its heading and Browse all
+// products while loading and when the categories can't be had; one notice when nothing loads.
+describe('Home while loading, failing and offline', () => {
+  const LOAD_CATEGORIES_FAILED = 'Something went wrong on our end while trying to load the categories. Please try again in a moment.';
+  const COULDNT_LOAD = "Couldn't load. Pull to refresh.";
+  const eight = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, name: `Category ${i + 1}` }));
+  const section = () => within(screen.getByTestId('home-categories'));
+  const skeletonRows = () => screen.queryAllByTestId('category-tile-skeleton-row', { includeHiddenElements: true });
+  const fine = {
+    '/api/brands': brands(3),
+    '/api/products': (url: URL) =>
+      url.searchParams.get('featured') ? { products: [notebook], pagination: { currentPage: 1, totalPages: 1 } } : page([geometryBox, pencil]),
+    '/api/settings': { freeDeliveryThreshold: 2000, urgentEnabled: true, storeHours: DEFAULT_STORE_HOURS },
+    '/api/ordering': { open: true, today: '2026-11-22', message: null, nextOpenLabel: null },
+  };
+  const serverError = () => reply(500, { error: 'Internal Server Error' });
+
+  afterEach(() => act(async () => onlineManager.setOnline(true)));
+
+  test('nothing loads: one notice and no section error or Try again; the pull asks for everything again', async () => {
+    let failing = true;
+    const urls = serveApi({
+      ...fine,
+      '/api/categories': () => (failing ? serverError() : eight),
+      '/api/brands': () => (failing ? serverError() : brands(3)),
+      '/api/products': (url: URL) => (failing ? serverError() : fine['/api/products'](url)),
+    });
+    await renderWithProviders(<HomeScreen />);
+    expect(await screen.findByText(COULDNT_LOAD)).toBeOnTheScreen();
+    // One notice: no section adds its own error box (the message with Try again).
+    expect(screen.getAllByText(COULDNT_LOAD)).toHaveLength(1);
+    expect(screen.queryAllByTestId('load-error')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByText(LOAD_CATEGORIES_FAILED)).toBeNull();
+    expect(screen.queryByText(/trying to load the products/)).toBeNull();
+    const before = urls.length;
+    failing = false;
+    await act(async () => screen.getByTestId('home-scroll').props.refreshControl.props.onRefresh());
+    expect(await within(await screen.findByTestId('home-categories')).findByRole('link', { name: 'Category 1' })).toBeOnTheScreen();
+    expect(await screen.findByText('Showing 2 of 2 products')).toBeOnTheScreen();
+    expect(screen.queryByText(COULDNT_LOAD)).toBeNull();
+    const again = urls.slice(before).map((url) => url.pathname);
+    expect(again).toEqual(expect.arrayContaining(['/api/categories', '/api/brands', '/api/products', '/api/settings']));
+    expect(again.filter((path) => path === '/api/products')).toHaveLength(2);
+  });
+
+  test('offline with saved sections: "Showing what you saw last" and when they were saved', async () => {
+    serveApi(fine);
+    const client = testQueryClient();
+    const hour = 60 * 60 * 1000;
+    client.setQueryData(queryKeys.categories(), eight, { updatedAt: Date.now() - 2 * hour });
+    client.setQueryData(queryKeys.featured(), [notebook], { updatedAt: Date.now() - 3 * hour });
+    await act(async () => onlineManager.setOnline(false));
+    await renderWithProviders(<HomeScreen />, client);
+    expect(screen.getByText('Showing what you saw last')).toBeOnTheScreen();
+    // The newest of what is shown.
+    expect(screen.getByText('Saved 2 h ago')).toBeOnTheScreen();
+    expect(section().getByRole('link', { name: 'Category 1' })).toBeOnTheScreen();
+    expect(screen.queryByText(COULDNT_LOAD)).toBeNull();
+  });
+
+  test("the categories alone fail: the website's message with Try again and Browse all, no View all; Try again shows skeletons, then tiles", async () => {
+    let calls = 0;
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    serveApi({
+      ...fine,
+      '/api/categories': async () => {
+        if (calls++ === 0) return serverError();
+        await held;
+        return eight;
+      },
+    });
+    try {
+      await renderWithProviders(<HomeScreen />);
+      expect(await screen.findByText(LOAD_CATEGORIES_FAILED)).toBeOnTheScreen();
+      expect(section().getByRole('header', { name: 'Shop by category' })).toBeOnTheScreen();
+      expect(section().getByRole('button', { name: 'Browse all products' })).toBeOnTheScreen();
+      expect(section().queryByRole('link', { name: /View all/ })).toBeNull();
+      expect(screen.queryByText(COULDNT_LOAD)).toBeNull();
+      expect(skeletonRows()).toHaveLength(0);
+      await userEvent.press(section().getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(skeletonRows()).toHaveLength(3));
+      expect(screen.queryByText(LOAD_CATEGORIES_FAILED)).toBeNull();
+      await act(async () => answer());
+      expect(await section().findByRole('link', { name: 'Category 1' })).toBeOnTheScreen();
+      expect(section().getByRole('link', { name: 'View all 8 categories' })).toBeOnTheScreen();
+      expect(skeletonRows()).toHaveLength(0);
+    } finally {
+      answer();
+    }
+  });
+
+  test('offline while the categories are on their way: the skeletons stay until the answer, then the tiles', async () => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    serveApi({
+      ...fine,
+      '/api/categories': async () => {
+        await held;
+        return eight;
+      },
+    });
+    try {
+      await renderWithProviders(<HomeScreen />);
+      expect(skeletonRows()).toHaveLength(3);
+      await act(async () => onlineManager.setOnline(false));
+      expect(skeletonRows()).toHaveLength(3);
+      expect(section().queryByText(NOT_SAVED)).toBeNull();
+      await act(async () => answer());
+      expect(await section().findByRole('link', { name: 'Category 1' })).toBeOnTheScreen();
+      expect(skeletonRows()).toHaveLength(0);
+    } finally {
+      answer();
+    }
+  });
+
+  test('the categories failed, then the phone went offline: not saved for offline use', async () => {
+    serveApi({ ...fine, '/api/categories': serverError });
+    await renderWithProviders(<HomeScreen />);
+    expect(await screen.findByText(LOAD_CATEGORIES_FAILED)).toBeOnTheScreen();
+    await act(async () => onlineManager.setOnline(false));
+    expect(section().getByText(NOT_SAVED)).toBeOnTheScreen();
+    expect(screen.queryByText(LOAD_CATEGORIES_FAILED)).toBeNull();
+    expect(section().getByRole('button', { name: 'Browse all products' })).toBeOnTheScreen();
+  });
+
+  test('first launch offline: not saved, in the categories and the grid; no skeletons, no notice, no request', async () => {
+    const urls = serveApi({ ...fine, '/api/categories': eight });
+    await act(async () => onlineManager.setOnline(false));
+    await renderWithProviders(<HomeScreen />);
+    expect(section().getByText(NOT_SAVED)).toBeOnTheScreen();
+    expect(within(screen.getByTestId('shop-products')).getByText(NOT_SAVED)).toBeOnTheScreen();
+    expect(skeletonRows()).toHaveLength(0);
+    expect(screen.queryByTestId('products-loading')).toBeNull();
+    expect(screen.queryByText(COULDNT_LOAD)).toBeNull();
+    expect(screen.queryByText('Showing what you saw last')).toBeNull();
+    expect(urls.filter((url) => url.pathname === '/api/categories' || url.pathname === '/api/products')).toHaveLength(0);
+  });
+
+  test('saved categories whose refresh fails: the saved tiles stay, with no error', async () => {
+    serveApi({ ...fine, '/api/categories': serverError });
+    const client = testQueryClient();
+    client.setQueryData(queryKeys.categories(), eight);
+    await renderWithProviders(<HomeScreen />, client);
+    await waitFor(() => expect(client.getQueryState(queryKeys.categories())).toMatchObject({ status: 'error', fetchStatus: 'idle' }));
+    expect(section().getByRole('link', { name: 'Category 1' })).toBeOnTheScreen();
+    expect(section().getByRole('link', { name: 'View all 8 categories' })).toBeOnTheScreen();
+    expect(screen.queryByText(LOAD_CATEGORIES_FAILED)).toBeNull();
+    expect(skeletonRows()).toHaveLength(0);
+  });
 });

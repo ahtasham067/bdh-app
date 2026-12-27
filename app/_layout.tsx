@@ -13,6 +13,7 @@ import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { markScreenReady } from '@/a11y/announce';
 import { forgetAccountData, watchSession } from '@/auth/accountData';
 import { loadSession, sessionStatus } from '@/auth/session';
 import { useSessionStatus } from '@/auth/useSession';
@@ -21,7 +22,7 @@ import { OptionsSheetProvider } from '@/components/product/OptionsSheet';
 import { startNetworkWatch } from '@/offline/network';
 import { configurePictureCache } from '@/offline/pictureCache';
 import { createQueryClient, persistOptions } from '@/offline/queryClient';
-import { markScreenReady, watchConnectionNotices } from '@/offline/reachability';
+import { watchConnectionNotices } from '@/offline/reachability';
 import { registerDevTools } from '@/observability/devTools';
 import { initSentry, wrapRoot } from '@/observability/sentry';
 import { PushObserver, showPushesInForeground } from '@/push/PushObserver';
@@ -54,7 +55,7 @@ function RootLayout() {
     void startPush();
   }, []);
 
-  // Once the native splash has gone, a connection notice already showing is announced.
+  // Once the native splash has gone, what was to be announced meanwhile and still shows is said.
   const hideNativeSplash = useCallback(() => {
     void SplashScreen.hideAsync().then(markScreenReady, markScreenReady);
   }, []);

@@ -4,13 +4,13 @@ import { act, render, screen } from '@testing-library/react-native';
 import { CancelledError, dehydrate, hydrate, onlineManager, QueryClient } from '@tanstack/react-query';
 import { AccessibilityInfo, View } from 'react-native';
 
+import { markScreenReady } from '@/a11y/announce';
 import { ApiError, ConfigError, NetworkError, UnexpectedResponseError } from '@/api/errors';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { createQueryClient } from '@/offline/queryClient';
 import {
   __resetReachabilityForTests,
   connectionNotice,
-  markScreenReady,
   noteLoadFailure,
   noteLoadSuccess,
   OFFLINE_MESSAGE,
@@ -19,6 +19,7 @@ import {
   watchConnectionNotices,
 } from '@/offline/reachability';
 
+const QUEUED = { queue: true };
 const apiError = (status: number) => new ApiError({ status, path: '/api/products', body: { error: 'No' } });
 const abortError = () => Object.assign(new Error('Aborted'), { name: 'AbortError' });
 
@@ -28,7 +29,7 @@ const clients: QueryClient[] = [];
 beforeEach(() => {
   onlineManager.setOnline(true);
   __resetReachabilityForTests();
-  announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+  announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => undefined);
 });
 afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
@@ -191,11 +192,14 @@ describe('the banner', () => {
     expect(screen.getAllByText(UNREACHABLE_MESSAGE)).toHaveLength(2);
     // Another failure while the notice shows says nothing new.
     await act(async () => noteLoadFailure(apiError(503)));
-    expect(announce.mock.calls).toEqual([[UNREACHABLE_MESSAGE]]);
+    expect(announce.mock.calls).toEqual([[UNREACHABLE_MESSAGE, QUEUED]]);
 
     await act(async () => onlineManager.setOnline(false));
     expect(screen.getAllByText(OFFLINE_MESSAGE)).toHaveLength(2);
-    expect(announce.mock.calls).toEqual([[UNREACHABLE_MESSAGE], [OFFLINE_MESSAGE]]);
+    expect(announce.mock.calls).toEqual([
+      [UNREACHABLE_MESSAGE, QUEUED],
+      [OFFLINE_MESSAGE, QUEUED],
+    ]);
 
     await act(async () => onlineManager.setOnline(true));
     expect(screen.queryByRole('alert')).toBeNull();
@@ -208,7 +212,7 @@ describe('the banner', () => {
     await act(async () => onlineManager.setOnline(false));
     expect(announce).not.toHaveBeenCalled();
     await render(twoScreens());
-    expect(announce.mock.calls).toEqual([[OFFLINE_MESSAGE]]);
+    expect(announce.mock.calls).toEqual([[OFFLINE_MESSAGE, QUEUED]]);
   });
 
   test('a notice that went while no banner was shown is said again when it comes back', async () => {
@@ -219,7 +223,10 @@ describe('the banner', () => {
     await act(async () => onlineManager.setOnline(true));
     await act(async () => onlineManager.setOnline(false));
     await render(<OfflineBanner />);
-    expect(announce.mock.calls).toEqual([[OFFLINE_MESSAGE], [OFFLINE_MESSAGE]]);
+    expect(announce.mock.calls).toEqual([
+      [OFFLINE_MESSAGE, QUEUED],
+      [OFFLINE_MESSAGE, QUEUED],
+    ]);
   });
 
   test('under the native splash nothing is said; once it has gone, a notice still showing is said once', async () => {
@@ -230,7 +237,7 @@ describe('the banner', () => {
     expect(announce).not.toHaveBeenCalled();
     await act(async () => markScreenReady());
     markScreenReady();
-    expect(announce.mock.calls).toEqual([[OFFLINE_MESSAGE]]);
+    expect(announce.mock.calls).toEqual([[OFFLINE_MESSAGE, QUEUED]]);
   });
 
   test('a notice gone before the splash has gone is never said', async () => {

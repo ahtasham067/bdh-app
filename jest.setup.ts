@@ -131,6 +131,15 @@ jest.mock('expo-notifications', () => {
 // rendered a screen, each control a screen reader reaches must have a name, a role and a 48 × 48 touch
 // target (src/test/a11y.ts). Then the rendered tree is cleaned up (RNTL's auto cleanup is off,
 // jest.env.ts, so the audit sees the screen as the test left it).
+// Announcements (src/a11y/announce.ts): each test starts with the splash gone and nothing waiting or
+// on its way, and nothing it left is said in the next one.
+const resetAnnouncements = () => {
+  jest.requireActual<typeof import('@/a11y/announce')>('@/a11y/announce').__resetAnnouncementsForTests();
+  jest.requireActual<typeof import('@/offline/reachability')>('@/offline/reachability').forgetAnnouncement();
+};
+beforeEach(resetAnnouncements);
+afterEach(resetAnnouncements);
+
 afterEach(async () => {
   const { cleanup } = jest.requireActual<typeof import('@testing-library/react-native')>('@testing-library/react-native');
   const { renderedA11yProblems } = jest.requireActual<typeof import('@/test/a11y')>('@/test/a11y');

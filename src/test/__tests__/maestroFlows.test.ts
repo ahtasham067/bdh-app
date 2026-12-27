@@ -4,17 +4,27 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import { errorMessage } from '@/lib/client/errors';
 import { formatCurrency } from '@/lib/currency';
 import { apiWords, checkFlows, readAppSource, type FlowCheck } from '@/test/maestro';
 
 const ROOT = join(__dirname, '..', '..', '..');
 const MAESTRO = join(ROOT, 'maestro');
-const stack = JSON.parse(readFileSync(join(MAESTRO, 'stack.json'), 'utf8')) as { env: string[]; cities: { id: string; name: string }[] };
+const stack = JSON.parse(readFileSync(join(MAESTRO, 'stack.json'), 'utf8')) as {
+  env: string[];
+  deliveryCharge: number;
+  cities: { id: string; name: string }[];
+};
 
 /** What the website's seed (supabase/seed.sql) and the stack serve that the flows look for. */
 const SEEDED = ['Stationery', 'General Store', 'Blue Ball Pen', 'Red Notebook'];
-/** The courier's flat charge to the test cities (the website's Leopards mock; e2e/live/stack.ts). */
-const DELIVERY_CHARGE = 250;
+/**
+ * The server's messages (the words in openapi.yaml's descriptions) as the app shows them: through the
+ * website's errorMessage, which makes each a sentence ("Invalid email/phone number or password.").
+ */
+const SERVER_WORDS = apiWords(readFileSync(join(ROOT, 'openapi', 'openapi.yaml'), 'utf8')).map((words) =>
+  errorMessage(400, { error: words }, { action: 'continue' }),
+);
 
 const appSource = readAppSource([join(ROOT, 'app'), join(ROOT, 'src')], {
   skip: [join(ROOT, 'src', 'test')],
@@ -30,8 +40,9 @@ function realCheck(): FlowCheck {
     served: [
       ...SEEDED,
       ...stack.cities.map((city) => city.name),
-      formatCurrency(DELIVERY_CHARGE),
-      ...apiWords(readFileSync(join(ROOT, 'openapi', 'openapi.yaml'), 'utf8')),
+      // The flat charge npm run e2e:flows sets for the flows tagged cities (POST /delivery/flat).
+      formatCurrency(stack.deliveryCharge),
+      ...SERVER_WORDS,
     ],
     online: join(MAESTRO, 'subflows', 'online.yaml'),
   };
@@ -39,6 +50,12 @@ function realCheck(): FlowCheck {
 
 test('the flows parse, name the app, and use only ids, texts, files and variables that exist', () => {
   expect(checkFlows(realCheck())).toEqual([]);
+});
+
+test("the server's words count as the app shows them, not as the API writes them", () => {
+  expect(SERVER_WORDS).toContain('Invalid email/phone number or password.');
+  expect(SERVER_WORDS).not.toContain('Invalid email/phone number or password');
+  expect(formatCurrency(stack.deliveryCharge)).toBe('₨250');
 });
 
 test('the app id is the one app.config.ts builds', () => {
@@ -116,6 +133,8 @@ describe('the check finds what would fail on a phone', () => {
 - inputText: Typed here
 - assertVisible: Typed here
 - openLink: x://?u=\${encodeURIComponent(METRO_URL)}
+- evalScript: \${output.FOO = JSON.stringify(1)}
+- assertVisible: 'Order \\#7'
 `),
     );
     expect(check()).toEqual([]);

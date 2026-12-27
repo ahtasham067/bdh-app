@@ -185,6 +185,8 @@ export interface FlowCheck {
 type Command = unknown;
 type Selector = string | Record<string, unknown>;
 
+/** Upper-case names a flow's JavaScript may use that are not variables. */
+const JS_GLOBALS = ['JSON', 'URL'];
 const SELECTOR_KEYS = ['childOf', 'below', 'above', 'leftOf', 'rightOf', 'containsChild'];
 const REGEX_SIGNS = /[\\^$.|?*+()[\]{}]/;
 
@@ -254,7 +256,8 @@ export function checkFlows(check: FlowCheck): string[] {
   const textProblem = (text: string): string | null => {
     let pattern: RegExp;
     try {
-      pattern = new RegExp(`^(?:${text})$`, 'u');
+      // Without the `u` flag, as Java's regular expressions (Maestro's) accept escapes like `\#`.
+      pattern = new RegExp(`^(?:${text})$`);
     } catch {
       return `text '${text}' is no valid regular expression`;
     }
@@ -321,7 +324,7 @@ export function checkFlows(check: FlowCheck): string[] {
     const text = readFileSync(file, 'utf8');
     for (const match of text.matchAll(/\$\{([^}]*)\}/g)) {
       const code = match[1].replace(/'[^']*'|"[^"]*"/g, '');
-      for (const variable of code.match(/\b[A-Z][A-Z0-9_]+\b/g) ?? [])
+      for (const variable of (code.match(/(?<![\w.$])[A-Z][A-Z0-9_]+\b/g) ?? []).filter((name) => !JS_GLOBALS.includes(name)))
         if (!check.env.includes(variable)) say(`\${${variable}} is not passed by npm run e2e:flows (maestro/stack.json "env")`);
     }
 

@@ -1,8 +1,9 @@
 // The Category and Brand screens (/categories/<slug>, /brands/<slug>) before their list: loading, a
 // server error with Try again, offline with nothing saved, and not found (TEST_PLAN "Screen states").
-import { onlineManager } from '@tanstack/react-query';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import { act, screen, userEvent } from '@testing-library/react-native';
 
+import { isRetryable } from '@/api/errors';
 import { queryKeys } from '@/api/queries';
 import { OFFLINE_NOTHING } from '@/components/ui/States';
 import { notebook } from '@/test/fixtures';
@@ -46,7 +47,12 @@ beforeEach(() => {
   router.push.mockReset();
   router.replace.mockReset();
 });
-afterEach(() => act(async () => onlineManager.setOnline(true)));
+afterEach(() =>
+  act(async () => {
+    onlineManager.setOnline(true);
+    focusManager.setFocused(undefined);
+  }),
+);
 
 describe('the Category screen', () => {
   beforeEach(() => {
@@ -148,6 +154,23 @@ describe('the Category screen', () => {
       await renderWithProviders(<CategoryScreen />, savedWithout());
       expect(await screen.findByText(SERVER_ERROR('load the category'))).toBeOnTheScreen();
       expect(screen.queryByText(NOT_FOUND)).toBeNull();
+    });
+
+    test('the ask fails while the app is in the background: asked once, not over and over, with the skeleton', async () => {
+      const client = savedWithout();
+      // The app's own retries (src/offline/queryClient.ts), quicker: they wait while the app isn't focused.
+      client.setQueryDefaults(queryKeys.categories(), { retry: (count, error) => count < 2 && isRetryable(error), retryDelay: 30 });
+      const urls = serveApi({ '/api/categories': reply(500, { error: 'Internal Server Error' }) });
+      await act(async () => focusManager.setFocused(false));
+      await renderWithProviders(<CategoryScreen />, client);
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 600)));
+      expect(asked(urls, '/api/categories')).toBe(1);
+      expect(screen.getByTestId('category-loading')).toBeOnTheScreen();
+      expect(screen.queryByTestId('load-error')).toBeNull();
+      // Back in front: the ask's two retries, then its error.
+      await act(async () => focusManager.setFocused(true));
+      expect(await screen.findByText(SERVER_ERROR('load the category'))).toBeOnTheScreen();
+      expect(asked(urls, '/api/categories')).toBe(3);
     });
 
     test('offline: nothing to ask, so the offline words', async () => {

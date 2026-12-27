@@ -21,19 +21,21 @@ export default function CategoryScreen() {
   const category = categories.data ? findBySlug(categories.data, String(slug)) : undefined;
   // A slug a saved list lacks may be a category added since (the list stays fresh for an hour): the list is
   // asked for once more, and only an answer since this screen opened says "not found" (as the product
-  // list's filters are checked, ProductList useCheckedFilter).
+  // list's filters are checked, ProductList useCheckedFilter). Once: not while that ask is failing, whose
+  // retries wait while the app is in the background (asking again then would start it over each time).
   const unknownSaved = Boolean(categories.data) && !category;
   const answered = categories.isFetchedAfterMount && !categories.isError;
-  const askAgain = unknownSaved && online && !categories.isFetchedAfterMount;
+  const askAgain = unknownSaved && online && !categories.isFetchedAfterMount && categories.failureCount === 0;
+  const { isFetching, isPaused, refetch } = categories;
   useEffect(() => {
-    if (askAgain && !categories.isFetching) void categories.refetch();
-  }, [askAgain, categories]);
+    if (askAgain && !isFetching) void refetch();
+  }, [askAgain, isFetching, refetch]);
   if (category) return <ProductList page={{ kind: 'category', category }} />;
   if (unknownSaved && answered) return <CatalogNotFound />;
   return (
     <Screen header={<ScreenHeader title="" back />}>
       <View style={styles.box}>
-        {categories.isFetching || askAgain || (categories.isPending && online) ? (
+        {isFetching || askAgain || (online && (isPaused || categories.isPending)) ? (
           <View testID="category-loading">
             <SkeletonCard />
           </View>

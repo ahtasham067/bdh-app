@@ -46,8 +46,8 @@ Status: TODO, IN PROGRESS, MERGED (pull request, merge commit), BLOCKED, SUPERSE
 | A7a catalog filters (checked category and brand, search brand rows, slug first)      | app        | MERGED      | #12 `8624379`                |
 | A7b catalog headings, Home tile drawings, delayed spinner, product's category link   | app        | MERGED      | #13 `10bffd5`                |
 | A8a screen states, deep links, Home's category error                                 | app        | MERGED      | #14 `3760b48`                |
-| A8b cache limits, parallel refreshes, picture errors, motion, tab badge, Jest leak   | app        | IN PROGRESS | pull request                 |
-| A8c announcements: error notices, cart changes, form errors (VoiceOver and TalkBack) | app        | TODO        |                              |
+| A8b cache limits, parallel refreshes, picture errors, motion, tab badge, Jest leak   | app        | MERGED      | #15 `ab8034d`                |
+| A8c announcements: error notices, cart changes, form errors (VoiceOver and TalkBack) | app        | IN PROGRESS | plan                         |
 | A9 Maestro flows for the main journeys (not run: no device)                          | app        | TODO        |                              |
 | W3 website: no Meta CAPI for app orders, privacy policy                              | website    | TODO        |                              |
 | A10 docs follow-up (`docs/APP`, app `docs/spec`), final state                        | both       | TODO        |                              |
@@ -60,4 +60,4 @@ The parity audit (2026-12-13, four independent reviews of the app against the we
 
 ## Next action
 
-A8b (`feature/test-gaps`, plan `docs/plans/test-gaps.md`): plan reviewed and revised, built, code-reviewed and fixed; next the pull request, its checks and the merge. It covers the rest of the tests TEST_PLAN asks for, with the fixes they need. Then A8c (the announcements: the error notice's alert, which the A8a review found, and the places the A8b plan review listed), then A9 (Maestro flows).
+A8c (`feature/announcements`, plan `docs/plans/announcements.md`): the plan, then its independent review. It makes the app say what NON_FUNCTIONAL asks VoiceOver and TalkBack to say: form errors, cart changes, the gallery's counter and the error notices, on the screen in view only. Then A9 (Maestro flows).

@@ -112,6 +112,9 @@ test('/products/<slug>: the product over the tabs, asked for by its slug; Back g
   expect((await screen.findAllByRole('header', { name: 'Red Notebook' })).length).toBeGreaterThan(0);
   expect(asked('/api/products/by-slug/red-notebook')).toHaveLength(1);
   expect(screen.queryAllByRole('tab')).toHaveLength(0);
+  expect(screen).toHaveSearchParams({ slug: 'red-notebook' });
+  // Nothing under it: Back replaces it with Home.
+  expect(router.canGoBack()).toBe(false);
   await fireEvent.press(screen.getByTestId('header-back'));
   await waitFor(() => expect(screen).toHavePathname('/'));
   expect(await screen.findByRole('tab', { name: 'Home', selected: true })).toBeOnTheScreen();
@@ -132,6 +135,8 @@ test('/categories/<slug>?brand=: the category in the Categories tab, every list 
     expect(entry.url.searchParams.get('category')).toBe('Stationery');
     expect(entry.url.searchParams.get('brand')).toBe('dollar');
   }
+  // The tab's first screen is under it (the stack's anchor).
+  expect(router.canGoBack()).toBe(true);
   await fireEvent.press(screen.getByTestId('header-back'));
   await waitFor(() => expect(screen).toHavePathname('/categories'));
   expect(screen.getByRole('tab', { name: 'Categories', selected: true })).toBeOnTheScreen();
@@ -142,7 +147,10 @@ test('/brands/<slug>: the brand in the Home tab, asked for by its slug; Back goe
   expect(await screen.findByRole('header', { name: 'Dollar by category' })).toBeOnTheScreen();
   expect(screen).toHavePathname('/brands/dollar');
   expect(asked('/api/brands/dollar')).toHaveLength(1);
+  expect(screen).toHaveSearchParams({ slug: 'dollar' });
   expect(screen.getByRole('tab', { name: 'Home', selected: true })).toBeOnTheScreen();
+  // Home is under it (the stack's anchor), so Back goes back, not to a fresh Home.
+  expect(router.canGoBack()).toBe(true);
   await fireEvent.press(screen.getByTestId('header-back'));
   await waitFor(() => expect(screen).toHavePathname('/'));
   expect(screen.getByRole('tab', { name: 'Home', selected: true })).toBeOnTheScreen();
@@ -162,6 +170,7 @@ test('/order-confirmation/<id>#t=<token>: the token kept on the phone, never in 
   expect(posts[0].url.search).toBe('');
   expect(screen.getByRole('tab', { name: 'Cart', selected: true })).toBeOnTheScreen();
   // The screen has no Back of its own (design 21); the system's back goes to the cart under it.
+  expect(router.canGoBack()).toBe(true);
   await act(async () => router.back());
   await waitFor(() => expect(screen).toHavePathname('/cart'));
   expect(screen.getByRole('tab', { name: 'Cart', selected: true })).toBeOnTheScreen();

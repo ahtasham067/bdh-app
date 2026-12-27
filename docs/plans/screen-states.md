@@ -132,6 +132,7 @@ Test design:
 ## Not in this change
 
 - **A8b:** the cache limits at full size, the five parallel refreshes, a picture that fails to load, Reduce Motion, the tab badge and the Jest worker that doesn't exit.
+- **For A8b, found in this change's review:** an error `Notice` puts `accessibilityRole="alert"` on a View that isn't an accessibility element, so screen readers don't hear it as an alert, and tests can find it only by its text. The "one notice" check above counts the notice by its text and the error boxes by their testID instead.
 - **Device-only checks** (Maestro, A9): the banner's look, pull to refresh by hand, a real cold start from a link.
 
 ## Plan review
@@ -150,3 +151,26 @@ The independent review found 4 must-fix, 6 should-fix and 2 nits. All are folded
 - the flakiness traps (fake timers in `renderRouter`, held answers, offline before render, seeded freshness, skeleton testIDs);
 - the wishlist's loading state;
 - Add to cart offline and no gallery in the error states.
+
+## As built
+
+- **The fixes** are as planned, plus what the code review found (below).
+- **Test infrastructure, not planned:**
+  - Reanimated's test mock moved to `src/test/reanimated.ts` and also stands in for `react-native-reanimated/mock`. Expo Router's `renderRouter` loads that path, and the package's own mock can't load under Jest here ("[Reanimated] `setCSSEventHandler` is not available in JSReanimated"), so no screen with the gallery could render through it.
+  - `fireEvent` is async in RNTL 14. Unawaited, it left its act scope open, and the next `renderRouter` test rendered nothing. The deep-link tests and two Cart tests now await it.
+- **Mutation checks:** each fix and each state was undone or altered in turn (32 checks), and a test failed each time. Two that first survived led to removing two redundant checks of `isFetching` (asking again sets a query with no data back to pending, which clears its error) and to a new test: offline while the categories are on their way, the skeletons stay until the answer comes.
+
+## Code review
+
+The independent review of the whole change found no must-fix, 4 should-fix and 5 nits. All are fixed, each with a test that fails without the fix:
+
+- **The Category screen's ask again looped while the app was in the background.** The ask's retries wait while the app isn't focused, and the screen took the paused ask for no ask at all, so it asked again about once a second. It now doesn't ask again while that ask is failing (as `useCheckedFilter` does), and the skeleton stays while a retry waits.
+- **When nothing loaded, the whole "Shop by category" section hid.** It now keeps its heading and Browse all products with no error of its own, as on the website, under Home's one notice.
+- **A deleted saved product kept its name in the header** over "Product not found". The header is now empty.
+- **The deep-link Back checks passed even without the stack's anchor**, since a lone screen's Back replaces it with Home. The tests now check what is under the linked screen, and the route's params.
+- **Nits:**
+  - a later refresh that failed brought back a deleted product's saved copy, and the not-found state now stays until the product itself comes back;
+  - the grid was quiet under Home's notice for its own searches too, so a failed search showed nothing, and it now shows its message with Try again;
+  - the a11y audit ran after the tests' online reset in some files, so it checked the next state, and the reset is now a file-level hook that runs after the audit;
+  - the section's "not saved" line now looks as the grid's does;
+  - a commit typed `test:` changed app logic, so it was split into `refactor:` and `test:` before the push.

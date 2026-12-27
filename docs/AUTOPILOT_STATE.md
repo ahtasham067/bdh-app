@@ -59,4 +59,4 @@ The parity audit (2026-12-13, four independent reviews of the app against the we
 
 ## Next action
 
-A8a (`feature/screen-states`, plan `docs/plans/screen-states.md`): plan review, implementation, code review, pull request, merge. Then A8b (the rest of the tests TEST_PLAN asks for), then A9 (Maestro flows).
+A8a (`feature/screen-states`, plan `docs/plans/screen-states.md`): plan reviewed, built, code-reviewed and fixed; next the pull request, its checks and the merge. Then A8b (the rest of the tests TEST_PLAN asks for, and the error notice's alert role the A8a review found), then A9 (Maestro flows).

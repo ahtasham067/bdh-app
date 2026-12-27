@@ -1,7 +1,8 @@
 // "Shop by category" (design categoryTiles(); components/home/hero.tsx CategoryTiles): white tiles two
 // across, each with its kind's drawing (kindFor, SCREENS_AND_FLOWS Home "Pictures") and a chevron over its
 // name, at most 6 on phones; "View all" past 6; then Browse all products. As on the website, the heading
-// and Browse all products stay while loading and when the categories can't be had, which says why.
+// and Browse all products stay while loading and when the categories can't be had. The section says why,
+// unless Home's one notice already does (nothing at all could be loaded).
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -52,13 +53,15 @@ interface CategoryTilesProps {
   loading: boolean;
   /** None saved, and offline: nothing to ask for. */
   notSaved?: boolean;
-  /** None could be had: the website's message and Try again (left out under Home's own notice). */
+  /** None could be had: the website's message and Try again. */
   failure?: { message: string; onRetry: () => void };
+  /** None could be had, and Home's notice says so for every section: the heading and Browse all only. */
+  quiet?: boolean;
 }
 
-export function CategoryTiles({ categories, loading, notSaved = false, failure }: CategoryTilesProps) {
-  // None on sale (or Home's notice speaks for the section): no section, as on the website.
-  if (!loading && !notSaved && !failure && categories.length === 0) return null;
+export function CategoryTiles({ categories, loading, notSaved = false, failure, quiet = false }: CategoryTilesProps) {
+  // None on sale: no section, as on the website (showCategories).
+  if (!loading && !notSaved && !failure && !quiet && categories.length === 0) return null;
   const shown = categories.slice(0, PHONE_LIMIT);
   const rows: (Category | null)[][] = [];
   for (let i = 0; i < shown.length; i += 2) rows.push([shown[i], shown[i + 1] ?? null]);
@@ -124,7 +127,8 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   pressed: { backgroundColor: colors.skySoft },
-  notSaved: { color: colors.inkSoft },
+  // As the "Shop our products" grid below says it (ShopProducts).
+  notSaved: { textAlign: 'center', paddingVertical: 24, color: colors.inkMuted },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   thumb: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   name: { ...font(800), fontSize: 15, lineHeight: 20, color: colors.navy },

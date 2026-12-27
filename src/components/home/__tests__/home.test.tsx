@@ -40,6 +40,9 @@ beforeEach(() => {
   router.push.mockReset();
   appStore.remove('closureNoticeSeen');
 });
+// Online again only after jest.setup's accessibility audit, which runs first among the file's hooks, so
+// the audit sees an offline test's own screen, not the next state.
+afterEach(() => act(async () => onlineManager.setOnline(true)));
 
 test.each([
   [0, 0, null],
@@ -259,8 +262,6 @@ describe('Home while loading, failing and offline', () => {
   };
   const serverError = () => reply(500, { error: 'Internal Server Error' });
 
-  afterEach(() => act(async () => onlineManager.setOnline(true)));
-
   test('nothing loads: one notice and no section error or Try again; the pull asks for everything again', async () => {
     let failing = true;
     const urls = serveApi({
@@ -277,6 +278,10 @@ describe('Home while loading, failing and offline', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(screen.queryByText(LOAD_CATEGORIES_FAILED)).toBeNull();
     expect(screen.queryByText(/trying to load the products/)).toBeNull();
+    // The section stays, as on the website, with its heading and Browse all products.
+    expect(section().getByRole('header', { name: 'Shop by category' })).toBeOnTheScreen();
+    expect(section().getByRole('button', { name: 'Browse all products' })).toBeOnTheScreen();
+    expect(skeletonRows()).toHaveLength(0);
     const before = urls.length;
     failing = false;
     await act(async () => screen.getByTestId('home-scroll').props.refreshControl.props.onRefresh());
@@ -286,6 +291,21 @@ describe('Home while loading, failing and offline', () => {
     const again = urls.slice(before).map((url) => url.pathname);
     expect(again).toEqual(expect.arrayContaining(['/api/categories', '/api/brands', '/api/products', '/api/settings']));
     expect(again.filter((path) => path === '/api/products')).toHaveLength(2);
+  });
+
+  test("nothing loads, then a search in the grid fails: the search's own message with Try again", async () => {
+    serveApi({
+      ...fine,
+      '/api/categories': serverError,
+      '/api/brands': serverError,
+      '/api/products': serverError,
+    });
+    await renderWithProviders(<HomeScreen />);
+    expect(await screen.findByText(COULDNT_LOAD)).toBeOnTheScreen();
+    const grid = within(screen.getByTestId('shop-products'));
+    await userEvent.type(grid.getByLabelText('Search products'), 'pen');
+    expect(await grid.findByText('Something went wrong on our end while trying to load the products. Please try again in a moment.')).toBeOnTheScreen();
+    expect(grid.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
   });
 
   test('offline with saved sections: "Showing what you saw last" and when they were saved', async () => {

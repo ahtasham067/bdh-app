@@ -82,7 +82,13 @@ export default function HomeScreen() {
         {allFailed ? <Notice tone="error">Couldn&apos;t load. Pull to refresh.</Notice> : null}
         <HeroBanner showcase={showcase} onShopProducts={() => scroll.current?.scrollTo({ y: productsAt.current, animated: true })} />
         <BrandStrip brands={brands.data} />
-        <CategoryTiles categories={categories.data ?? []} loading={categoriesLoading} notSaved={categoriesNotSaved} failure={categoriesFailure} />
+        <CategoryTiles
+          categories={categories.data ?? []}
+          loading={categoriesLoading}
+          notSaved={categoriesNotSaved}
+          failure={categoriesFailure}
+          quiet={allFailed}
+        />
         <TrustRow settings={settings.data} />
         <FeaturedRail products={featured.data ?? []} />
         <View

@@ -368,9 +368,18 @@ describe('Account: notification settings only while the server sends order updat
 
   test('an "off" answer is kept too: a row shown from an earlier "on" goes, and stays gone offline', async () => {
     appStore.set(PUSH_OFFERED_KEY, 'on');
-    serveApi({ '/api/app/config': { flags: { push: false } } });
+    // The answer waits until the kept "on" has been seen, so a quick answer can't take the row first.
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    serveApi({
+      '/api/app/config': async () => {
+        await held;
+        return { flags: { push: false } };
+      },
+    });
     const first = await renderWithProviders(<AccountScreen />);
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeOnTheScreen();
+    await act(async () => answer());
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull());
     expect(appStore.getString(PUSH_OFFERED_KEY)).toBe('off');
     await first.unmount();

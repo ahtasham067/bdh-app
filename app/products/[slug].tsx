@@ -252,11 +252,9 @@ export default function ProductScreen() {
   const notFound = product.error instanceof ApiError && product.error.status === 404;
   return (
     <Screen header={<ScreenHeader title={product.data?.name ?? ''} back />} testID="screen-product">
-      {product.data ? (
-        <ProductDetails key={product.data.id} product={product.data} />
-      ) : product.isPending && online ? (
-        <LoadingProduct />
-      ) : notFound ? (
+      {/* A 404 first: a saved product deleted since is gone, not shown from the saved copy (TEST_PLAN
+          "Product not found"). */}
+      {notFound ? (
         <View style={styles.content}>
           <EmptyState
             icon={<Package size={34} color={colors.navy} strokeWidth={2} />}
@@ -268,6 +266,10 @@ export default function ProductScreen() {
             <Button label="Go to the home page" tone="outline" size="lg" onPress={() => router.replace('/')} />
           </EmptyState>
         </View>
+      ) : product.data ? (
+        <ProductDetails key={product.data.id} product={product.data} />
+      ) : product.isPending && online ? (
+        <LoadingProduct />
       ) : !online ? (
         <View style={styles.content}>
           <OfflineNothing onRetry={() => void product.refetch()} />

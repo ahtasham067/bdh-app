@@ -777,7 +777,7 @@ The first run on a phone may still find timing or layout problems the check can'
 | `maestro/smoke-dev.yaml`         | smoke-dev             | The same on a development build (`npm run e2e:smoke:dev`)                                                   |
 | `maestro/browse.yaml`            | stack                 | Categories, Stationery's list, Blue Ball Pen's screen, Search's suggestions and results                     |
 | `maestro/guest-checkout.yaml`    | stack, writes         | A guest's pickup order: the website's messages for missing details, then the confirmation and Copy link     |
-| `maestro/checkout-delivery.yaml` | stack, writes, cities | A guest's delivery: a city, the server's charge (₨250), the address, Cash on delivery (COD), the order      |
+| `maestro/checkout-delivery.yaml` | stack, writes, cities | A guest's delivery: a city, the server's charge (₨250, set by the runner), the address, COD, the order      |
 | `maestro/account.yaml`           | stack, writes         | Create account, Log out, a wrong password refused, Log in, an order, My orders, Log out                     |
 | `maestro/cart-count.yaml`        | stack                 | Add to cart and + on a card: the Cart tab says 2 items, also after the app is stopped and opened again      |
 | `maestro/wishlist.yaml`          | stack                 | A card's heart, the header's count, the wishlist, Remove                                                    |
@@ -791,11 +791,15 @@ The first run on a phone may still find timing or layout problems the check can'
 - `writes`: changes its data (orders, accounts), so it runs only after a reset that answered.
 - `cities`: is given the courier's test cities (`maestro/stack.json`).
 - `offline`: turns airplane mode on. Offline flows are left out unless `--offline` is given: airplane
-  mode cuts Wireless debugging and Metro, so they need an emulator, or a phone on a cable with
-  `adb reverse tcp:3100 tcp:3100` and a release-like build on `http://127.0.0.1:3100`.
+  mode cuts Wireless debugging and Metro, so they need an Android emulator with the `e2e` build.
 
 No flow holds a login or a password: `account.yaml` makes its own account, with a unique email and
 phone number.
+
+**Safety:** the runner runs only against a stack on this computer. It stops unless the control server
+is on a loopback address and the app's API answers the stack's health check: on a development build
+the address in `.env.local` (this computer's LAN address), on the `e2e` build `http://127.0.0.1:3100`. A
+flow that changes data never reaches another server.
 
 **Running them on an Android phone over Wi-Fi** (development build, Android 11+):
 
@@ -814,10 +818,9 @@ failed one in `~/.maestro/tests/`.
 
 - **An emulator:** install the `e2e` build profile's APK (API `http://10.0.2.2:3100`), then
   `npm run e2e:flows -- --offline`.
-- **Without the stack's control server:** `--no-reset` runs only the flows tagged neither `writes` nor
-  `cities`.
-- **Maestro itself:** `maestro test maestro/` runs the flows that change no data and keep the network on
-  (`maestro/config.yaml`).
+- **Without a reset:** `--no-reset` runs only the flows tagged neither `writes` nor `cities`.
+- **Maestro itself:** `maestro test maestro/` runs the flows that change no data, keep the network on
+  and need no Metro (`maestro/config.yaml`).
 
 ## End-to-end checks to add later
 

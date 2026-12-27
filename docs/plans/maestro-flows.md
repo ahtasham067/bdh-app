@@ -36,7 +36,7 @@ New flows are tagged `stack`. They need the local website test stack (TEST_PLAN 
 data") and an app build whose API address reaches it.
 
 - **A phone over Wi-Fi:** a development build with Metro. `npm run lan:env` writes the LAN address
-  into `.env`, and `npm run api:lan` forwards it to the stack, which listens on 127.0.0.1 only.
+  into `.env.local`, and `npm run api:lan` forwards it to the stack, which listens on 127.0.0.1 only.
   `npm run e2e:flows -- --dev` opens the build on Metro. This is the documented way.
 - **An emulator:** the `e2e` build profile (`http://10.0.2.2:3100`).
 
@@ -46,8 +46,8 @@ Tags (the runner reads them; Maestro's own tag options aren't relied on):
 - `writes`: changes its data, so it runs only after a reset that answered;
 - `cities`: needs the courier's test cities;
 - `offline`: turns airplane mode on, Android only. Left out by default: over Wireless debugging airplane
-  mode cuts the phone off from Maestro and from Metro. It needs an emulator, or a cable with
-  `adb reverse` and a release-like build on `127.0.0.1:3100`.
+  mode cuts the phone off from Maestro and from Metro. It needs an Android emulator with the
+  `e2e` build.
 
 | Flow                     | Tags                  | TEST_PLAN row                              | Steps and checks                                                                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------ | --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -183,7 +183,7 @@ An independent read-only review found 6 must-fix, 8 should-fix and 6 nits; all a
   - `online.yaml`;
   - `cart-blue-ball-pen.yaml`: the product's link, Add to cart, the Cart tab, Proceed enabled.
 - **`maestro/stack.json`** holds the variables (`METRO_URL`) and the two test cities.
-- **The delivery flow checks the charge:** `₨250`, the stack's flat charge to the test cities, as `formatCurrency` writes it.
+- **The delivery flow checks the charge:** `₨250`, the flat charge the runner sets (`POST /delivery/flat` with `maestro/stack.json` "deliveryCharge"), as `formatCurrency` writes it.
 - **App changes:**
   - testIDs for Create account (`register-*`, `register-submit`), Log in's button (`login-submit`), the checkout's fields (`checkout-name`, `-email`, `-phone`, `-address`) and Search's field (`search-field`);
   - `place-order` on the offline button.
@@ -195,11 +195,34 @@ An independent read-only review found 6 must-fix, 8 should-fix and 6 nits; all a
 - **Its limit:** a text is checked against the whole app, not the screen the flow is on.
 - **The runner** was run against a fake `maestro` and a fake control server, and did the following:
   - reset before each flow;
-  - cities only for `checkout-delivery`, cleared for the others and at the end;
+  - cities and the flat charge only for `checkout-delivery`, cities cleared for the others, a reset at the end;
   - offline flows only with `--offline`;
   - `--no-reset` leaves out the flows that change data and refuses one named;
   - unknown options, a missing control server and a missing Maestro each stop it with a message;
   - it exits 1 when a flow fails.
+
+## After the code review
+
+An independent review of the diff found 3 must-fix, 6 should-fix and 6 nits. All are fixed.
+
+- **Must-fix:**
+  - **The delivery charge.** Without a flat charge the stack uses the seed's rate card (₨213.44 to the test cities), so the flow's ₨250 would have failed. The runner now posts `/delivery/flat` after the cities, as the live API tests do.
+  - **The login error.** The app shows the server's words as a sentence ("…password."), and the flow now looks for that. The check used to accept the API's raw words; it now takes them through the website's `errorMessage`, as the app does, and a test pins the difference.
+  - **The wishlist.** Online, a saved product is a list card (`product-row-1`). `wishlist-saved-1` is only the offline row.
+- **Should-fix:**
+  - **Runner safety:** the control server must be local, and the app's API must be the stack on this computer (its health check answers; on a development build `.env.local`'s address is this computer's LAN address).
+  - `--flow browse.yaml` and `--flow maestro/browse.yaml` work; `--flow` without a name stops.
+  - `maestro/config.yaml` leaves out `smoke-dev`, which needs Metro's address.
+  - The development build's link adds Expo's automation parameters (`__expo_disable_onboarding=1`, `__expo_disable_fab=1`, `__expo_disable_auto_launch=1`, from the development-workflows docs).
+  - Variables are passed only when set; the flows test them with `typeof`.
+  - Search's results scroll to Blue Ball Pen, the 4th "pen".
+- **Nits:**
+  - Airplane mode is turned off only by the offline flows (`onFlowStart` and `onFlowComplete`), not at every start.
+  - The variable rule skips `output.X` and `JSON`.
+  - A flow's text is compiled without the `u` flag, as Java accepts `\#`.
+  - The offline flows are documented for an emulator only.
+  - The plan says `.env.local`.
+  - A set-up failure mid-run prints the results so far.
 
 ## Tests and checks
 
@@ -207,23 +230,31 @@ An independent read-only review found 6 must-fix, 8 should-fix and 6 nits; all a
 - The mutation checks above.
 - Maestro itself: **not run** (no device). The README says so.
 
-**Run (A9):**
+**Run (A9, after the code review):**
 
 - lint, format check, typecheck, `api:check` and `shared:check` all pass.
-- Jest: 85 suites, 913 tests, 0 console warnings or errors.
-- **Mutations** on the real flows and source: 17 run, 13 caught.
+- Jest: 85 suites, 914 tests, 0 console warnings or errors.
+- **Mutations** on the real flows and source: 20 run, 16 caught.
   - **Caught:**
     - a renamed testID (register, checkout phone);
     - a renamed tab;
-    - Order confirmed!, the offline message, the wishlist count and Copy link;
+    - Order confirmed!, the offline message, the wishlist count, Copy link and Product not found;
+    - the server's words shown without their period;
+    - another delivery charge;
     - a missing tag, subflow or `onFlowComplete`;
     - a wrong app id;
     - an unknown variable;
     - airplane mode turned on in a subflow.
-  - **The 4 missed** are texts the app shows elsewhere too:
+  - **The 4 missed** are things the app has elsewhere too:
     - the stepper's "One more …";
     - a second Continue shopping;
     - three "Order #…" labels;
-    - "Product not found" in the API's description.
+    - `wishlist-saved-x`, which the template `wishlist-saved-${id}` gives for any id.
+  - Which screen shows an element, and when, is left to the first run on a phone; the review found the wishlist's case by reading the code.
   - Each mutation of the static check also has a fixture test.
+- **The runner** was run again against a fake `maestro`, a fake control server and a fake health check:
+  - the set-up calls in order;
+  - no empty `-e`;
+  - refused a remote `CONTROL_URL`, a stack that doesn't answer, and `--dev` with `.env.local` naming an address where nothing answers;
+  - `--flow maestro/browse.yaml` worked, and `--flow` alone stopped.
 - Maestro: **not run** (no device or emulator).

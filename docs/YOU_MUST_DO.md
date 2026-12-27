@@ -62,6 +62,6 @@ Optional: the live end-to-end runs (`npm run e2e:api`, README "Live end-to-end r
   4. pair the phone with Wireless debugging (`adb pair`, `adb connect`), with the development build installed;
   5. run `npm run e2e:flows -- --dev`.
 
-  The offline flows need an emulator or a cable (`npm run e2e:flows -- --offline`). Tell me what fails, with the screenshots Maestro keeps in `~/.maestro/tests/`.
+  The offline flows need an Android emulator with the `e2e` build (`npm run e2e:flows -- --offline`). Tell me what fails, with the screenshots Maestro keeps in `~/.maestro/tests/`.
 
 - VoiceOver and TalkBack, the device targets and the picture-cache cap: README "Release checklist".

@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react-native';
 import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Pressable, Share, StyleSheet, Text } from 'react-native';
@@ -139,6 +140,96 @@ test('no picture: the placeholder, no hint and nothing to open', async () => {
   expect(screen.queryByTestId('gallery-zoom-hint')).toBeNull();
   expect(screen.queryByRole('imagebutton')).toBeNull();
   expect(pictureLabel('Pencil', 1, 5)).toBe('Pencil, image 2 of 5');
+});
+
+// The gallery's pager, set out at 320 points with its first two pictures drawn (FlatList draws the rest
+// as they come near).
+type Host = ReturnType<typeof screen.getByTestId>;
+const nodesIn = (node: Host | string, keep: (node: Host) => boolean): Host[] =>
+  typeof node === 'string' ? [] : [...(keep(node) ? [node] : []), ...node.children.flatMap((child) => nodesIn(child, keep))];
+const nodesWithin = (testID: string, keep: (node: Host) => boolean) => nodesIn(screen.getByTestId(testID), keep);
+/** The photos (expo-image views) inside an element. */
+const photosIn = (testID: string) => nodesWithin(testID, (node) => node.type === 'ViewManagerAdapter_ExpoImage');
+/** The kind's drawing (the placeholder's paths) inside an element. */
+const drawingIn = (testID: string) => nodesWithin(testID, (node) => typeof node.props.d === 'string');
+const showPicture = (index: number) =>
+  fireEvent.scroll(screen.getByTestId('gallery-pager'), {
+    nativeEvent: { contentOffset: { x: 320 * index, y: 0 }, contentSize: { width: 1600, height: 320 }, layoutMeasurement: { width: 320, height: 320 } },
+  });
+async function renderGallery() {
+  await renderWithProviders(<Gallery name="Pencil" category="Stationery" image={pictures(5)[0].url} images={pictures(5)} />);
+  await act(async () => layout('product-gallery'));
+  await act(async () => layout('gallery-pager'));
+  await act(async () => fireEvent(screen.getByTestId('gallery-pager'), 'contentSizeChange', 1600, 320));
+  await waitFor(() => expect(screen.getByTestId('gallery-picture-1')).toBeOnTheScreen());
+}
+
+// TEST_PLAN "Pictures: missing files and old-site": the placeholder in its slot, no zoom hint, the counter
+// unchanged, no error text and no Sentry event.
+test('picture 2 of 5 fails: the placeholder in its slot, no zoom hint while it shows, still "2 / 5"', async () => {
+  jest.mocked(Sentry.captureException).mockClear();
+  jest.mocked(Sentry.captureMessage).mockClear();
+  await renderGallery();
+  await fireEvent(photosIn('gallery-picture-1')[0], 'error', { nativeEvent: { error: 'HTTP 404' } });
+  expect(photosIn('gallery-picture-1')).toHaveLength(0);
+  expect(drawingIn('gallery-picture-1').length).toBeGreaterThan(0);
+  // Picture 1 is the one in view, and it has its hint.
+  expect(screen.getByTestId('gallery-zoom-hint')).toBeOnTheScreen();
+  await act(async () => showPicture(1));
+  expect(screen.getByTestId('gallery-counter')).toHaveTextContent('2 / 5');
+  expect(screen.queryByTestId('gallery-zoom-hint')).toBeNull();
+  // The large view shows the placeholder in that picture's place, and the next picture's photo.
+  await userEvent.press(screen.getByRole('imagebutton', { name: 'Pencil, image 2 of 5' }));
+  expect(screen.getByRole('header', { name: 'Pencil, image 2 of 5' })).toBeOnTheScreen();
+  expect(photosIn('gallery-large')).toHaveLength(0);
+  expect(drawingIn('gallery-large').length).toBeGreaterThan(0);
+  await userEvent.press(screen.getByRole('button', { name: 'Next image' }));
+  expect(photosIn('gallery-large')).toHaveLength(1);
+  await userEvent.press(screen.getByRole('button', { name: 'Close' }));
+  await act(async () => showPicture(0));
+  expect(screen.getByTestId('gallery-counter')).toHaveTextContent('1 / 5');
+  expect(screen.getByTestId('gallery-zoom-hint')).toBeOnTheScreen();
+  expect(Sentry.captureException).not.toHaveBeenCalled();
+  expect(Sentry.captureMessage).not.toHaveBeenCalled();
+});
+
+// "No retry loop (one request per screen visit)": the pager draws only the cells near the one in view,
+// so a cell swiped far away is drawn anew when it comes back.
+test('a failed picture isn’t asked for again when its cell is drawn anew (a swipe to 5 and back)', async () => {
+  await renderGallery();
+  await fireEvent(photosIn('gallery-picture-1')[0], 'error', { nativeEvent: { error: 'HTTP 404' } });
+  for (const index of [2, 3, 4]) await act(async () => showPicture(index));
+  await waitFor(() => expect(screen.queryByTestId('gallery-picture-1')).toBeNull());
+  for (const index of [3, 2, 1]) await act(async () => showPicture(index));
+  await waitFor(() => expect(screen.getByTestId('gallery-picture-1')).toBeOnTheScreen());
+  expect(screen.getByTestId('gallery-counter')).toHaveTextContent('2 / 5');
+  // Drawn anew with the placeholder, and no photo view (no request) for the file that failed.
+  expect(photosIn('gallery-picture-1')).toHaveLength(0);
+  expect(drawingIn('gallery-picture-1').length).toBeGreaterThan(0);
+  expect(screen.queryByTestId('gallery-zoom-hint')).toBeNull();
+});
+
+test('the large copy of a picture the pager never drew fails: the placeholder there, the pager’s slot untouched', async () => {
+  jest.mocked(Sentry.captureException).mockClear();
+  await renderGallery();
+  await userEvent.press(screen.getByRole('imagebutton', { name: 'Pencil, image 1 of 5' }));
+  await userEvent.press(screen.getByRole('button', { name: 'Previous image' }));
+  expect(screen.getByRole('header', { name: 'Pencil, image 5 of 5' })).toBeOnTheScreen();
+  const [large] = photosIn('gallery-large');
+  expect(JSON.stringify(large.props.source)).toContain('p5.jpg');
+  await fireEvent(large, 'error', { nativeEvent: { error: 'HTTP 404' } });
+  expect(photosIn('gallery-large')).toHaveLength(0);
+  expect(drawingIn('gallery-large').length).toBeGreaterThan(0);
+  // Another picture, and back: each large copy is tried once per opening.
+  await userEvent.press(screen.getByRole('button', { name: 'Next image' }));
+  expect(photosIn('gallery-large')).toHaveLength(1);
+  await userEvent.press(screen.getByRole('button', { name: 'Close' }));
+  // The pager's own copy of picture 5 is still asked for, with its zoom hint.
+  for (const index of [1, 2, 3, 4]) await act(async () => showPicture(index));
+  await waitFor(() => expect(screen.getByTestId('gallery-picture-4')).toBeOnTheScreen());
+  expect(photosIn('gallery-picture-4')).toHaveLength(1);
+  expect(screen.getByTestId('gallery-zoom-hint')).toBeOnTheScreen();
+  expect(Sentry.captureException).not.toHaveBeenCalled();
 });
 
 function OpenButton({ onAdded }: { onAdded: () => void }) {

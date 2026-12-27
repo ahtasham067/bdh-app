@@ -2,7 +2,8 @@
 // 1024 px, lib/product-images.ts; designs 10, 10c–10h, 10e): one square well, swiped a picture at a
 // time and stopping at the ends, the "2 / 5" counter from 2 pictures, a magnifier on each picture
 // (none on one that failed or isn't saved offline), and a tap opens the large view. The cover loads
-// first and the next one once it has; the others as they are swiped near.
+// first and the next one once it has; the others as they are swiped near. A picture that fails shows
+// its placeholder and isn't asked for again while the screen shows; so does the large view's copy.
 import { Image } from 'expo-image';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
@@ -122,7 +123,9 @@ export function Gallery({ name, category, image, images }: GalleryProps) {
                 <ProductImage
                   name={name}
                   category={category}
-                  image={item}
+                  // A picture that failed isn't asked for again when its cell is drawn anew (the pager
+                  // keeps only the cells near the one in view).
+                  image={failed.has(index) ? null : item}
                   points={width}
                   iconSize={140}
                   priority={index === 0}
@@ -134,6 +137,7 @@ export function Gallery({ name, category, image, images }: GalleryProps) {
             )}
             // With Reduce Motion the pictures change without the sliding animation.
             decelerationRate={reduceMotion ? 'fast' : 'normal'}
+            testID="gallery-pager"
           />
         ) : null}
         {failed.has(active) ? null : (
@@ -235,6 +239,9 @@ function ZoomFrame({
 }) {
   const { width: screenWidth } = useWindowDimensions();
   const [box, setBox] = useState({ width: 0, height: 0 });
+  // The large copy failing (a deleted file, or not saved offline) shows the placeholder here only: the
+  // pager's smaller copy may still be there.
+  const [broken, setBroken] = useState(false);
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
   const x = useSharedValue(0);
@@ -319,7 +326,7 @@ function ZoomFrame({
           accessibilityLabel={label}
           accessibilityHint="Tap to zoom in or out. Pinch to zoom further."
         >
-          {failed ? (
+          {failed || broken ? (
             <ProductImage name={name} category={category} image={null} points={side} iconSize={140} style={styles.fill} />
           ) : (
             <Image
@@ -328,6 +335,7 @@ function ZoomFrame({
               contentFit="contain"
               cachePolicy="memory-disk"
               recyclingKey={url}
+              onError={() => setBroken(true)}
               accessible={false}
             />
           )}

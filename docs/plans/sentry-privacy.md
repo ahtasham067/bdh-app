@@ -46,7 +46,7 @@ Reading the app's code against those words found three gaps.
        - `description` through `scrubText`;
        - `data`: `http.query` and `http.fragment` dropped, `url`, `http.url` and `url.full` through
          `scrubUrl`, and the rest through `scrubValue`.
-     - The SDK's own `trace` context is kept: it holds ids and the operation, not personal data.
+     - The SDK's own `trace` context keeps its ids and operation; its `data` is scrubbed (see "Plan review").
    - `scrubEvent` and `scrubTransaction` share their common part.
    - `setReportedCustomer` is removed. The header comment says what a report carries: Sentry's random
      installation id at most (the React Native SDK copies the native user, and the scrubber keeps
@@ -88,7 +88,7 @@ Reading the app's code against those words found three gaps.
 - No code IP override: the app's scrubber keeps only `user.id`, guests have no user, and session envelopes
   skip both hooks. Sentry's project setting covers all of them, and it is the owner's launch gate.
 - Sessions stay on: the release plan's crash-free gate (99.5%) needs them. The policy says so.
-- `tracesSampleRate` stays 0.1.
+- Timing data stays at about 1 use in 10 (as a per-launch decision since the plan review, not `tracesSampleRate`).
 
 ## Checks
 
@@ -197,3 +197,47 @@ element: <label>`, and `data.path[].label`. The label is the `sentry-label`, the
   - the trace context's data unscrubbed;
   - span data unscrubbed.
 - Not run: nothing is sent to Sentry here (no DSN, no device).
+
+## After the code review
+
+An independent review of the diff found no must-fix items, 3 should-fix items and nits. All are fixed.
+
+- **Should-fix:**
+  - **In-app browser.** The app opens website pages with `WebBrowser.openBrowserAsync`, an in-app browser
+    (Safari's or Chrome's view over the app), not "outside the app". `docs/YOU_MUST_DO.md` now gives three
+    options for the Pixel there (keep, open in the browser app, or a website change) and calls the website
+    change the cautious one. `PRIVACY_ANSWERS.md` says "in-app browser".
+  - **The sampler test** only checked for 0 or 1. It now draws once at init (0.05 traces, 0.5 doesn't)
+    and checks that 50 later calls give the same answer while `Math.random` says the opposite. A per-trace
+    sampler fails it.
+  - **Taps are usage data.** Even without labels, a record of taps is close to Apple's "Product
+    Interaction" and Play's "App interactions". Taps and rage taps are now dropped (`scrubBreadcrumb`
+    returns null, and events lose them too), and the boundary doesn't look for rage taps. The store answers
+    explain why "Usage Data" and "App activity" stay "not collected".
+- **Nits:**
+  - `trace` and `state` left `SDK_CONTEXTS`, so `state` is scrubbed and `trace` has its own handling;
+  - `scrubUrl` runs `scrubText`, so an email address or phone number in a path is masked too;
+  - the README's device targets say Sentry shows about a tenth of the real traffic;
+  - the init test checks that user-interaction tracing and replays are off;
+  - the header comment says exactly what is removed, and that names and addresses in free text are not
+    detected;
+  - the plan's stale lines;
+  - the spec's NON_FUNCTIONAL line about the internal id is listed under "Stale in the spec".
+- **Left as they are:**
+  - the source scan doesn't catch a capture context `{ user: … }` (a broad pattern would match ordinary
+    objects; none exists today);
+  - iOS native touch breadcrumbs reach native crash reports unscrubbed (sentry-cocoa, low risk with React
+    Native views, not verified here; the owner's Sentry scrubbing settings cover them);
+  - the envelope header's root span name (route templates only).
+
+## Run (after the code review)
+
+- `npm run lint`, `format:check`, `typecheck`, `api:check` and `shared:check`: pass.
+- `npm test`: 86 suites, 927 tests, pass.
+- Mutation check, 6 mutations, all caught:
+  - a per-trace sampler;
+  - taps kept;
+  - rage taps detected;
+  - `scrubUrl` without `scrubText`;
+  - no `beforeSendTransaction`;
+  - query keys kept.

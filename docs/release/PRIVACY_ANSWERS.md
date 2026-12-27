@@ -20,7 +20,7 @@ The spec ([DATA_AND_SECURITY.md](../spec/DATA_AND_SECURITY.md#privacy)) says no 
 
 WhatsApp (Meta) still delivers the order confirmation, as for website orders: that is the shop's own message about the order, not advertising.
 
-**Website pages the app opens** (help, tracking, the policy, terms) open in the phone's browser and are the website, so its Meta Pixel runs there; the policy says so. Whether to keep that is your decision ([YOU_MUST_DO.md](../YOU_MUST_DO.md) §3). The answers below describe the app, and treat those pages as the website.
+**Website pages the app opens** (help, tracking, the policy, terms) open in an in-app browser (`expo-web-browser`: Safari's or Chrome's view over the app) and are the website, so its Meta Pixel runs there; the policy says so. Whether to keep that is your decision ([YOU_MUST_DO.md](../YOU_MUST_DO.md) §3). The answers below describe the app, and treat those pages as the website.
 
 ## What the app sends, and where it goes
 
@@ -65,6 +65,8 @@ Data types collected. None are used for tracking. All are linked to the user exc
 
 Not collected: Health and Fitness, Financial Info, Location, Sensitive Info, Contacts, Browsing History, Search History (searches are sent to the server to answer them, not stored with the account), Usage Data, Device ID.
 
+**Usage Data, and taps:** the app records no taps (Sentry's tap and rage-tap breadcrumbs are dropped before they are kept, and the touch boundary reads no text). A crash report's breadcrumbs name the screens shown before the error, for the crash only; that is Crash Data, not Product Interaction.
+
 **Device ID, and why it differs from Play:** Apple's "Device ID" is a device-level identifier (the advertising identifier, the vendor identifier). The app reads neither. Sentry gives each installation of the app a random id of its own, which stays with the diagnostics and is never joined to the account, so it is declared with Diagnostics, not linked. Play counts app-instance ids as "Device or other IDs" (it names the Firebase installation id as an example), so it is declared there. Declaring Device ID on Apple anyway (not linked, for App Functionality and Analytics) is the cautious choice; it is your call.
 
 ## Google Play Console: Data safety
@@ -89,7 +91,7 @@ Collected, all **processed**, not **ephemeral**:
 | App info and performance: Diagnostics | Collected automatically (a session note per use; timing data for 1 launch in 10)              | Analytics (app health)                                                                 |
 | Device or other IDs                   | Collected automatically (Sentry's installation id); the push token only with notifications on | App functionality (the push token), Analytics (Sentry's installation id)               |
 
-Not collected: Location (approximate or precise), Health and fitness, Photos and videos, Audio, Files and docs, Calendar, Contacts, Web browsing, App activity, Installed apps.
+Not collected: Location (approximate or precise), Health and fitness, Photos and videos, Audio, Files and docs, Calendar, Contacts, Web browsing, App activity, Installed apps. ("App activity": no taps or page views are recorded for analytics; the screens named in a crash report's breadcrumbs belong to the crash log.)
 
 ## Account deletion: the same words everywhere
 
@@ -113,6 +115,6 @@ The policy (`app/privacy-policy/client.tsx`, website repo) covers what the app d
 - Sentry among "The services that run the shop for us";
 - that orders placed in the app are not reported to Meta for its ads, and that the app has no ads, advertising ID or analytics; website pages the app opens run the website's Meta Pixel.
 
-If what the app sends to Sentry changes (a customer id, a higher trace rate, screenshots), the policy and both forms change with it. `src/observability/__tests__/sentryInit.test.ts` fails on a Sentry user, on per-trace sampling and on reading the touched element's text.
+If what the app sends to Sentry changes (a customer id, a higher trace rate, screenshots), the policy and both forms change with it. `src/observability/__tests__/sentry.test.ts` and `sentryInit.test.ts` fail on a Sentry user, on per-trace sampling (a later draw changing a launch's answer), on taps being sent and on reading the touched element's text.
 
-**Stale in the spec:** YOU_MUST_DO §7 lists "location on request" among the policy's additions. Neither the app nor the website reads the device's location (you confirmed "not collected" on 13 Dec 2026), so it isn't added.
+**Stale in the spec:** NON_FUNCTIONAL "Crash and error reporting" says a report identifies the user by the internal id; the app sets no Sentry user (the policy says "never your name or customer number"). YOU_MUST_DO §7 lists "location on request" among the policy's additions. Neither the app nor the website reads the device's location (you confirmed "not collected" on 13 Dec 2026), so it isn't added.

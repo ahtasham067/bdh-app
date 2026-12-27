@@ -41,7 +41,12 @@ One deployment means one outage. When Vercel or the website is down, `api.<domai
 
 - The deploy workflow's email (`scripts/ci/notify.ts email`) fails with **Resend HTTP 403** on every deploy, seen since at least 11 December 2026. The deploys themselves succeed; only the email is lost. In Resend, verify the sending domain of the repository variable `NOTIFY_EMAIL_FROM`, or check that the secret `RESEND_API_KEY` may send from it. While Resend is in test mode, it only sends to the account's own address.
 - The website's privacy policy covers the app since 28 December 2026 (website PR #39): crash reports (Sentry, scrubbed), that the app's orders aren't reported to Meta, and that the app has no ads, advertising ID or analytics. Read the live page before filling in the store forms ([docs/release/PRIVACY_ANSWERS.md](release/PRIVACY_ANSWERS.md)).
-- **A decision for you:** website pages the app opens in the phone's browser (help, order tracking, the policy, terms, returns, FAQ) are the website, so its Meta Pixel runs there, and the policy says so. Keep that (recommended: they open in the phone's browser, outside the app, and the store forms describe the app), or ask for a website change that leaves the Pixel out of pages opened from the app.
+- **A decision for you:** website pages the app opens (help, order tracking, the policy, terms, returns, FAQ) open in an in-app browser (`expo-web-browser`: Safari's or Chrome's view, shown over the app, with the browser's own cookies), and they are the website, so its Meta Pixel runs there. The policy says so ("in your phone's browser"). Choose one:
+  1. keep it as it is;
+  2. open those pages in the phone's browser app instead (`Linking.openURL`, an app change): the customer leaves the app;
+  3. ask for a website change that leaves the Pixel out of pages opened from the app (a marker in the link, remembered for that browser visit).
+
+  Whether Apple or Google count the Pixel in an in-app browser as the app's tracking isn't settled here. Option 3 is the cautious one before the first store review.
 
 ## 4. Before the first store build
 

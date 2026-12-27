@@ -7,6 +7,7 @@ import Trash2 from 'lucide-react-native/icons/trash';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useAnnouncement } from '@/a11y/useAnnouncement';
 import type { QuotedLine } from '@/api/checkout';
 import { lineDetails, lineTitle, type CartLine } from '@/cart/cart';
 import { ProductImage } from '@/components/product/ProductImage';
@@ -30,6 +31,7 @@ export function CartLineRow({
   quoted,
   index,
   message,
+  quoting = false,
   onQuantity,
   onRemove,
   draft,
@@ -41,6 +43,8 @@ export function CartLineRow({
   index: number;
   /** Why the last quantity change didn't go through. */
   message?: string;
+  /** The quote is being fetched again: its problems vanish meanwhile, and aren't said again if they come back the same. */
+  quoting?: boolean;
   onQuantity: (quantity: number) => void;
   onRemove: () => void;
   /** The quantity being typed (null: none), and its field's handlers. */
@@ -59,6 +63,7 @@ export function CartLineRow({
   const problems = problemsOf(quoted);
   const per = pack ? `per pack of ${line.packSize}` : line.purchase === 'bulk' ? `each, bulk (${least} or more)` : 'each';
   const shown = problems.length > 0 ? problems : message ? [message] : [];
+  useAnnouncement(shown.join(' ') || null, { hold: quoting });
   return (
     <View style={[styles.card, problems.length > 0 && styles.attention]} testID={`cart-line-${index}`}>
       <View style={styles.top}>
@@ -110,7 +115,7 @@ export function CartLineRow({
         </Text>
       ) : null}
       {shown.length > 0 ? (
-        <View style={styles.problem} accessibilityRole="alert">
+        <View style={styles.problem} accessible accessibilityRole="alert">
           <CircleAlert size={16} color={colors.sale} strokeWidth={2} />
           <Text style={styles.problemText}>{shown.join(' ')}</Text>
         </View>

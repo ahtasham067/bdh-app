@@ -8,10 +8,12 @@ import WifiOff from 'lucide-react-native/icons/wifi-off';
 import { useEffect, useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { announce, joinSpoken } from '@/a11y/announce';
+import { useAnnouncement } from '@/a11y/useAnnouncement';
 import type { CartQuote, QuotedLine } from '@/api/checkout';
 import { userMessage } from '@/api/errors';
 import { useOrdering } from '@/api/queries';
-import { lineKey, removeLine, repriceLines, setLineQuantity, useCartLines, type CartLine } from '@/cart/cart';
+import { lineKey, lineTitle, removeLine, repriceLines, setLineQuantity, useCartLines, type CartLine } from '@/cart/cart';
 import { useCartQuote } from '@/checkout/hooks';
 import { ScreenHeader } from '@/components/AppHeader';
 import { BillRows, totalText } from '@/components/cart/BillRows';
@@ -94,6 +96,19 @@ export function CartScreen() {
   const canCheckout = online && lines.length > 0 && (!quote || quote.ok) && shortfall === 0 && !closed;
   const plusDelivery = !quote || quote.deliveryCharges === null;
   const total = quote ? (quote.total ?? quote.subtotal) : subtotal;
+
+  // Said to VoiceOver and TalkBack as they appear or change (src/a11y). They vanish while the quote is
+  // fetched again (`quote` is undefined while the lines differ from the quoted ones), so they are held
+  // meanwhile: one back unchanged isn't said again.
+  const quoting = quoteQuery.isFetching;
+  const attention =
+    problemCount === 1
+      ? 'One item needs your attention before checkout. Please see the item above.'
+      : `${problemCount} items need your attention before checkout. Please see the items above.`;
+  const minimumTitle = `Minimum order ${formatCurrency(minimum)}`;
+  const minimumText = `${minimumOrderHint(minimum, subtotal)} Delivery charges don't count toward it.`;
+  useAnnouncement(online && problemCount > 0 ? attention : null, { hold: quoting });
+  useAnnouncement(shortfall > 0 ? joinSpoken([minimumTitle, minimumText]) : null, { hold: quoting });
 
   const setQuantity = (line: CartLine, quantity: number, quoted?: QuotedLine) => {
     const key = lineKey(line);
@@ -180,12 +195,12 @@ export function CartScreen() {
           </Notice>
         ) : null}
         {shortfall > 0 ? (
-          <Notice tone="warning" title={`Minimum order ${formatCurrency(minimum)}`}>
-            {`${minimumOrderHint(minimum, subtotal)} Delivery charges don't count toward it.`}
+          <Notice tone="warning" title={minimumTitle}>
+            {minimumText}
           </Notice>
         ) : null}
         {priceNotes.length > 0 ? (
-          <Notice tone="info" title="Some prices have changed">
+          <Notice tone="info" title="Some prices have changed" announce>
             {`${priceNotes.join(' ')} Your cart shows the current prices.`}
           </Notice>
         ) : null}
@@ -208,6 +223,7 @@ export function CartScreen() {
               quoted={quoted}
               index={index}
               message={lineMessages[lineKey(line)] || undefined}
+              quoting={quoting}
               onQuantity={(quantity) => {
                 dropDraft(lineKey(line));
                 setQuantity(line, quantity, quoted);
@@ -215,6 +231,7 @@ export function CartScreen() {
               onRemove={() => {
                 dropDraft(lineKey(line));
                 removeLine(line);
+                announce(`${lineTitle(line)} removed from your cart`);
               }}
               draft={drafts[lineKey(line)] ?? null}
               onDraft={(text) => setDrafts((current) => ({ ...current, [lineKey(line)]: text }))}
@@ -261,9 +278,7 @@ export function CartScreen() {
           </View>
         ) : problemCount > 0 ? (
           <Text style={styles.attention} accessibilityRole="alert">
-            {problemCount === 1
-              ? 'One item needs your attention before checkout. Please see the item above.'
-              : `${problemCount} items need your attention before checkout. Please see the items above.`}
+            {attention}
           </Text>
         ) : (
           <View style={styles.totalRow}>

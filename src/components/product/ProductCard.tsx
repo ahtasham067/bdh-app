@@ -8,6 +8,8 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { announce } from '@/a11y/announce';
+import { usePressedChange } from '@/a11y/useAnnouncement';
 import type { CatalogProduct } from '@/api/catalog';
 import { addToCart, isSameLine, setLineQuantity, useCartLines } from '@/cart/cart';
 import { CartIcon, CheckIcon } from '@/components/ink/icons';
@@ -94,22 +96,37 @@ export function ProductCard({ product, index = 0, layout = 'grid', details, seco
     return () => clearTimeout(timer);
   }, [justAdded]);
 
+  // What the card's count says ("2 in cart"), after its own + or − (src/a11y): added, removed and a
+  // refusal are said on the press itself.
+  const countLabel = cart.offer ? `${cart.lineUnits} ${cart.offer.unit === 'pack' ? `${unitName('pack', cart.lineUnits)} ` : ''}in cart` : null;
+  const countPressed = usePressedChange(cart.item && cart.lineUnits > 0 ? countLabel : null);
+
   const open = () => router.push(productHref(product));
-  const choose = () => openOptions({ product, index, color: cart.color, onAdded: () => setJustAdded(true) });
+  const added = () => {
+    setJustAdded(true);
+    announce(`${name} added to your cart`);
+  };
+  const choose = () => openOptions({ product, index, color: cart.color, onAdded: added });
 
   const addOne = () => {
     if (!cart.item || !cart.variant || !cart.offer) return;
     if (cart.available < 1) {
-      setMessage(stockLimitMessage(cart.variant, cart.offer, cart.inCartPieces));
+      const refusal = stockLimitMessage(cart.variant, cart.offer, cart.inCartPieces);
+      setMessage(refusal);
+      announce(refusal);
       return;
     }
     setMessage('');
+    if (cart.lineUnits > 0) countPressed();
     addToCart(cart.item, 1);
+    if (cart.lineUnits === 0) announce(`${name} added to your cart`);
   };
   const removeOne = () => {
     if (!cart.item) return;
     setMessage('');
+    if (cart.lineUnits > 1) countPressed();
     setLineQuantity(cart.item, cart.lineUnits - 1);
+    if (cart.lineUnits <= 1) announce(`${name} removed from your cart`);
   };
 
   const opensSheet = cart.choice && !cart.item;
@@ -121,9 +138,7 @@ export function ProductCard({ product, index = 0, layout = 'grid', details, seco
         <IconButton label={`One less ${name}`} background="transparent" onPress={removeOne}>
           <Text style={styles.stepSign}>−</Text>
         </IconButton>
-        <Text style={styles.inCartLabel} accessibilityLiveRegion="polite">
-          {`${cart.lineUnits} ${cart.offer.unit === 'pack' ? `${unitName('pack', cart.lineUnits)} ` : ''}in cart`}
-        </Text>
+        <Text style={styles.inCartLabel}>{countLabel}</Text>
         <IconButton label={`One more ${name}`} background="transparent" onPress={addOne}>
           <Text style={styles.stepSign}>+</Text>
         </IconButton>

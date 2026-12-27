@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { announce } from '@/a11y/announce';
 import type { CatalogProduct } from '@/api/catalog';
 import { userMessage } from '@/api/errors';
 import { useProductsByIds } from '@/api/queries';
@@ -143,7 +144,19 @@ export function WishlistScreen() {
               if (product) {
                 return <ProductCard key={entry.productId} product={product} index={index} layout="list" details={<SavedDetails product={product} />} />;
               }
-              return <SavedRow key={entry.productId} entry={entry} index={index} gone={answered} onRemove={() => remove(entry.productId)} />;
+              return (
+                <SavedRow
+                  key={entry.productId}
+                  entry={entry}
+                  index={index}
+                  gone={answered}
+                  onRemove={() => {
+                    remove(entry.productId);
+                    // The heart's words; the Undo notice that follows says nothing (it is info).
+                    announce(`${entry.name} removed from your wishlist`);
+                  }}
+                />
+              );
             })}
           </View>
         )}

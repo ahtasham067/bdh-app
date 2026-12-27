@@ -1,8 +1,9 @@
 // The heart that saves a product to the wishlist, or takes it off (the website's WishlistButton).
 // Saved, it is filled in the sale red. Each change is read out; a full wishlist says so for 4 s.
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { announce } from '@/a11y/announce';
 import { HeartIcon } from '@/components/ink/icons';
 import { Button } from '@/components/ui/Button';
 import { targetSlop } from '@/components/ui/target';
@@ -21,9 +22,9 @@ function useToggle(product: WishlistProduct) {
   const toggle = () => {
     const result = toggleWishlist(product);
     setFull(result === 'full');
-    if (result === 'added') AccessibilityInfo.announceForAccessibility(`${product.name} saved to your wishlist`);
-    else if (result === 'removed') AccessibilityInfo.announceForAccessibility(`${product.name} removed from your wishlist`);
-    else AccessibilityInfo.announceForAccessibility(WISHLIST_FULL_MESSAGE);
+    if (result === 'added') announce(`${product.name} saved to your wishlist`);
+    else if (result === 'removed') announce(`${product.name} removed from your wishlist`);
+    else announce(WISHLIST_FULL_MESSAGE);
   };
   return { saved, full, toggle };
 }

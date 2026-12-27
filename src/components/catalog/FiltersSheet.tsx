@@ -1,6 +1,8 @@
-// The Filters sheet (design 04-filters; the website's ListingFilters and chip rows): category chips,
-// brand chips, Sort by and Price range (Min, Max, Apply), applied at once as on the website; Done
-// closes it. The price applies on Apply (typing doesn't reload the list).
+// The Filters sheet (design 04-filters; the website's ListingFilters and chip rows): "Filter by
+// category" chips, "Filter by brand" chips with the "All brands" link, Sort by and Price range (Min,
+// Max, Apply), applied at once as on the website; Done closes it. The price applies on Apply (typing
+// doesn't reload the list). The headings are the website's (the design has "Category" and "Brand").
+import { router } from 'expo-router';
 import { forwardRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -9,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Sheet, type SheetHandle } from '@/components/ui/Sheet';
 import { targetSlop } from '@/components/ui/target';
+import { BRANDS_PATH } from '@/lib/brands';
 import { LISTING_SORTS, parsePriceBound, type ListingSort, type PriceRange } from '@/lib/listing-filters';
 import { font } from '@/theme/fonts';
 import { type } from '@/theme/type';
@@ -27,8 +30,6 @@ export interface ChipOption {
 interface FiltersSheetProps {
   categories?: ChipOption[];
   brands?: ChipOption[];
-  /** The heading over the category chips ("Category", or "Dollar by category" on a brand's page). */
-  categoryTitle?: string;
   sort: ListingSort;
   onSortChange: (sort: ListingSort) => void;
   price: PriceRange;
@@ -55,7 +56,7 @@ function Chips({ options }: { options: ChipOption[] }) {
 }
 
 export const FiltersSheet = forwardRef<SheetHandle, FiltersSheetProps>(function FiltersSheet(
-  { categories, brands, categoryTitle = 'Category', sort, onSortChange, price, onPriceChange, onClose },
+  { categories, brands, sort, onSortChange, price, onPriceChange, onClose },
   ref,
 ) {
   const [sortOpen, setSortOpen] = useState(false);
@@ -90,13 +91,27 @@ export const FiltersSheet = forwardRef<SheetHandle, FiltersSheetProps>(function 
     <Sheet ref={ref} title="Filters" onClose={onClose} footer={<Button label="Done" size="lg" block onPress={close} />} testID="filters-sheet">
       {categories && categories.length > 0 ? (
         <>
-          <Label>{categoryTitle}</Label>
+          <Label>Filter by category</Label>
           <Chips options={categories} />
         </>
       ) : null}
       {brands && brands.length > 0 ? (
         <>
-          <Label>Brand</Label>
+          <View style={styles.labelRow}>
+            <Label>Filter by brand</Label>
+            {/* As beside the website's heading; the sheet closes first, so it doesn't stay over Brands. */}
+            <Pressable
+              onPress={() => {
+                close();
+                router.push(BRANDS_PATH);
+              }}
+              accessibilityRole="link"
+              style={styles.allBrandsTarget}
+              testID="filters-all-brands"
+            >
+              <Text style={styles.allBrands}>All brands</Text>
+            </Pressable>
+          </View>
           <Chips options={brands} />
         </>
       ) : null}
@@ -177,6 +192,9 @@ export const FiltersSheet = forwardRef<SheetHandle, FiltersSheetProps>(function 
 
 const styles = StyleSheet.create({
   label: { ...font(800), fontSize: 14, color: colors.navy },
+  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  allBrandsTarget: { minHeight: 48, justifyContent: 'center' },
+  allBrands: { ...font(800), fontSize: 15, lineHeight: 20, color: colors.cobalt, textDecorationLine: 'underline' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   input: {
     flexDirection: 'row',

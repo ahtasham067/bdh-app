@@ -58,6 +58,17 @@ test('at most 20 lists and 200 products are kept, the newest', () => {
   expect(keys(kept)).not.toContain('["list",{"search":"q24"}]');
 });
 
+// The table's "Related products … with its product": a related list whose product isn't saved (a product
+// whose refresh answered 404 isn't, its earlier related list still is) is dead weight on its own.
+test('a product’s related list is saved only with that product, under either of its keys', () => {
+  const product = (slug: string, id: number, at: number) => query(['product', slug], at, { id, slug });
+  const related = (id: number, at: number) => query(['related', id], at, []);
+  const kept = keys(
+    prune([product('pen', 1, NOW - 1000), related(1, NOW - 900), related(2, NOW - 800), product('2', 2, NOW - 700), related(3, NOW - 600)], NOW),
+  );
+  expect(kept).toEqual(['["product","2"]', '["related",2]', '["related",1]', '["product","pen"]']);
+});
+
 test('over the size cap, lists give way first (oldest first), then products', () => {
   const big = 'x'.repeat(400);
   const all = [

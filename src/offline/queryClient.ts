@@ -3,8 +3,8 @@
 //   (429 included: the customer sees the message, the app doesn't loop). Mutations never retry.
 // - A load that still fails, or succeeds, tells src/offline/reachability.ts whether the shop answers
 //   (the "We can't reach the shop right now" notice).
-// - Only the families in src/offline/cachePolicy.ts are saved, each for its own time and within its
-//   cap; never secrets, quotes, ordering status or places.
+// - Only the families in src/offline/cachePolicy.ts are saved, each for its own time (counted again
+//   when the cache is read back) and within its cap; never secrets, quotes, ordering status or places.
 // - The saved cache stays under 5 MB (lists give way first, then products), is forgotten after 30
 //   days unused and when CACHE_SCHEMA_VERSION changes; then the picture cache is emptied too.
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
@@ -12,7 +12,7 @@ import { QueryCache, QueryClient, type Query } from '@tanstack/react-query';
 import type { PersistedClient, PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
 
 import { isRetryable } from '@/api/errors';
-import { familyOf, FAMILIES, serializeWithinCap } from '@/offline/cachePolicy';
+import { familyOf, FAMILIES, prune, serializeWithinCap } from '@/offline/cachePolicy';
 import { clearPictureCache } from '@/offline/pictureCache';
 import { noteLoadFailure, noteLoadSuccess } from '@/offline/reachability';
 import { reportLoadFailure } from '@/observability/sentry';
@@ -67,11 +67,18 @@ export function serializeCache(client: PersistedClient): string {
   return serializeWithinCap(client, CACHE_MAX_BYTES);
 }
 
-/** The saved cache, read back; when it is too old or from another schema, the picture cache goes too. */
+/**
+ * The saved cache, read back. Too old or from another schema, it is dropped whole (persistOptions), and
+ * the picture cache goes too. Otherwise each family's keep time counts again: a cache left unused for
+ * days returns without the queries that have expired meanwhile.
+ */
 export function deserializeCache(text: string, now = Date.now()): PersistedClient {
   const client = JSON.parse(text) as PersistedClient;
-  if (now - client.timestamp > CACHE_MAX_AGE_MS || client.buster !== CACHE_SCHEMA_VERSION) clearPictureCache();
-  return client;
+  if (now - client.timestamp > CACHE_MAX_AGE_MS || client.buster !== CACHE_SCHEMA_VERSION) {
+    clearPictureCache();
+    return client;
+  }
+  return { ...client, clientState: { ...client.clientState, queries: prune(client.clientState.queries, now) } };
 }
 
 /** The persisted cache lives in its own MMKV instance (or memory while MMKV can't start, src/storage/kv.ts). */

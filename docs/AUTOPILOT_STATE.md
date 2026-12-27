@@ -44,8 +44,9 @@ Status: TODO, IN PROGRESS, MERGED (pull request, merge commit), BLOCKED, SUPERSE
 | A5 orders parity (order links, confirmation, refresh)                                | app        | MERGED      | #10 `3939184`                |
 | A6 account parity (push flag, offline forms)                                         | app        | MERGED      | #11 `c65cdda`                |
 | A7a catalog filters (checked category and brand, search brand rows, slug first)      | app        | MERGED      | #12 `8624379`                |
-| A7b catalog headings, Home tile drawings, delayed spinner, product's category link   | app        | IN PROGRESS | pull request                 |
-| A8 remaining tests (cache limits, deep links, motion)                                | app        | TODO        |                              |
+| A7b catalog headings, Home tile drawings, delayed spinner, product's category link   | app        | MERGED      | #13 `10bffd5`                |
+| A8a screen states, deep links, Home's category error                                 | app        | IN PROGRESS | pull request                 |
+| A8b cache limits, parallel refreshes, picture errors, motion, tab badge, Jest leak   | app        | TODO        |                              |
 | A9 Maestro flows for the main journeys (not run: no device)                          | app        | TODO        |                              |
 | W3 website: no Meta CAPI for app orders, privacy policy                              | website    | TODO        |                              |
 | A10 docs follow-up (`docs/APP`, app `docs/spec`), final state                        | both       | TODO        |                              |
@@ -58,4 +59,4 @@ The parity audit (2026-12-13, four independent reviews of the app against the we
 
 ## Next action
 
-A7b (`feature/catalog-text`, plan `docs/plans/catalog-text.md`, reviewed): implementation, code review, pull request, merge. Then A8 (remaining tests).
+A8a (`feature/screen-states`, plan `docs/plans/screen-states.md`): plan review, implementation, code review, pull request, merge. Then A8b (the rest of the tests TEST_PLAN asks for), then A9 (Maestro flows).

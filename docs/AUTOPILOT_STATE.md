@@ -47,6 +47,7 @@ Status: TODO, IN PROGRESS, MERGED (pull request, merge commit), BLOCKED, SUPERSE
 | A7b catalog headings, Home tile drawings, delayed spinner, product's category link   | app        | MERGED      | #13 `10bffd5`                |
 | A8a screen states, deep links, Home's category error                                 | app        | MERGED      | #14 `3760b48`                |
 | A8b cache limits, parallel refreshes, picture errors, motion, tab badge, Jest leak   | app        | IN PROGRESS | pull request                 |
+| A8c announcements: error notices, cart changes, form errors (VoiceOver and TalkBack) | app        | TODO        |                              |
 | A9 Maestro flows for the main journeys (not run: no device)                          | app        | TODO        |                              |
 | W3 website: no Meta CAPI for app orders, privacy policy                              | website    | TODO        |                              |
 | A10 docs follow-up (`docs/APP`, app `docs/spec`), final state                        | both       | TODO        |                              |
@@ -59,4 +60,4 @@ The parity audit (2026-12-13, four independent reviews of the app against the we
 
 ## Next action
 
-A8b (`feature/test-gaps`, plan `docs/plans/test-gaps.md`): plan review, implementation, code review, pull request, merge. It covers the rest of the tests TEST_PLAN asks for, and the error notice's alert, which the A8a review found. Then A9 (Maestro flows).
+A8b (`feature/test-gaps`, plan `docs/plans/test-gaps.md`): plan reviewed and revised; next the implementation, code review, pull request and merge. It covers the rest of the tests TEST_PLAN asks for, with the fixes they need. Then A8c (the announcements: the error notice's alert, which the A8a review found, and the places the A8b plan review listed), then A9 (Maestro flows).

@@ -27,6 +27,9 @@ beforeEach(() => {
   appStore.remove('cart');
   Object.values(router).forEach((fn) => typeof fn === 'function' && 'mockReset' in fn && fn.mockReset());
 });
+// Online again only after jest.setup's accessibility audit, which runs first among the file's hooks, so
+// the audit sees an offline test's own screen, not the next state.
+afterEach(() => act(async () => onlineManager.setOnline(true)));
 
 const layout = (testID: string) => fireEvent(screen.getByTestId(testID), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 320 } } });
 
@@ -212,7 +215,6 @@ describe('the product screen while loading, failing and offline', () => {
   beforeEach(() => {
     mockSlug = 'red-notebook';
   });
-  afterEach(() => act(async () => onlineManager.setOnline(true)));
 
   test('the skeleton while the product is on its way, then the product', async () => {
     let answer = () => {};
@@ -263,12 +265,29 @@ describe('the product screen while loading, failing and offline', () => {
     expect(asked(urls)).toBe(0);
   });
 
-  test('a saved product deleted since: its refresh answers 404, so Product not found (no gallery)', async () => {
+  test('a saved product deleted since: its refresh answers 404, so Product not found (no gallery, no name)', async () => {
     serveApi({ [BY_SLUG]: reply(404, { error: 'Product not found' }) });
     await renderWithProviders(<ProductScreen />, savedNotebook());
     expect(await screen.findByText('Product not found')).toBeOnTheScreen();
     expect(screen.getByText('This product is no longer available.')).toBeOnTheScreen();
     expect(screen.queryByTestId('product-gallery')).toBeNull();
     expect(screen.queryByTestId('add-to-cart')).toBeNull();
+    // The header doesn't name the product that is gone.
+    expect(screen.queryByRole('header', { name: 'Red Notebook' })).toBeNull();
+  });
+
+  test('gone stays gone: a later refresh that fails keeps Product not found; the product back brings it back', async () => {
+    const answers = [reply(404, { error: 'Product not found' }), reply(500, { error: 'Internal Server Error' }), notebook];
+    serveApi({ [BY_SLUG]: () => answers.shift() });
+    const client = savedNotebook();
+    await renderWithProviders(<ProductScreen />, client);
+    expect(await screen.findByText('Product not found')).toBeOnTheScreen();
+    await act(async () => client.refetchQueries({ queryKey: queryKeys.product('red-notebook') }));
+    await waitFor(() => expect(client.getQueryState(queryKeys.product('red-notebook'))?.error).toMatchObject({ status: 500 }));
+    expect(screen.getByText('Product not found')).toBeOnTheScreen();
+    expect(screen.queryByTestId('add-to-cart')).toBeNull();
+    await act(async () => client.refetchQueries({ queryKey: queryKeys.product('red-notebook') }));
+    expect(await screen.findByTestId('add-to-cart')).toBeOnTheScreen();
+    expect(screen.queryByText('Product not found')).toBeNull();
   });
 });

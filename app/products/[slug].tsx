@@ -7,6 +7,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import Package from 'lucide-react-native/icons/package';
 import Share2 from 'lucide-react-native/icons/share-2';
+import { useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -249,9 +250,17 @@ export default function ProductScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const online = useOnline();
   const product = useProduct(String(slug ?? ''));
-  const notFound = product.error instanceof ApiError && product.error.status === 404;
+  const answered404 = product.error instanceof ApiError && product.error.status === 404;
+  // A 404 seen on this screen stays until the product itself comes back: a later refresh that fails (a 500,
+  // a time-out) doesn't bring back the saved copy of a product that is gone. Kept as React keeps what a
+  // render saw (react.dev "Storing information from previous renders").
+  const key = String(slug ?? '');
+  const [gone, setGone] = useState<{ slug: string; at: number } | null>(null);
+  if (answered404 && (gone?.slug !== key || gone.at !== product.errorUpdatedAt)) setGone({ slug: key, at: product.errorUpdatedAt });
+  const goneAt = gone?.slug === key ? gone.at : 0;
+  const notFound = answered404 || (goneAt > 0 && product.dataUpdatedAt < goneAt);
   return (
-    <Screen header={<ScreenHeader title={product.data?.name ?? ''} back />} testID="screen-product">
+    <Screen header={<ScreenHeader title={notFound ? '' : (product.data?.name ?? '')} back />} testID="screen-product">
       {/* A 404 first: a saved product deleted since is gone, not shown from the saved copy (TEST_PLAN
           "Product not found"). */}
       {notFound ? (

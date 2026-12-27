@@ -110,7 +110,7 @@ NON_FUNCTIONAL "Screen readers" asks that "cart changes and form errors are anno
   - when the message goes, the next one is said again, unless `hold` was true when it went;
   - it passes a `stillShowing` check for messages held under the splash.
 - **`usePressedChange(text)`:** returns `arm()`. A control calls it in its press handler, and its text is said on the next render that changes it, on both platforms.
-  - The arming is cleared on that render, or on the next render that doesn't change the text. Every press renders, because it changes the value or shows a refusal.
+  - The arming is cleared on that render, or on the next render that doesn't change the text. Every press renders, because it changes the value or shows a refusal. An arming more than 1 s old counts for nothing (as built: see below).
 - **`useChangeAnnouncement(text)`:** iOS only, for the gallery's counters, which keep their Android live region.
   - It says a change of text while the element stays shown, and the scope is in view.
   - A first value, or the element showing again, is not a change.
@@ -337,6 +337,36 @@ These are intended, because NON_FUNCTIONAL asks for cart changes to be announced
 - **Live regions that stay mounted on Android,** in case a TalkBack release ignores announcements (the risk above).
 - **`setError` for fields.** React Native has no prop for it.
 - **The device checks** (VoiceOver and TalkBack by hand; Maestro): A9 and the release pass.
+
+## As built
+
+What differs from the plan above, and why:
+
+- **`usePressedChange` disarms on the next render, or after 1 s** (`PRESS_WINDOW_MS`), not two
+  microtasks after the press. Under the test renderer the press's render comes later than two
+  microtasks, so nothing was said; a timestamp works the same on the device and in Jest.
+- **`joinSpoken` leaves out a message that is a whole sentence of another one in the same batch.**
+  Create account shows the server's refusals on top as one notice and under each field; said both
+  ways, each error was heard twice. Now it is said once, as the notice says it.
+- **The cart's hold lasts from the change until the next quote**, not only while it is fetched. The
+  quote is asked for 250 ms after the cart last changed, and the lines' problems are gone meanwhile
+  (`quote` is undefined while the lines differ from the quoted ones). Holding only through the fetch let
+  a removal say the other line's unchanged problem again. A test removes a line while another has a
+  problem and holds the next quote back; it fails with the old hold.
+- **A crash fixed on the way:** the options sheet's load error rendered its message as a bare string
+  beside Try again, which React Native refuses ("Text strings must be rendered within a <Text>
+  component"). It was on main before this change and showed only when a card's product, listed
+  without its sizes, couldn't be loaded. The message is now in a Text, and the new test opens it.
+- **The router tests declare their screens** (`<Tabs.Screen name="index" />`): Expo Router 58 draws
+  only the screens a layout declares.
+- **Not tested in Jest: the sheets drawn by the portal.** On the phone gorhom's portal draws a sheet's
+  content at the root layout, outside its screen's scope, so it is always in view; the Jest mock draws
+  it in place. The sheets' announcements are tested in place; the device checklist covers the rest.
+
+**Checks:** lint, format, typecheck, Jest three times (84 suites, 892 tests, no warnings), no open
+handles in the changed suites, and 22 mutations of the behaviour (each announcement removed, the
+default for errors, the join, the sentence rule, the hold, the press arming, the scope's two getters),
+all caught.
 
 ## Plan review
 

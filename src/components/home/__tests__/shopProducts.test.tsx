@@ -18,9 +18,18 @@ const HOME_LIST = ['list', {}];
 const PLACEHOLDER = 'Search products...';
 
 test('loading: the skeleton cards while the first page is asked', async () => {
-  global.fetch = jest.fn(() => new Promise<Response>(() => {})) as unknown as typeof fetch;
+  let answer!: () => void;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  serveApi({
+    '/api/products': async () => {
+      await held;
+      return page([]);
+    },
+  });
   await renderWithProviders(<ShopProducts categories={[]} />);
   expect(screen.getByTestId('products-loading')).toBeOnTheScreen();
+  // Answered at the end, so the request's 15 s time-out doesn't outlive the test.
+  await act(async () => answer());
 });
 
 test('success: the products, their count, and the request the website makes', async () => {

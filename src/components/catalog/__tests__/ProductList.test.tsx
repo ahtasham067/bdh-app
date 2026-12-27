@@ -288,14 +288,21 @@ describe('the category and the brand from the link are checked, and kept togethe
   });
 
   test('the categories failed once and wait to be asked again: the category applies as given meanwhile', async () => {
+    // On fake timers: TanStack's 60 s retry sleep outlives client.clear(), and on the real clock it would
+    // keep the Jest worker running a minute after this file.
+    jest.useFakeTimers();
     mockParams = { category: 'Kites' };
     const client = new QueryClient({ defaultOptions: { queries: { retry: 3, retryDelay: 60_000, gcTime: Infinity } } });
-    const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': reply(500, { error: 'Server error' }), '/api/brands': [dollar] });
-    await renderWithProviders(<ProductList page={{ kind: 'all' }} />, client);
-    await waitFor(() => expect(listUrls(urls)).toHaveLength(1));
-    expect(listUrls(urls)[0].searchParams.get('category')).toBe('Kites');
-    expect(client.getQueryState(queryKeys.categories())).toMatchObject({ fetchStatus: 'fetching', fetchFailureCount: 1 });
-    client.clear();
+    try {
+      const urls = serveApi({ '/api/products': page([notebook]), '/api/categories': reply(500, { error: 'Server error' }), '/api/brands': [dollar] });
+      await renderWithProviders(<ProductList page={{ kind: 'all' }} />, client);
+      await waitFor(() => expect(listUrls(urls)).toHaveLength(1));
+      expect(listUrls(urls)[0].searchParams.get('category')).toBe('Kites');
+      expect(client.getQueryState(queryKeys.categories())).toMatchObject({ fetchStatus: 'fetching', fetchFailureCount: 1 });
+    } finally {
+      client.clear();
+      jest.useRealTimers();
+    }
   });
 
   test('a pull while the products wait asks the categories again, not the products', async () => {

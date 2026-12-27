@@ -310,7 +310,18 @@ describe('a typed quantity (the website’s “Quantity of …” field)', () =>
 
 test('while the server checks the cart: "Checking prices and stock…"', async () => {
   fill();
-  serveApi({ 'POST /api/cart/quote': () => new Promise(() => {}), '/api/ordering': open });
+  let answer!: () => void;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  const quoted = quote();
+  serveApi({
+    'POST /api/cart/quote': async () => {
+      await held;
+      return quoted;
+    },
+    '/api/ordering': open,
+  });
   await renderWithProviders(<CartScreen />);
   expect(await screen.findByText('Checking prices and stock…')).toBeOnTheScreen();
+  // Answered at the end, so the quote's 15 s time-out doesn't outlive the test.
+  await act(async () => answer());
 });

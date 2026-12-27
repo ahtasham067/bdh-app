@@ -2,7 +2,7 @@
 // notice that appears or changes on a screen out of view (another tab, or under a pushed screen) is
 // not said, then or when the screen comes back; once in view, its changes are.
 import { act, screen } from '@testing-library/react-native';
-import { router, Stack, Tabs } from 'expo-router';
+import { router, Stack, Tabs, type Href } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { useSyncExternalStore } from 'react';
 import { Text } from 'react-native';
@@ -33,6 +33,8 @@ function First() {
   return <Screen header={<Text>First</Text>}>{shown ? <Notice tone="error">{shown}</Notice> : null}</Screen>;
 }
 const Second = () => <Screen header={<Text>Second</Text>} />;
+/** The second screen's path: a route of these tests only, so not among the app's typed routes. */
+const SECOND = '/second' as Href;
 
 beforeEach(() => {
   message = null;
@@ -56,7 +58,7 @@ test('another tab: a notice that appears there is not said, nor when its tab com
     { initialUrl: '/' },
   );
   await settleAnnouncements();
-  await act(async () => router.navigate('/second'));
+  await act(async () => router.navigate(SECOND));
   await show('We couldn’t load this page.');
   await act(async () => router.navigate('/'));
   await settleAnnouncements();
@@ -81,7 +83,7 @@ test('under a pushed screen: not said; back on top, a new message is', async () 
     { initialUrl: '/' },
   );
   await settleAnnouncements();
-  await act(async () => router.push('/second'));
+  await act(async () => router.push(SECOND));
   await show('We couldn’t load this page.');
   expect(said()).toEqual([]);
   await act(async () => router.back());

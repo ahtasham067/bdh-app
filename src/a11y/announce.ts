@@ -27,7 +27,11 @@ let generation = 0;
 const CLOSED = /[.!?…:;]["”’)]?$/;
 
 const bare = (sentence: string) => sentence.trim().replace(/[.!?…:;]+["”’)]?$/, '');
-const sentencesOf = (message: string) => message.replace(/([.!?…])\s+/g, '$1\n').split('\n').map(bare);
+const sentencesOf = (message: string) =>
+  message
+    .replace(/([.!?…])\s+/g, '$1\n')
+    .split('\n')
+    .map(bare);
 
 /**
  * The messages as one announcement: each once, in order, each but the last closed with a full stop.

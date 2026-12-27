@@ -43,6 +43,29 @@ test('saved products with today’s prices, out of stock, and one no longer sold
   expect(readWishlist().map((entry) => entry.productId)).toContain(31);
 });
 
+test('the website’s "Loading your wishlist..." while today’s prices are on their way', async () => {
+  save();
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  serveApi({
+    '/api/products': async () => {
+      await held;
+      return { products: [notebook, sketchPad] };
+    },
+  });
+  try {
+    await renderWithProviders(<WishlistScreen />);
+    expect(screen.getByText('Loading your wishlist...')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Loading your wishlist...')).toBeOnTheScreen();
+    expect(screen.queryByTestId(`product-row-${notebook.id}`)).toBeNull();
+    await act(async () => answer());
+    expect(await screen.findByTestId(`product-row-${notebook.id}`)).toBeOnTheScreen();
+    expect(screen.queryByText('Loading your wishlist...')).toBeNull();
+  } finally {
+    answer();
+  }
+});
+
 test('the heart takes a product off, with Undo', async () => {
   save();
   serveApi({ '/api/products': { products: [notebook, sketchPad] } });

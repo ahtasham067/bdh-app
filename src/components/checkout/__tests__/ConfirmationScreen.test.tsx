@@ -279,3 +279,57 @@ describe('offline and refresh', () => {
     await waitFor(() => expect(asked()).toBe(2));
   });
 });
+
+// TEST_PLAN "Screen states": loading, a server error (the website's words for its order view) and offline.
+describe('the order while loading, failing and offline', () => {
+  afterEach(() => act(async () => onlineManager.setOnline(true)));
+
+  const asked = () => servedRequests().filter((entry) => entry.url.pathname === '/api/orders/128/guest').length;
+
+  test('the skeleton while the guest order is on its way, then the order', async () => {
+    await saveGuestToken('128', TOKEN);
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    serveApi({
+      'POST /api/orders/128/guest': async () => {
+        await held;
+        return order();
+      },
+      '/api/settings': { whatsappConfirmation: false },
+    });
+    try {
+      await renderWithProviders(<ConfirmationScreen />);
+      expect(await screen.findByTestId('confirmation-loading')).toBeOnTheScreen();
+      expect(screen.queryByText('Order confirmed!')).toBeNull();
+      await act(async () => answer());
+      expect(await screen.findByText('Order confirmed!')).toBeOnTheScreen();
+      expect(screen.queryByTestId('confirmation-loading')).toBeNull();
+    } finally {
+      answer();
+    }
+  });
+
+  test("a 500 gives the website's message for its order view, with Try again, which shows the order", async () => {
+    await saveGuestToken('128', TOKEN);
+    let calls = 0;
+    serveApi({
+      'POST /api/orders/128/guest': () => (calls++ === 0 ? reply(500, { error: 'Internal Server Error' }) : order()),
+      '/api/settings': { whatsappConfirmation: false },
+    });
+    await renderWithProviders(<ConfirmationScreen />);
+    expect(await screen.findByText('Something went wrong on our end while trying to see this order. Please try again in a moment.')).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Order confirmed!')).toBeOnTheScreen();
+    expect(asked()).toBe(2);
+  });
+
+  test('offline with nothing saved: the offline words, and no request', async () => {
+    await saveGuestToken('128', TOKEN);
+    serveApi({ 'POST /api/orders/128/guest': order(), '/api/settings': { whatsappConfirmation: false } });
+    await act(async () => onlineManager.setOnline(false));
+    await renderWithProviders(<ConfirmationScreen />);
+    expect(await screen.findByTestId('offline-nothing')).toBeOnTheScreen();
+    expect(screen.queryByText('Order confirmed!')).toBeNull();
+    expect(asked()).toBe(0);
+  });
+});

@@ -1,15 +1,18 @@
+import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Pressable, Share, StyleSheet, Text } from 'react-native';
 
 import { NetworkError } from '@/api/errors';
+import { queryKeys } from '@/api/queries';
 import { readCart } from '@/cart/cart';
 import { OptionsSheetProvider } from '@/components/product/OptionsSheet';
 import { useOpenOptions } from '@/components/product/optionsContext';
 import { Gallery, pictureLabel } from '@/components/product/Gallery';
 import { missingLabel } from '@/components/product/usePurchase';
+import { OFFLINE_NOTHING } from '@/components/ui/States';
 import { appStore } from '@/storage/kv';
 import { bulkBox, markerSet, notebook, pencil, pictures } from '@/test/fixtures';
-import { networkDown, renderWithProviders, serveApi } from '@/test/render';
+import { networkDown, renderWithProviders, reply, serveApi, testQueryClient } from '@/test/render';
 
 import ProductScreen, { whatsappMessage } from '../../../../app/products/[slug]';
 
@@ -193,4 +196,79 @@ test('related products that can’t be reached: none shown, and the failure reac
   expect(await screen.findByText('No related products found.')).toBeOnTheScreen();
   // An error, not an empty list: the query cache sees it (src/offline/reachability.ts).
   expect(client.getQueryState(['related', 9])).toMatchObject({ status: 'error', error: expect.any(NetworkError) });
+});
+
+// TEST_PLAN "Screen states" and "Product not found" (a deleted product too).
+describe('the product screen while loading, failing and offline', () => {
+  const BY_SLUG = '/api/products/by-slug/red-notebook';
+  const asked = (urls: URL[]) => urls.filter((url) => url.pathname === BY_SLUG).length;
+  /** A client that has the notebook saved, as the app's persisted cache restores it. */
+  const savedNotebook = () => {
+    const client = testQueryClient();
+    client.setQueryData(queryKeys.product('red-notebook'), notebook);
+    return client;
+  };
+
+  beforeEach(() => {
+    mockSlug = 'red-notebook';
+  });
+  afterEach(() => act(async () => onlineManager.setOnline(true)));
+
+  test('the skeleton while the product is on its way, then the product', async () => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    serveApi({
+      [BY_SLUG]: async () => {
+        await held;
+        return notebook;
+      },
+    });
+    try {
+      await renderWithProviders(<ProductScreen />);
+      expect(screen.getByTestId('product-loading')).toBeOnTheScreen();
+      await act(async () => answer());
+      expect(await screen.findAllByRole('header', { name: 'Red Notebook' })).toHaveLength(2);
+      expect(screen.queryByTestId('product-loading')).toBeNull();
+    } finally {
+      answer();
+    }
+  });
+
+  test("a 500 gives the website's message with Try again (no gallery), which shows the product", async () => {
+    let calls = 0;
+    serveApi({ [BY_SLUG]: () => (calls++ === 0 ? reply(500, { error: 'Internal Server Error' }) : notebook) });
+    await renderWithProviders(<ProductScreen />);
+    expect(await screen.findByText('Something went wrong on our end while trying to load this product. Please try again in a moment.')).toBeOnTheScreen();
+    expect(screen.queryByTestId('product-gallery')).toBeNull();
+    expect(screen.queryByTestId('gallery-none')).toBeNull();
+    await userEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findAllByRole('header', { name: 'Red Notebook' })).toHaveLength(2);
+  });
+
+  test('offline with nothing saved: the offline words, and no request', async () => {
+    const urls = serveApi({ [BY_SLUG]: notebook });
+    await act(async () => onlineManager.setOnline(false));
+    await renderWithProviders(<ProductScreen />);
+    expect(await screen.findByText(OFFLINE_NOTHING)).toBeOnTheScreen();
+    expect(asked(urls)).toBe(0);
+  });
+
+  test('offline with the product saved: it shows, and Add to cart works', async () => {
+    const urls = serveApi({ [BY_SLUG]: notebook });
+    await act(async () => onlineManager.setOnline(false));
+    await renderWithProviders(<ProductScreen />, savedNotebook());
+    expect(screen.getAllByRole('header', { name: 'Red Notebook' })).toHaveLength(2);
+    await userEvent.press(screen.getByTestId('add-to-cart'));
+    expect(readCart()).toEqual([expect.objectContaining({ id: notebook.id, quantity: 1 })]);
+    expect(asked(urls)).toBe(0);
+  });
+
+  test('a saved product deleted since: its refresh answers 404, so Product not found (no gallery)', async () => {
+    serveApi({ [BY_SLUG]: reply(404, { error: 'Product not found' }) });
+    await renderWithProviders(<ProductScreen />, savedNotebook());
+    expect(await screen.findByText('Product not found')).toBeOnTheScreen();
+    expect(screen.getByText('This product is no longer available.')).toBeOnTheScreen();
+    expect(screen.queryByTestId('product-gallery')).toBeNull();
+    expect(screen.queryByTestId('add-to-cart')).toBeNull();
+  });
 });

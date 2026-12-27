@@ -162,7 +162,7 @@ Errors with text only speak by default. A "said" in the third column means the n
 | Cart: offline, prices checked later (`CartScreen.tsx:176`)                    | info             | no: the banner says the phone is offline                 |
 | Cart: the shop is closed (`:178`)                                             | warning          | no: the screen's content                                 |
 | Cart: minimum order (`:183`)                                                  | warning          | said, held through the quote (rule 10)                   |
-| Cart: some prices have changed (`:188`)                                       | info             | said, held through the quote                             |
+| Cart: some prices have changed (`:188`)                                       | info             | said; it stays through the quote (kept until new notes)  |
 | Cart: the quote's error, with Try again (`:193`)                              | error            | said: its message, without "Try again"                   |
 | Product list: the category is gone, brands match (`ProductList.tsx:330, 344`) | info             | no: the list's content                                   |
 | Checkout: update to order (`CheckoutScreen.tsx:362`)                          | warning          | no: the screen's content; Place order is disabled        |
@@ -179,27 +179,27 @@ Errors with text only speak by default. A "said" in the third column means the n
 
 ## Everything else that speaks
 
-| Where                                                                  | What is said                               | When                                 | How                                                            |
-| ---------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------ | -------------------------------------------------------------- |
-| `TextField`, `CityPicker`: the field's error                           | the error                                  | appears or changes                   | hook; live region removed                                      |
-| Checkout: "You can save at most 5 addresses…" (`ShippingCard.tsx:181`) | the text                                   | appears                              | hook                                                           |
-| Filters: the price problem (`FiltersSheet.tsx:173`)                    | the text                                   | appears or changes                   | hook                                                           |
-| `OfflineFormNote`                                                      | "You're offline. Connect to the internet…" | appears                              | hook; live region removed                                      |
-| Cart: "One item needs your attention…" (`CartScreen.tsx:263`)          | the text                                   | appears or changes; held             | hook                                                           |
-| Cart line: its message and problems (`CartLineRow.tsx:113`)            | the text                                   | appears or changes; held             | hook; the alert becomes one element                            |
-| Cart line removed                                                      | "{name} removed from your cart"            | on the press                         | `announce()`                                                   |
-| Steppers: cart line, product screen, options sheet                     | "Quantity 3 pieces" (its label)            | after its own press or a typed value | `usePressedChange`; live region removed                        |
-| Card: Add to cart, or added through the options sheet                  | "{name} added to your cart"                | on the press; when the sheet closes  | `announce()`                                                   |
-| Card: + and − on its count                                             | "2 in cart"                                | after its own press                  | `usePressedChange`; live region removed                        |
-| Card: − to none                                                        | "{name} removed from your cart"            | on the press                         | `announce()`                                                   |
-| Card: refused for stock                                                | the stock message                          | each press                           | `announce()`                                                   |
-| Product screen: Add to cart                                            | "{name} added to your cart"                | on the press                         | `announce()` in `usePurchase`, unless the sheet's card says it |
-| Wishlist heart                                                         | saved, removed, full                       | on the press                         | `announce()`                                                   |
-| Wishlist screen: Remove                                                | "{name} removed from your wishlist"        | on the press                         | `announce()`, the heart's words                                |
-| Order view: Copy                                                       | "Consignment number copied", "Link copied" | each copy                            | `announce()` once copied; live regions removed                 |
-| The gallery's counter                                                  | "Image 2 / 5"                              | a change of picture                  | iOS `useChangeAnnouncement`; Android live region kept          |
-| The large view's counter                                               | "Image 2 / 5"                              | a change of picture                  | the same, and its label becomes "Image 2 / 5"                  |
-| The offline banner                                                     | as now                                     | as now                               | through `announce()`                                           |
+| Where                                                                  | What is said                               | When                                                        | How                                                                 |
+| ---------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------- |
+| `TextField`, `CityPicker`: the field's error                           | the error                                  | appears or changes                                          | hook; live region removed                                           |
+| Checkout: "You can save at most 5 addresses…" (`ShippingCard.tsx:181`) | the text                                   | appears                                                     | hook                                                                |
+| Filters: the price problem (`FiltersSheet.tsx:173`)                    | the text                                   | each Apply refused                                          | hook, keyed by the Apply; cleared when the sheet closes             |
+| `OfflineFormNote`                                                      | "You're offline. Connect to the internet…" | appears                                                     | hook; live region removed                                           |
+| Cart: "One item needs your attention…" (`CartScreen.tsx:263`)          | the text                                   | appears or changes; held                                    | hook                                                                |
+| Cart line: its message and problems (`CartLineRow.tsx:113`)            | the text                                   | problems: appear or change, held; a refusal: each time      | hook (a refusal keyed by its change); the alert becomes one element |
+| Cart line removed                                                      | "{name} removed from your cart"            | on the press                                                | `announce()`                                                        |
+| Steppers: cart line, product screen, options sheet                     | "Quantity 3 pieces" (its label)            | after its own press; a typed value when the cart applies it | `usePressedChange`; the cart's `announce()`; live region removed    |
+| Card: Add to cart, or added through the options sheet                  | "{name} added to your cart"                | on the press; as the sheet closes                           | `announce()`                                                        |
+| Card: + and − on its count                                             | "2 in cart"                                | after its own press                                         | `usePressedChange`; live region removed                             |
+| Card: − to none                                                        | "{name} removed from your cart"            | on the press                                                | `announce()`                                                        |
+| Card: refused for stock                                                | the stock message                          | each press                                                  | `announce()`                                                        |
+| Product screen: Add to cart                                            | "{name} added to your cart"                | on the press                                                | `announce()` in `usePurchase`, unless the sheet's card says it      |
+| Wishlist heart                                                         | saved, removed, full                       | on the press                                                | `announce()`                                                        |
+| Wishlist screen: Remove                                                | "{name} removed from your wishlist"        | on the press                                                | `announce()`, the heart's words                                     |
+| Order view: Copy                                                       | "Consignment number copied", "Link copied" | each copy                                                   | `announce()` once copied; live regions removed                      |
+| The gallery's counter                                                  | "Image 2 / 5"                              | a change of picture                                         | iOS `useChangeAnnouncement`; Android live region kept               |
+| The large view's counter                                               | "Image 2 / 5"                              | a change of picture                                         | the same, and its label becomes "Image 2 / 5"                       |
+| The offline banner                                                     | as now                                     | as now                                                      | through `announce()`                                                |
 
 **Left as they are:**
 
@@ -363,10 +363,40 @@ What differs from the plan above, and why:
   content at the root layout, outside its screen's scope, so it is always in view; the Jest mock draws
   it in place. The sheets' announcements are tested in place; the device checklist covers the rest.
 
-**Checks:** lint, format, typecheck, Jest three times (84 suites, 892 tests, no warnings), no open
-handles in the changed suites, and 22 mutations of the behaviour (each announcement removed, the
-default for errors, the join, the sentence rule, the hold, the press arming, the scope's two getters),
-all caught.
+**Checks:** lint, format, typecheck, Jest three times (84 suites, 894 tests, no warnings), no open
+handles in the changed suites, and 27 mutations of the behaviour (each announcement removed, the
+default for errors, the join, the sentence rule and the same-words rule, the hold, the press arming,
+the refusal keys, the Filters reset, the scope's two getters), all caught. The live API run (e2e:api)
+against the local website stack passes.
+
+**After the code review** (an independent read-only review of the whole diff: 1 must-fix, 4
+should-fix, 8 nits):
+
+- **Must-fix, fixed:** a single refusal on Create account was said twice. The notice closes it with a
+  full stop ("Email has already been taken.") and the field shows it without one. `joinSpoken` now takes
+  the same words with or without a closing stop, in any case, as one message. Tests: the join, and a
+  single-error Register.
+- **A typed quantity is said by the cart, however the editing ends.** Android's back (the keyboard
+  hidden) and Proceed to checkout apply a draft without the field's end-of-editing event, so the
+  stepper's own arming missed them. The cart says "Quantity 2 pieces" when it applies a typed value that
+  went through as typed; the stepper no longer arms on the end of editing. Its text comes from one
+  helper, `quantitySpoken`.
+- **A refusal is said on each attempt, the same words again too** (rule 4): the cart line's message
+  carries the number of the change it refused, and the filters' price problem the number of the Apply.
+- **Closing Filters forgets a refused price.** On the phone a sheet's content is drawn again on each
+  open, outside any screen's scope, so a problem kept from before was said on opening.
+- **Tests made to test what they say:** the cart's refused typed quantity (it typed 0, which is the
+  minimum, not a refusal), checkout's second refusal (one tap was made), the "showing again" case of the
+  counter hook (now also gone and back in the same element), and the Notice test that unmounted a
+  notice before its batch was said.
+- **Accepted as they are**, to check on the phones (README checklist):
+  - Messages of several elements are joined in one announcement and repeated words are said once (two
+    lines with the same problem; rare, as a problem names its product).
+  - Values are queued (`queue: true`) like everything else: quick presses on iOS can queue each count
+    in turn. Replacing a value with the next would cut off an error being said; the device pass
+    decides.
+  - The gallery's counter includes the number of pictures: if a refresh changes it, the new counter is
+    said without a swipe. It says what the screen now shows.
 
 ## Plan review
 

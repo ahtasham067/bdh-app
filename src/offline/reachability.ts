@@ -17,6 +17,7 @@
 // which holds it until the native splash has gone. It is said again after the notice has gone.
 import { onlineManager } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
+
 import { announce, __resetAnnouncementsForTests } from '@/a11y/announce';
 import { failureKind } from '@/api/errors';
 

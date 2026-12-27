@@ -398,24 +398,43 @@ describe('what VoiceOver and TalkBack are told', () => {
     ]);
   });
 
-  test('the stepper says the new quantity after its own press; a refused typed quantity says why; nothing has a live region', async () => {
-    fill();
-    serveApi({
-      'POST /api/cart/quote': quote({ lines: [quotedLine(4, 'Geometry Box', 100, 4, { available: 4 }), quotedLine(7, 'Red Notebook', 120, 4)] }),
-      '/api/ordering': open,
-    });
-    await renderWithProviders(<CartScreen />);
-    await screen.findByText("That's all we have: 4 pieces in stock.");
-    await settleAnnouncements();
-    expect(said()).toEqual([]);
-    await userEvent.press(screen.getByRole('button', { name: 'One less Geometry Box' }));
-    await settleAnnouncements();
-    await fireEvent.changeText(screen.getByLabelText('Quantity of Red Notebook'), '0');
-    await fireEvent(screen.getByLabelText('Quantity of Red Notebook'), 'endEditing');
-    await settleAnnouncements();
-    expect(said()[0]).toBe('Quantity 3 pieces');
-    expect(said()).toHaveLength(2);
-    expect(screen.root!.queryAll((node) => typeof node.type === 'string' && node.props.accessibilityLiveRegion != null)).toEqual([]);
+  test('the stepper says the new quantity after its own press; a typed one when applied, however; each refusal; no live region', async () => {
+    const listen = jest.spyOn(Keyboard, 'addListener');
+    try {
+      fill();
+      serveApi({
+        'POST /api/cart/quote': quote({
+          lines: [quotedLine(4, 'Geometry Box', 100, 4, { available: 4 }), quotedLine(7, 'Red Notebook', 120, 4, { available: 6 })],
+        }),
+        '/api/ordering': open,
+      });
+      await renderWithProviders(<CartScreen />);
+      await screen.findByText("That's all we have: 4 pieces in stock.");
+      await settleAnnouncements();
+      expect(said()).toEqual([]);
+      const box = () => screen.getByLabelText('Quantity of Red Notebook');
+      await userEvent.press(screen.getByRole('button', { name: 'One less Geometry Box' }));
+      await settleAnnouncements();
+      // Typed above the stock, twice: the same words each time.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await fireEvent.changeText(box(), '9');
+        await fireEvent(box(), 'endEditing');
+        await settleAnnouncements();
+      }
+      // Typed, then the keyboard closed (Android’s back): no end of editing, still said.
+      await fireEvent.changeText(box(), '2');
+      const hidden = listen.mock.calls.filter(([event]) => event === 'keyboardDidHide').at(-1)![1];
+      await act(async () => hidden({} as never));
+      await settleAnnouncements();
+      expect(readCart()[1].quantity).toBe(2);
+      // The field's end of editing after the keyboard has applied it: nothing more.
+      await fireEvent(box(), 'endEditing');
+      await settleAnnouncements();
+      expect(said()).toEqual(['Quantity 3 pieces', 'Only 6 pieces are available.', 'Only 6 pieces are available.', 'Quantity 2 pieces']);
+      expect(screen.root!.queryAll((node) => typeof node.type === 'string' && node.props.accessibilityLiveRegion != null)).toEqual([]);
+    } finally {
+      listen.mockRestore();
+    }
   });
 
   test('the quote’s error: its message, without Try again; offline, the banner only; a day off, nothing', async () => {

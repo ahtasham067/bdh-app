@@ -624,19 +624,37 @@ describe('the first page, on every list', () => {
 describe('what VoiceOver and TalkBack are told', () => {
   const said = watchAnnouncements();
 
-  test('a bad price is said on Apply, once while it stays the same; the category gone is the list’s content', async () => {
-    mockParams = { category: 'Nope' };
-    serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
-    await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
-    await screen.findByText('The category “Nope” is no longer available. Showing all products.');
-    await screen.findByText('Showing 1 product');
-    await settleAnnouncements();
-    expect(said()).toEqual([]);
-    await userEvent.type(screen.getByLabelText('Lowest price'), 'abc');
-    await userEvent.press(screen.getByRole('button', { name: 'Apply' }));
-    await settleAnnouncements();
-    await userEvent.press(screen.getByRole('button', { name: 'Apply' }));
-    await settleAnnouncements();
-    expect(said()).toEqual([PRICE_HINT]);
+  test('a bad price is said on each Apply; the category gone is the list’s content; closed, the sheet forgets it', async () => {
+    // The sheets' modals as the Jest mock draws them, kept to close the Filters one as the phone does.
+    type Modal = { props: { onDismiss?: () => void; children: { props?: { testID?: string } }[] } };
+    const { BottomSheetModal } = jest.requireMock<{ BottomSheetModal: { prototype: { render(this: Modal): unknown } } }>('@gorhom/bottom-sheet');
+    const draw = BottomSheetModal.prototype.render;
+    const modals = new Set<Modal>();
+    const render = jest.spyOn(BottomSheetModal.prototype, 'render').mockImplementation(function (this: Modal) {
+      modals.add(this);
+      return draw.call(this);
+    });
+    const filtersModal = () => [...modals].find((modal) => modal.props.children[0]?.props?.testID === 'filters-sheet')!;
+    try {
+      mockParams = { category: 'Nope' };
+      serveApi({ '/api/products': page([notebook]), '/api/categories': categories, '/api/brands': [dollar] });
+      await renderWithProviders(<ProductList page={{ kind: 'all' }} />);
+      await screen.findByText('The category “Nope” is no longer available. Showing all products.');
+      await screen.findByText('Showing 1 product');
+      await settleAnnouncements();
+      expect(said()).toEqual([]);
+      await userEvent.type(screen.getByLabelText('Lowest price'), 'abc');
+      await userEvent.press(screen.getByRole('button', { name: 'Apply' }));
+      await settleAnnouncements();
+      await userEvent.press(screen.getByRole('button', { name: 'Apply' }));
+      await settleAnnouncements();
+      expect(said()).toEqual([PRICE_HINT, PRICE_HINT]);
+      expect(screen.getByRole('alert')).toHaveTextContent(PRICE_HINT);
+      await act(async () => filtersModal().props.onDismiss!());
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByText(PRICE_HINT)).toBeOnTheScreen();
+    } finally {
+      render.mockRestore();
+    }
   });
 });

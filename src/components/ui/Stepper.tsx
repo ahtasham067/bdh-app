@@ -2,8 +2,9 @@
 // 46 high, 44 pt buttons; each end disabled at its limit. With `input` (the cart's lines, as the
 // website's number field "Quantity of …"), the value can be typed: digits only, kept as a draft by the
 // caller and applied when editing ends. The new value is said to VoiceOver and TalkBack after the
-// stepper's own − or + or a typed value ("Quantity 3 pieces"), not when it changes for another reason
-// (a reset after Add to cart; src/a11y/useAnnouncement.ts, usePressedChange).
+// stepper's own − or + ("Quantity 3 pieces"), not when it changes for another reason (a reset after Add
+// to cart; src/a11y/useAnnouncement.ts, usePressedChange). A typed value is said by the caller, which
+// applies it: editing may end without the field's end-of-editing event (Android's back).
 import Minus from 'lucide-react-native/icons/minus';
 import Plus from 'lucide-react-native/icons/plus';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
@@ -36,9 +37,12 @@ export interface StepperInput {
   text: string;
   /** Digits only reach this. */
   onChangeText: (text: string) => void;
-  /** Editing ended: apply the draft. */
+  /** Editing ended: apply the draft (and say the value it gives). */
   onCommit: () => void;
 }
+
+/** What the stepper's value says ("Quantity 3 pieces"), here and where a typed value is applied. */
+export const quantitySpoken = (value: number, unit?: string) => `Quantity ${value}${unit ? ` ${unit}` : ''}`;
 
 export function Stepper({
   value,
@@ -52,7 +56,7 @@ export function Stepper({
   onIncrease,
   input,
 }: StepperProps) {
-  const spoken = `Quantity ${value}${unit ? ` ${unit}` : ''}`;
+  const spoken = quantitySpoken(value, unit);
   const pressed = usePressedChange(spoken);
   return (
     <View style={styles.box} accessible={false}>
@@ -72,10 +76,7 @@ export function Stepper({
           style={[styles.value, styles.input]}
           value={input.text}
           onChangeText={(text) => input.onChangeText(text.replace(/\D/g, ''))}
-          onEndEditing={() => {
-            pressed();
-            input.onCommit();
-          }}
+          onEndEditing={input.onCommit}
           keyboardType="number-pad"
           inputMode="numeric"
           selectTextOnFocus

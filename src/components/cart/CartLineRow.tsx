@@ -31,6 +31,7 @@ export function CartLineRow({
   quoted,
   index,
   message,
+  messageKey,
   quoting = false,
   onQuantity,
   onRemove,
@@ -41,8 +42,9 @@ export function CartLineRow({
   line: CartLine;
   quoted?: QuotedLine;
   index: number;
-  /** Why the last quantity change didn't go through. */
+  /** Why the last quantity change didn't go through, and that change's number: each is said, the same words again too. */
   message?: string;
+  messageKey?: number;
   /** The quote is being fetched again: its problems vanish meanwhile, and aren't said again if they come back the same. */
   quoting?: boolean;
   onQuantity: (quantity: number) => void;
@@ -63,7 +65,9 @@ export function CartLineRow({
   const problems = problemsOf(quoted);
   const per = pack ? `per pack of ${line.packSize}` : line.purchase === 'bulk' ? `each, bulk (${least} or more)` : 'each';
   const shown = problems.length > 0 ? problems : message ? [message] : [];
-  useAnnouncement(shown.join(' ') || null, { hold: quoting });
+  // The server's problems are said when they change; a refusal of the customer's own change, each time.
+  const spoken = shown.join(' ') || null;
+  useAnnouncement(spoken, { hold: quoting, key: problems.length > 0 ? spoken : `${spoken}#${messageKey ?? ''}` });
   return (
     <View style={[styles.card, problems.length > 0 && styles.attention]} testID={`cart-line-${index}`}>
       <View style={styles.top}>

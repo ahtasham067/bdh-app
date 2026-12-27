@@ -96,15 +96,14 @@ describe('Stepper', () => {
     expect(liveRegions()).toEqual([]);
   });
 
-  test('a typed quantity is said once editing ends', async () => {
+  test('a typed quantity is left to the caller that applies it: the stepper says nothing of it', async () => {
     await render(<Quantity input />);
     const box = screen.getByLabelText('Quantity of Pencil');
     await fireEvent.changeText(box, '4');
-    await settleAnnouncements();
-    expect(said()).toEqual([]);
     await fireEvent(box, 'endEditing');
     await settleAnnouncements();
-    expect(said()).toEqual(['Quantity 4 pieces']);
+    expect(screen.getByLabelText('Quantity of Pencil').props.value).toBe('4');
+    expect(said()).toEqual([]);
   });
 
   test('a value changed by something else (a reset after Add to cart) is not said', async () => {

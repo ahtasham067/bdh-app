@@ -1,0 +1,9 @@
+# Airplane mode off (Android; Maestro can't change it on iOS). Every flow starts with it, and the
+# offline flows end with it (onFlowComplete), passed or failed.
+appId: pk.bdh.app
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - setAirplaneMode: disabled

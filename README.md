@@ -56,7 +56,8 @@ Known gaps:
   **Check saved data**). A reload fixes it at once.
 - Links opening the app from the website's addresses (a guest's Copy link, the reset email) need the
   app links below.
-- Maestro is not used for now: the end-to-end checks below are to be written later.
+- The Maestro flows ([Maestro flows](#maestro-flows)) are written and checked by Jest, but **not run**:
+  this machine has no phone, emulator, `adb` or Maestro.
 
 ## Requirements
 
@@ -531,7 +532,7 @@ the store steps and their commands are in [docs/release/RELEASE_PLAN.md](docs/re
 
 | Gate item                                                                                                   | Where it stands                                                                                                                                                                                                    | What is left                                                                                                                                                                 |
 | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| All **F** flows pass on the emulator and simulator matrix; the **S** subset passes on the physical devices  | Covered by Jest and React Native Testing Library; Maestro has only the M1 smoke flow                                                                                                                               | Write the flows ([End-to-end checks to add later](#end-to-end-checks-to-add-later)), then run them (Wireless debugging, or EAS Workflows)                                    |
+| All **F** flows pass on the emulator and simulator matrix; the **S** subset passes on the physical devices  | Covered by Jest and React Native Testing Library; Maestro has the smoke flow and 9 main journeys, checked by Jest, not run                                                                                         | Write the flows ([End-to-end checks to add later](#end-to-end-checks-to-add-later)), then run them (Wireless debugging, or EAS Workflows)                                    |
 | Contract tests against the test stack and CI, parity included (176 match, 125 expected, 0 diff, 16 skipped) | This repo's CI: lint, formatting, types, Jest (with the accessibility audit) and the API types. `npm run e2e:api` (every answer checked against the contract) and `npm run push:check` pass against the test stack | Parity runs in the website repo's CI: check that it is green on the commit that goes live                                                                                    |
 | Crash-free sessions ≥ 99.5% in internal testing for 3 days                                                  | Sentry is wired, scrubbed, and tagged with the update id                                                                                                                                                           | Internal testing, then Sentry → Releases                                                                                                                                     |
 | Manual VoiceOver and TalkBack                                                                               | The audit checks names, roles and targets in every test                                                                                                                                                            | The checklist below, on one iPhone and one Android phone                                                                                                                     |
@@ -676,6 +677,7 @@ Anything native needs a new store build ([RELEASE_PLAN.md](docs/release/RELEASE_
 | `npm run e2e:api`              | Live end-to-end runs of the app's API layer against the test stack, every answer checked against the contract |
 | `npm run e2e:smoke`            | Maestro smoke flow on a release-like (`e2e`) build                                                            |
 | `npm run e2e:smoke:dev`        | Maestro smoke flow on the development build over Wi-Fi (Metro running)                                        |
+| `npm run e2e:flows`            | The Maestro flows on the website's test stack, each after a reset ([Maestro flows](#maestro-flows))           |
 
 CI: `.github/workflows/ci.yml` (lint, format, types, tests, API types) and
 `.eas/workflows/e2e-smoke.yml` (Maestro on an Android emulator and an iOS simulator:
@@ -744,15 +746,83 @@ src/
   test/               Jest fixtures and render helpers
   theme/              tokens, Nunito, type scale
 assets/               icon, adaptive and monochrome icon, splash, notification icon (npm run assets:icons)
-maestro/              Maestro flows (M1; paused)
+maestro/              Maestro flows (A9; checked by Jest, not run here)
 openapi/              the pinned API contract and its commit
 docs/spec/            the specification snapshot
 ```
 
+## Maestro flows
+
+The main journeys as Maestro flows, in `maestro/` (A9, `docs/plans/maestro-flows.md`). They run against
+the website's local test stack (TEST_PLAN "Test stack and seed data"), whose data `npm run e2e:flows`
+resets before each flow.
+
+**Status: not run.** This machine has no phone, no emulator (no `/dev/kvm`), no `adb` and no Maestro,
+and Maestro jobs on EAS need a paid plan. So the flows are only checked by Jest
+(`src/test/__tests__/maestroFlows.test.ts`, with the checker in `src/test/maestro.ts`). The check
+covers:
+
+- every file parses, names `pk.bdh.app` and has known tags;
+- every subflow and script exists;
+- every `id` is a `testID` of the app, and every text is one the app, the API or the stack's data
+  shows;
+- every variable is passed by `npm run e2e:flows`;
+- airplane mode is only turned on by an offline flow that turns it off when it ends.
+
+The first run on a phone may still find timing or layout problems the check can't see.
+
+| Flow                             | Tags                  | What it checks                                                                                              |
+| -------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `maestro/smoke.yaml`             | smoke                 | The app shell, without a server: Home and every tab (the EAS workflow runs it)                              |
+| `maestro/smoke-dev.yaml`         | smoke-dev             | The same on a development build (`npm run e2e:smoke:dev`)                                                   |
+| `maestro/browse.yaml`            | stack                 | Categories, Stationery's list, Blue Ball Pen's screen, Search's suggestions and results                     |
+| `maestro/guest-checkout.yaml`    | stack, writes         | A guest's pickup order: the website's messages for missing details, then the confirmation and Copy link     |
+| `maestro/checkout-delivery.yaml` | stack, writes, cities | A guest's delivery: a city, the server's charge (₨250), the address, Cash on delivery (COD), the order      |
+| `maestro/account.yaml`           | stack, writes         | Create account, Log out, a wrong password refused, Log in, an order, My orders, Log out                     |
+| `maestro/cart-count.yaml`        | stack                 | Add to cart and + on a card: the Cart tab says 2 items, also after the app is stopped and opened again      |
+| `maestro/wishlist.yaml`          | stack                 | A card's heart, the header's count, the wishlist, Remove                                                    |
+| `maestro/deep-links.yaml`        | stack                 | `bdh://` links: a product, one that doesn't exist, a category, Reset password; a cold start (release build) |
+| `maestro/offline-browse.yaml`    | stack, offline        | Airplane mode: the banner, the saved list and product, a list not saved, Add to cart (Android)              |
+| `maestro/offline-checkout.yaml`  | stack, offline        | Airplane mode: Proceed to checkout and Place order off with the same words, back on when online (Android)   |
+
+**Tags:**
+
+- `stack`: needs the stack.
+- `writes`: changes its data (orders, accounts), so it runs only after a reset that answered.
+- `cities`: is given the courier's test cities (`maestro/stack.json`).
+- `offline`: turns airplane mode on. Offline flows are left out unless `--offline` is given: airplane
+  mode cuts Wireless debugging and Metro, so they need an emulator, or a phone on a cable with
+  `adb reverse tcp:3100 tcp:3100` and a release-like build on `http://127.0.0.1:3100`.
+
+No flow holds a login or a password: `account.yaml` makes its own account, with a unique email and
+phone number.
+
+**Running them on an Android phone over Wi-Fi** (development build, Android 11+):
+
+1. In the website repo, start the test stack: `PARITY_NEXT_PORT=3100 npm run parity:serve`. Its Next
+   build takes a few minutes; it is ready when `http://localhost:3100/api/health` answers.
+2. Here, in a second terminal: `npm run api:lan`. It forwards `http://<LAN IP>:3100` to the stack, which
+   listens on 127.0.0.1 only.
+3. `npm run lan:env`, which writes that address into `.env.local`, then `npm start` (Metro).
+4. Pair the phone: [Maestro on the phone, without a cable](#maestro-on-the-phone-without-a-cable).
+5. `npm run e2e:flows -- --dev`. One flow: `npm run e2e:flows -- --dev --flow browse`.
+
+The runner prints `passed` or `FAILED` for each flow. Maestro keeps the screenshots and logs of a
+failed one in `~/.maestro/tests/`.
+
+**Other ways:**
+
+- **An emulator:** install the `e2e` build profile's APK (API `http://10.0.2.2:3100`), then
+  `npm run e2e:flows -- --offline`.
+- **Without the stack's control server:** `--no-reset` runs only the flows tagged neither `writes` nor
+  `cities`.
+- **Maestro itself:** `maestro test maestro/` runs the flows that change no data and keep the network on
+  (`maestro/config.yaml`).
+
 ## End-to-end checks to add later
 
-Maestro is paused; these flows are covered by Jest and React Native Testing Library for now, and are to
-be written as end-to-end checks later: browse (Home, category, product), search with filters and Clear
+The main journeys have Maestro flows ([Maestro flows](#maestro-flows)). The checks below are covered by
+Jest and React Native Testing Library for now, and are to be written as end-to-end checks later: browse (Home, category, product), search with filters and Clear
 filters, the brand strip and Brands, cards and the list view, the options sheet and its stock messages,
 the cart count, the product gallery (5, 1 and no pictures; the large view and zoom), the product
 description, products that are gone, the wishlist with Undo, offline browsing, pictures loading lazily

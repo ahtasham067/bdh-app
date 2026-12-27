@@ -1,0 +1,26 @@
+# The start of every flow on the test stack: the phone back online (after a flow that failed with
+# airplane mode on), the app cleared and opened, on a development build its JavaScript from Metro
+# (METRO_URL, given by npm run e2e:flows -- --dev), then Home, with any dialog closed.
+appId: pk.bdh.app
+---
+- runFlow: online.yaml
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - launchApp:
+          clearState: true
+# On iOS the session tokens live in the Keychain (expo-secure-store), which clearState keeps.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - launchApp:
+          clearState: true
+          clearKeychain: true
+- runFlow: metro.yaml
+- extendedWaitUntil:
+    visible:
+      id: header-home
+    timeout: 120000
+- runFlow: dialogs.yaml

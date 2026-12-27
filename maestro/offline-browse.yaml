@@ -1,0 +1,86 @@
+# Browsing offline (TEST_PLAN "Offline browsing"), Android only: Home, Stationery and two products
+# online; then airplane mode on and the app stopped and opened again: the offline banner, the viewed
+# list and product open from what was saved, General Store (never opened) says its list isn't saved,
+# and Add to cart still works.
+# Airplane mode cuts Wireless debugging and Metro, so this needs an emulator, or a cable with
+# adb reverse and a release-like build (README "Maestro flows"): npm run e2e:flows -- --offline
+appId: pk.bdh.app
+name: Offline browsing
+tags:
+  - stack
+  - offline
+onFlowComplete:
+  - runFlow: subflows/online.yaml
+---
+- runFlow: subflows/start.yaml
+- tapOn:
+    id: tab-categories
+- tapOn: Stationery
+- extendedWaitUntil:
+    visible:
+      id: screen-products
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      text: Red Notebook
+    direction: DOWN
+    timeout: 30000
+- tapOn: Red Notebook
+- extendedWaitUntil:
+    visible:
+      id: product-details
+    timeout: 30000
+- tapOn:
+    id: header-back
+- scrollUntilVisible:
+    element:
+      text: Blue Ball Pen
+    direction: DOWN
+    timeout: 30000
+- tapOn: Blue Ball Pen
+- extendedWaitUntil:
+    visible:
+      id: product-details
+    timeout: 30000
+- tapOn:
+    id: header-back
+
+- setAirplaneMode: enabled
+- runFlow: subflows/relaunch.yaml
+- extendedWaitUntil:
+    visible: You are offline, showing saved items
+    timeout: 30000
+- tapOn:
+    id: tab-categories
+- tapOn: Stationery
+- scrollUntilVisible:
+    element:
+      text: Blue Ball Pen
+    direction: DOWN
+    timeout: 30000
+- tapOn: Blue Ball Pen
+- extendedWaitUntil:
+    visible:
+      id: product-details
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: add-to-cart
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: add-to-cart
+- tapOn:
+    id: header-back
+- tapOn:
+    id: header-back
+- tapOn: General Store
+- extendedWaitUntil:
+    visible:
+      id: list-not-saved
+    timeout: 30000
+- assertVisible: 'This list isn’t saved for offline use\.'
+- tapOn:
+    id: tab-cart
+- assertVisible:
+    id: cart-line-0

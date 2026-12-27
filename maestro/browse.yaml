@@ -1,0 +1,57 @@
+# Browsing (TEST_PLAN "storefront" and the smoke flow's first half): Home, the Categories tab,
+# Stationery's list down to Blue Ball Pen (lists are newest first, and it is the seed's oldest), its
+# product screen, then Search: the suggestions for "pen" and its results.
+#   npm run e2e:flows -- --flow browse
+appId: pk.bdh.app
+name: Browse
+tags:
+  - stack
+---
+- runFlow: subflows/start.yaml
+
+- tapOn:
+    id: tab-categories
+- assertVisible:
+    id: screen-categories
+- tapOn: Stationery
+- extendedWaitUntil:
+    visible:
+      id: screen-products
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      text: Blue Ball Pen
+    direction: DOWN
+    timeout: 30000
+- tapOn: Blue Ball Pen
+- extendedWaitUntil:
+    visible:
+      id: product-details
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: add-to-cart
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: header-back
+- assertVisible:
+    id: screen-products
+
+- tapOn:
+    id: tab-search
+- tapOn:
+    id: search-field
+- inputText: pen
+- extendedWaitUntil:
+    visible:
+      id: search-suggestions
+    timeout: 30000
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: screen-products
+    timeout: 30000
+- extendedWaitUntil:
+    visible: Blue Ball Pen
+    timeout: 30000

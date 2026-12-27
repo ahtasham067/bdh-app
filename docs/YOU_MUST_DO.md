@@ -55,5 +55,13 @@ Optional: the live end-to-end runs (`npm run e2e:api`, README "Live end-to-end r
 ## 6. Real phones
 
 - The checks in README "Check M2" to "Check M6 on the phone" on your Android phone (over Wi-Fi, no cable) and an iPhone.
-- The Maestro flows in `maestro/`, once a phone or emulator is available (README "Maestro on the phone, without a cable").
+- The Maestro flows in `maestro/`, never run here (no phone or emulator). On an Android 11+ phone over Wi-Fi, in order (README "Maestro flows"):
+  1. install Maestro and `adb` on your computer;
+  2. in the website repo, start the test stack: `PARITY_NEXT_PORT=3100 npm run parity:serve`;
+  3. here, run `npm run api:lan` in one terminal, then `npm run lan:env` and `npm start` in another;
+  4. pair the phone with Wireless debugging (`adb pair`, `adb connect`), with the development build installed;
+  5. run `npm run e2e:flows -- --dev`.
+
+  The offline flows need an emulator or a cable (`npm run e2e:flows -- --offline`). Tell me what fails, with the screenshots Maestro keeps in `~/.maestro/tests/`.
+
 - VoiceOver and TalkBack, the device targets and the picture-cache cap: README "Release checklist".

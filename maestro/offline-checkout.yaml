@@ -1,0 +1,43 @@
+# Checkout offline (TEST_PLAN "Offline checkout"), Android only: with airplane mode on the cart
+# can't go on to checkout and says why; back online it checks the prices again and can; on the
+# checkout screen, offline again, Place order is off with the same words.
+# Needs an emulator, or a cable with adb reverse (see offline-browse.yaml).
+appId: pk.bdh.app
+name: Offline checkout
+tags:
+  - stack
+  - offline
+onFlowComplete:
+  - runFlow: subflows/online.yaml
+---
+- runFlow: subflows/start.yaml
+- runFlow: subflows/cart-blue-ball-pen.yaml
+
+- setAirplaneMode: enabled
+- extendedWaitUntil:
+    visible: 'You’re offline\. Connect to the internet to check prices and place your order\.'
+    timeout: 30000
+- assertVisible:
+    id: proceed-to-checkout
+    enabled: false
+
+- setAirplaneMode: disabled
+- extendedWaitUntil:
+    visible:
+      id: proceed-to-checkout
+      enabled: true
+    timeout: 90000
+- tapOn:
+    id: proceed-to-checkout
+- extendedWaitUntil:
+    visible:
+      id: screen-checkout
+    timeout: 30000
+
+- setAirplaneMode: enabled
+- extendedWaitUntil:
+    visible: 'You’re offline\. Connect to the internet to check prices and place your order\.'
+    timeout: 30000
+- assertVisible:
+    id: place-order
+    enabled: false

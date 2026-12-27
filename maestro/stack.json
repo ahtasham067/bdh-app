@@ -1,0 +1,7 @@
+{
+  "env": ["METRO_URL"],
+  "cities": [
+    { "id": "maestro-lahore", "name": "Maestro Lahore" },
+    { "id": "maestro-multan", "name": "Maestro Multan" }
+  ]
+}

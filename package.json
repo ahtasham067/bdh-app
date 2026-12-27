@@ -81,7 +81,8 @@
     "push:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/push-check.mjs",
     "e2e:api": "jest --config jest.live.config.js --runInBand",
     "e2e:smoke": "maestro test maestro/smoke.yaml",
-    "e2e:smoke:dev": "node scripts/e2e-smoke-dev.mjs"
+    "e2e:smoke:dev": "node scripts/e2e-smoke-dev.mjs",
+    "e2e:flows": "node scripts/e2e-flows.mjs"
   },
   "private": true,
   "overrides": {

@@ -1,0 +1,22 @@
+# Closes what can open over a screen: the update prompt, the shop's day-off notice and the order
+# updates explainer (after a first order). Each only when it shows.
+appId: pk.bdh.app
+---
+- runFlow:
+    when:
+      visible:
+        id: update-dialog
+    commands:
+      - tapOn: Not now
+- runFlow:
+    when:
+      visible:
+        id: closure-dialog
+    commands:
+      - tapOn: OK
+- runFlow:
+    when:
+      visible:
+        id: push-explainer
+    commands:
+      - tapOn: Not now

@@ -1,0 +1,27 @@
+# Blue Ball Pen (the seed's product 1) into the cart from its product screen, opened by its link,
+# then the Cart tab, waiting for the server's bill to allow Proceed to checkout.
+appId: pk.bdh.app
+---
+- openLink: bdh://products/blue-ball-pen
+- extendedWaitUntil:
+    visible:
+      id: product-details
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: add-to-cart
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: add-to-cart
+- tapOn:
+    id: header-back
+- tapOn:
+    id: tab-cart
+- assertVisible:
+    id: cart-line-0
+- extendedWaitUntil:
+    visible:
+      id: proceed-to-checkout
+      enabled: true
+    timeout: 30000

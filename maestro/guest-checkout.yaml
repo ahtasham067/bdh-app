@@ -1,0 +1,70 @@
+# A guest's order (TEST_PLAN "guest-checkout" and the smoke flow's second half): Blue Ball Pen into
+# the cart, checkout refused with nothing filled in (the website's words), then a name and a phone
+# number, pickup (the stack has no courier cities, so it is the only choice), and the confirmation:
+# "Order confirmed!", the order's link to keep, Copy link, and no View my orders for a guest.
+appId: pk.bdh.app
+name: Guest checkout (pickup)
+tags:
+  - stack
+  - writes
+---
+- runFlow: subflows/start.yaml
+- evalScript: ${output.stamp = String(Date.now()).slice(-7)}
+- runFlow: subflows/cart-blue-ball-pen.yaml
+- assertVisible: Cart, 1 item
+- tapOn:
+    id: proceed-to-checkout
+- extendedWaitUntil:
+    visible:
+      id: screen-checkout
+    timeout: 30000
+
+- extendedWaitUntil:
+    visible:
+      id: place-order
+      enabled: true
+    timeout: 30000
+- tapOn:
+    id: place-order
+- scrollUntilVisible:
+    element:
+      text: 'Please enter your full name\.'
+    direction: UP
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      text: 'Please enter a valid Pakistani mobile number, like 0300 1234567\.'
+    direction: DOWN
+    timeout: 10000
+
+- tapOn:
+    id: checkout-name
+- inputText: Maestro Guest
+- tapOn:
+    id: checkout-phone
+- inputText: ${'0300' + output.stamp}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: pickup-details
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: place-order
+
+- extendedWaitUntil:
+    visible: Order confirmed!
+    timeout: 30000
+- runFlow: subflows/dialogs.yaml
+- scrollUntilVisible:
+    element:
+      text: 'Keep this page’s link to check your order later\.'
+    direction: DOWN
+    timeout: 10000
+- assertVisible: Copy link
+- scrollUntilVisible:
+    element:
+      text: Continue shopping
+    direction: DOWN
+    timeout: 10000
+- assertNotVisible: View my orders

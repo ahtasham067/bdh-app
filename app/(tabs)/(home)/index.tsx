@@ -47,11 +47,13 @@ export default function HomeScreen() {
   const failed = nothingLoaded && featured.isError && firstPage.isError && categories.isError;
   // Then Home's one notice speaks for every section, which adds no error of its own.
   const allFailed = failed && online;
-  // "Shop by category" with none to show: on its way, not saved for offline use, or the website's error.
+  // "Shop by category" with none to show (CategoryTiles takes them in this order): on its way (also once
+  // offline, while an answer already asked for is still coming), not saved for offline use, or the
+  // website's error. Asking again clears the error (TanStack sets a query with no data back to pending).
   const categoriesLoading = !categories.data && (categories.isFetching || (categories.isPending && online));
-  const categoriesNotSaved = !categories.data && !online && !categories.isFetching;
+  const categoriesNotSaved = !categories.data && !online;
   const categoriesFailure =
-    !categories.data && online && categories.isError && !categories.isFetching && !allFailed
+    !categories.data && online && categories.isError && !allFailed
       ? { message: userMessage(categories.error, LOAD_CATEGORIES), onRetry: () => void categories.refetch() }
       : undefined;
   const refreshing = featured.isRefetching || firstPage.isRefetching || categories.isRefetching;
@@ -67,6 +69,7 @@ export default function HomeScreen() {
     >
       <ScrollView
         ref={scroll}
+        testID="home-scroll"
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.navy} colors={[colors.navy]} />}
       >

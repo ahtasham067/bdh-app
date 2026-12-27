@@ -7,6 +7,7 @@ import Trash2 from 'lucide-react-native/icons/trash';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useAnnouncement } from '@/a11y/useAnnouncement';
 import type { QuotedLine } from '@/api/checkout';
 import { lineDetails, lineTitle, type CartLine } from '@/cart/cart';
 import { ProductImage } from '@/components/product/ProductImage';
@@ -30,6 +31,8 @@ export function CartLineRow({
   quoted,
   index,
   message,
+  messageKey,
+  quoting = false,
   onQuantity,
   onRemove,
   draft,
@@ -39,8 +42,11 @@ export function CartLineRow({
   line: CartLine;
   quoted?: QuotedLine;
   index: number;
-  /** Why the last quantity change didn't go through. */
+  /** Why the last quantity change didn't go through, and that change's number: each is said, the same words again too. */
   message?: string;
+  messageKey?: number;
+  /** The quote is being fetched again: its problems vanish meanwhile, and aren't said again if they come back the same. */
+  quoting?: boolean;
   onQuantity: (quantity: number) => void;
   onRemove: () => void;
   /** The quantity being typed (null: none), and its field's handlers. */
@@ -59,6 +65,9 @@ export function CartLineRow({
   const problems = problemsOf(quoted);
   const per = pack ? `per pack of ${line.packSize}` : line.purchase === 'bulk' ? `each, bulk (${least} or more)` : 'each';
   const shown = problems.length > 0 ? problems : message ? [message] : [];
+  // The server's problems are said when they change; a refusal of the customer's own change, each time.
+  const spoken = shown.join(' ') || null;
+  useAnnouncement(spoken, { hold: quoting, key: problems.length > 0 ? spoken : `${spoken}#${messageKey ?? ''}` });
   return (
     <View style={[styles.card, problems.length > 0 && styles.attention]} testID={`cart-line-${index}`}>
       <View style={styles.top}>
@@ -110,7 +119,7 @@ export function CartLineRow({
         </Text>
       ) : null}
       {shown.length > 0 ? (
-        <View style={styles.problem} accessibilityRole="alert">
+        <View style={styles.problem} accessible accessibilityRole="alert">
           <CircleAlert size={16} color={colors.sale} strokeWidth={2} />
           <Text style={styles.problemText}>{shown.join(' ')}</Text>
         </View>

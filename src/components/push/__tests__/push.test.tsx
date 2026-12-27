@@ -7,6 +7,7 @@ import { ConfirmationScreen } from '@/components/checkout/ConfirmationScreen';
 import { EXPLAINER_TEXT, NotificationExplainer } from '@/components/push/NotificationExplainer';
 import { __resetPushForTests, syncPush } from '@/push/register';
 import { explainerState, markExplainerDue, pushEnabled, setPushEnabled, __resetPushSettingsForTests } from '@/push/settings';
+import { settleAnnouncements, watchAnnouncements } from '@/test/announce';
 import { blocked, denied, granted, notifications, PUSH_TOKEN, undetermined } from '@/test/push';
 import { appStore } from '@/storage/kv';
 import { renderWithProviders, serveApi, servedRequests } from '@/test/render';
@@ -111,6 +112,7 @@ describe('the explainer after the first order', () => {
 });
 
 describe('Account → Notifications', () => {
+  const said = watchAnnouncements();
   test('on: the order updates and what they are; off unsubscribes this phone', async () => {
     notifications().__state.permission = granted;
     serveApi(api());
@@ -119,6 +121,9 @@ describe('Account → Notifications', () => {
     const toggle = await screen.findByLabelText('Order updates');
     expect(screen.getByText(/Placed, confirmed, shipped \(with the tracking number\), delivered/)).toBeOnTheScreen();
     expect(screen.getByText('Only order updates. No offers or marketing.')).toBeOnTheScreen();
+    // The screen's content, not said (docs/plans/announcements.md).
+    await settleAnnouncements();
+    expect(said()).toEqual([]);
     await act(async () => expect(toggle.props.value).toBe(true));
     await act(async () => fireEvent(toggle, 'valueChange', false));
     expect(pushEnabled()).toBe(false);
@@ -177,6 +182,8 @@ describe('Account → Notifications', () => {
     const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
     await renderWithProviders(<NotificationsScreen />);
     expect(await screen.findByText('Notifications are off in your phone’s settings.')).toBeOnTheScreen();
+    await settleAnnouncements();
+    expect(said()).toEqual([]);
     expect(screen.getByLabelText('Order updates').props.value).toBe(false);
     await act(async () => fireEvent(screen.getByLabelText('Order updates'), 'valueChange', true));
     expect(notifications().requestPermissionsAsync).not.toHaveBeenCalled();

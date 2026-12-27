@@ -14,6 +14,7 @@ import Copy from 'lucide-react-native/icons/copy';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { announce } from '@/a11y/announce';
 import type { OrderDetails, PickupOutlet, Shipment } from '@/api/checkout';
 import { BillRows } from '@/components/cart/BillRows';
 import { PickupDetails } from '@/components/checkout/DeliveryChoice';
@@ -35,6 +36,9 @@ import { colors, shadowCard } from '@/theme/tokens';
 import { type } from '@/theme/type';
 
 export const KEEP_LINK = 'Keep this page’s link to check your order later.';
+/** Said on each copy (src/a11y), and shown under the button. */
+export const TRACKING_COPIED = 'Consignment number copied';
+export const LINK_COPIED = 'Link copied';
 
 /** The four steps after an order (the guest's first one is about the link). */
 export function nextSteps(guest: boolean, method: string): string[] {
@@ -66,15 +70,18 @@ export function ParcelCard({ shipment }: { shipment: Shipment }) {
           accessibilityLabel="Copy the consignment number"
           suppressHighlighting
           onPress={() => {
-            void Clipboard.setStringAsync(shipment.trackingNumber).then(() => setCopied(true));
+            void Clipboard.setStringAsync(shipment.trackingNumber).then(() => {
+              setCopied(true);
+              announce(TRACKING_COPIED);
+            });
           }}
         >
           Copy
         </Text>
       </Text>
       {copied ? (
-        <Text style={[type.small, styles.soft]} accessibilityLiveRegion="polite" accessibilityRole="alert">
-          Consignment number copied
+        <Text style={[type.small, styles.soft]} accessibilityRole="alert">
+          {TRACKING_COPIED}
         </Text>
       ) : null}
       {shipment.events.length > 0 ? (
@@ -131,6 +138,7 @@ export function OrderView({
     if (!link) return;
     await Clipboard.setStringAsync(link);
     setCopied(true);
+    announce(LINK_COPIED);
   };
 
   return (
@@ -249,8 +257,8 @@ export function OrderView({
             disabled={!guestToken}
           />
           {copied ? (
-            <Text style={[type.small, styles.soft]} accessibilityLiveRegion="polite" accessibilityRole="alert">
-              Link copied
+            <Text style={[type.small, styles.soft]} accessibilityRole="alert">
+              {LINK_COPIED}
             </Text>
           ) : null}
         </View>

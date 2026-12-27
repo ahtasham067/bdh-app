@@ -564,17 +564,38 @@ Accessibility → TalkBack). Then go through the app with swipes only.
    button" or "Card view, selected". No control reads only "button" or "unlabelled".
 2. **The product gallery** reads "<name>, image 2 of 5", and the price reads as a price.
 3. **The reading order follows the screen**, top to bottom. The offline banner, a notice and an error
-   message are read where they appear.
-4. **Sheets and dialogs** (Filters, the options sheet, the closure notice, the notification explainer):
+   message are read where they appear. A notice with text only reads as one element; a notice with a
+   button (Try again, Undo) lets each part be reached.
+4. **What is said without moving the focus** (docs/plans/announcements.md). Each should be heard once,
+   after the control's own name, and not again when nothing changed:
+   - a form sent with fields wrong (Log in, Create account, Checkout): their errors in one sentence;
+     a refusal from the server, and the form's outcome (Contact, the password pages, Delete account);
+   - going offline on a form: the banner, then "You're offline. Connect to the internet and try again.";
+   - a card's Add to cart: "<name> added to your cart", then "2 in cart" after + and "<name> removed
+     from your cart" after the last −; a refusal for stock on each press;
+   - a quantity's − and + (the product screen, the options sheet, the cart): "Quantity 3 pieces";
+   - the cart's problems ("Only 3 pieces…", "One item needs your attention…") when they appear, not
+     again while the cart checks the same answer;
+   - the wishlist heart and Remove; Copy (the consignment number, the order link): on each copy;
+   - the gallery: "Image 2 / 5" as the pictures change (iPhone: said by the app; Android: its live
+     region);
+   - on another tab or under another screen, a change isn't said, nor when you come back to it;
+   - Home failing to load: one announcement, "Couldn't load. Pull to refresh.";
+   - on Android, after a quantity change in the cart: whether "Checking prices and stock…" is read
+     too, and whether Add to cart, while focused, reads "Added to cart" (note either for a later fix);
+   - on Android 16 and later, that TalkBack still speaks these (the platform lets screen readers
+     ignore app announcements; if it does, note it: the fallback is in the plan's "Not in this
+     change").
+5. **Sheets and dialogs** (Filters, the options sheet, the closure notice, the notification explainer):
    - focus moves into them;
    - the close button is read;
    - the back gesture closes them (Android back; the two-finger scrub on iOS).
-5. **Account:**
+6. **Account:**
    - log in with the keyboard, one field after the other;
    - the Notifications switch reads "Order updates, switch, on";
    - Delete account reads its warning before the button.
-6. **Search:** typing and the suggestions are read, and choosing one opens the results.
-7. **Reduce motion** on (iOS Accessibility → Motion; Android Remove animations): the gallery doesn't
+7. **Search:** typing and the suggestions are read, and choosing one opens the results.
+8. **Reduce motion** on (iOS Accessibility → Motion; Android Remove animations): the gallery doesn't
    animate.
 
 ### Device targets
@@ -694,6 +715,10 @@ app/                  Expo Router screens (paths as on the website)
   checkout.tsx        the checkout, over the tabs
   +not-found.tsx      unknown paths open on the website in the in-app browser
 src/
+  a11y/               what VoiceOver and TalkBack are told as things change: one announcer (queued,
+                      held under the splash), the screen's scope (in view, first render done), the
+                      hooks for a message, a control's own press and a changing counter
+                      (docs/plans/announcements.md)
   api/                schema.d.ts (generated), client.ts, errors.ts, catalog.ts, checkout.ts, orders.ts
                       and contact.ts (calls), queries.ts (hooks)
   auth/               secure-store session, single-flight refresh, guest tokens, the account calls,

@@ -3,6 +3,7 @@ import { act, screen, userEvent } from '@testing-library/react-native';
 
 import { WishlistScreen } from '@/components/wishlist/WishlistScreen';
 import { appStore } from '@/storage/kv';
+import { settleAnnouncements, watchAnnouncements } from '@/test/announce';
 import { notebook, sketchPad } from '@/test/fixtures';
 import { renderWithProviders, serveApi } from '@/test/render';
 import { addToWishlist, readWishlist } from '@/wishlist/wishlist';
@@ -102,4 +103,33 @@ test('prices that can’t be loaded: the message with Try again, the entries sti
   expect(await screen.findByRole('button', { name: 'Try again' }, { timeout: 15000 })).toBeOnTheScreen();
   expect(screen.getByTestId('wishlist-saved-2')).toBeOnTheScreen();
   expect(screen.queryByText('No longer available')).toBeNull();
+});
+
+describe('what VoiceOver and TalkBack are told', () => {
+  const said = watchAnnouncements();
+
+  test('Remove and the heart say the same words; the Undo notice says nothing', async () => {
+    save();
+    serveApi({ '/api/products': { products: [notebook, sketchPad] } });
+    await renderWithProviders(<WishlistScreen />);
+    await userEvent.press(await screen.findByRole('button', { name: 'Remove Water Colour Box from wishlist' }));
+    await settleAnnouncements();
+    await userEvent.press(screen.getByRole('button', { name: `Remove ${notebook.name} from wishlist` }));
+    await settleAnnouncements();
+    expect(screen.getByText(/Removed “Red Notebook” from your wishlist./)).toBeOnTheScreen();
+    expect(said()).toEqual(['Water Colour Box removed from your wishlist', 'Red Notebook removed from your wishlist']);
+  });
+
+  test('prices that can’t be loaded: the message is said, without Try again', async () => {
+    save();
+    global.fetch = jest.fn(
+      async () => new Response(JSON.stringify({ error: 'Down' }), { status: 503, headers: { 'Content-Type': 'application/json' } }),
+    ) as unknown as typeof fetch;
+    await renderWithProviders(<WishlistScreen />);
+    await screen.findByRole('button', { name: 'Try again' }, { timeout: 15000 });
+    await settleAnnouncements();
+    expect(said()).toHaveLength(1);
+    expect(said()[0]).not.toMatch(/Try again/);
+    expect(said()[0]).toMatch(/Please try again in a moment\.$/);
+  });
 });

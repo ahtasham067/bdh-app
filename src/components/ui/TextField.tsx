@@ -1,9 +1,10 @@
 // A form field (kit.css .field/.input/.textarea; the website's Field): its label, the input (46 high,
-// 14 radius, 1.5 rim: navy while typing, red with an error), a hint under it, the error in red (read out
-// as it appears) and, for the instructions, a character counter.
+// 14 radius, 1.5 rim: navy while typing, red with an error), a hint under it, the error in red (said
+// to VoiceOver and TalkBack as it appears or changes, src/a11y) and, for the instructions, a character counter.
 import { forwardRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 
+import { useAnnouncement } from '@/a11y/useAnnouncement';
 import { font } from '@/theme/fonts';
 import { colors } from '@/theme/tokens';
 import { type } from '@/theme/type';
@@ -28,6 +29,7 @@ export const TextField = forwardRef<TextFieldRef, TextFieldProps>(function TextF
   ref,
 ) {
   const [focused, setFocused] = useState(false);
+  useAnnouncement(error);
   const spoken = label.replace(/ \*$/, '');
   return (
     <View style={[styles.field, style]}>
@@ -55,7 +57,7 @@ export const TextField = forwardRef<TextFieldRef, TextFieldProps>(function TextF
         {right}
       </View>
       {error ? (
-        <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+        <Text style={styles.error} accessibilityRole="alert">
           {error}
         </Text>
       ) : null}

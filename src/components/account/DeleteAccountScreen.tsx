@@ -57,7 +57,9 @@ export function DeleteAccountScreen() {
         <Text style={styles.title} accessibilityRole="header">
           Account closed
         </Text>
-        <Notice tone="success">{closed || ACCOUNT_CLOSED_MESSAGE}</Notice>
+        <Notice tone="success" announce>
+          {closed || ACCOUNT_CLOSED_MESSAGE}
+        </Notice>
         <Text style={[type.body, styles.soft]}>You can still order as a guest, or create a new account with the same email address or phone number.</Text>
         <Button label="Go to the home page" size="lg" block onPress={() => router.navigate('/')} />
       </AuthScreen>

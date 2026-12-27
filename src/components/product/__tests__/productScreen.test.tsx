@@ -2,7 +2,7 @@ import * as Sentry from '@sentry/react-native';
 import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import { Image } from 'expo-image';
-import { Pressable, Share, StyleSheet, Text } from 'react-native';
+import { Platform, Pressable, Share, StyleSheet, Text } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { NetworkError } from '@/api/errors';
@@ -14,6 +14,7 @@ import { Gallery, pictureLabel } from '@/components/product/Gallery';
 import { missingLabel } from '@/components/product/usePurchase';
 import { OFFLINE_NOTHING } from '@/components/ui/States';
 import { appStore } from '@/storage/kv';
+import { settleAnnouncements, watchAnnouncements } from '@/test/announce';
 import { bulkBox, markerSet, notebook, pencil, pictures } from '@/test/fixtures';
 import { networkDown, renderWithProviders, reply, serveApi, testQueryClient, withProviders } from '@/test/render';
 
@@ -374,6 +375,7 @@ test('related products that can’t be reached: none shown, and the failure reac
 
 // TEST_PLAN "Screen states" and "Product not found" (a deleted product too).
 describe('the product screen while loading, failing and offline', () => {
+  const said = watchAnnouncements();
   const BY_SLUG = '/api/products/by-slug/red-notebook';
   const asked = (urls: URL[]) => urls.filter((url) => url.pathname === BY_SLUG).length;
   /** A client that has the notebook saved, as the app's persisted cache restores it. */
@@ -412,6 +414,8 @@ describe('the product screen while loading, failing and offline', () => {
     serveApi({ [BY_SLUG]: () => (calls++ === 0 ? reply(500, { error: 'Internal Server Error' }) : notebook) });
     await renderWithProviders(<ProductScreen />);
     expect(await screen.findByText('Something went wrong on our end while trying to load this product. Please try again in a moment.')).toBeOnTheScreen();
+    await settleAnnouncements();
+    expect(said()).toEqual(['Something went wrong on our end while trying to load this product. Please try again in a moment.']);
     expect(screen.queryByTestId('product-gallery')).toBeNull();
     expect(screen.queryByTestId('gallery-none')).toBeNull();
     await userEvent.press(screen.getByRole('button', { name: 'Try again' }));
@@ -493,5 +497,83 @@ describe('the product screen while loading, failing and offline', () => {
     await act(async () => client.refetchQueries({ queryKey: queryKeys.product('red-notebook') }));
     expect(await screen.findByTestId('add-to-cart')).toBeOnTheScreen();
     expect(screen.queryByText('Product not found')).toBeNull();
+  });
+});
+
+describe('what VoiceOver and TalkBack are told', () => {
+  const said = watchAnnouncements();
+
+  test('the quantity after its own press, a refusal on each press, then added', async () => {
+    mockSlug = 'red-notebook';
+    serveApi({ '/api/products/by-slug/red-notebook': { ...notebook, stock: 2 }, '/api/products/2/related': { data: [] }, '/api/settings': {} });
+    await renderWithProviders(<ProductScreen />);
+    await screen.findByTestId('add-to-cart');
+    await settleAnnouncements();
+    expect(said()).toEqual([]);
+    await userEvent.press(screen.getByRole('button', { name: 'One more' }));
+    await settleAnnouncements();
+    await userEvent.press(screen.getByRole('button', { name: 'One more' }));
+    await settleAnnouncements();
+    await userEvent.press(screen.getByRole('button', { name: 'One more' }));
+    await settleAnnouncements();
+    expect(screen.getByRole('alert', { name: 'Only 2 pieces are available.' })).toBeOnTheScreen();
+    await userEvent.press(screen.getByTestId('add-to-cart'));
+    await settleAnnouncements();
+    expect(said()).toEqual(['Quantity 2 pieces', 'Only 2 pieces are available.', 'Only 2 pieces are available.', 'Red Notebook added to your cart']);
+  });
+
+  test('from the options sheet, added is left to the card (said once there, not here)', async () => {
+    serveApi({ '/api/products/9': { ...pencil, colors: pencil.colors!.slice(0, 2) } });
+    const onAdded = jest.fn();
+    await renderWithProviders(
+      <OptionsSheetProvider>
+        <OpenButton onAdded={onAdded} />
+      </OptionsSheetProvider>,
+    );
+    await userEvent.press(screen.getByRole('button', { name: 'Open options' }));
+    await userEvent.press(await screen.findByRole('button', { name: 'Red' }));
+    await userEvent.press(screen.getByTestId('add-to-cart'));
+    await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
+    await settleAnnouncements();
+    expect(said()).toEqual([]);
+  });
+
+  test('the options sheet that can’t load: its message (in a Text: it crashed before) is said, without Try again', async () => {
+    // A card's product listed without its sizes: the sheet needs them from the server.
+    const listed = { ...markerSet, sizes: undefined };
+    serveApi({ [`/api/products/${markerSet.id}`]: reply(500, { error: 'Internal Server Error' }) });
+    function OpenListed() {
+      const open = useOpenOptions();
+      return (
+        <Pressable accessibilityRole="button" style={{ minHeight: 48 }} onPress={() => open({ product: listed, onAdded: jest.fn() })}>
+          <Text>Open options</Text>
+        </Pressable>
+      );
+    }
+    await renderWithProviders(
+      <OptionsSheetProvider>
+        <OpenListed />
+      </OptionsSheetProvider>,
+    );
+    await userEvent.press(screen.getByRole('button', { name: 'Open options' }));
+    await screen.findByRole('button', { name: 'Try again' }, { timeout: 15000 });
+    await settleAnnouncements();
+    expect(said()).toEqual(['Something went wrong on our end while trying to load the options of this product. Please try again in a moment.']);
+  });
+
+  test.each(['ios', 'android'] as const)('on %s, the gallery’s counters as the pictures change', async (os) => {
+    jest.replaceProperty(Platform, 'OS', os);
+    await renderGallery();
+    await settleAnnouncements();
+    await showPicture(1);
+    await settleAnnouncements();
+    await userEvent.press(screen.getByRole('imagebutton', { name: 'Pencil, image 2 of 5' }));
+    await settleAnnouncements();
+    await userEvent.press(screen.getByRole('button', { name: 'Next image' }));
+    await settleAnnouncements();
+    // Android: the counters' own live regions say them; iOS: the app does.
+    expect(said()).toEqual(os === 'ios' ? ['Image 2 / 5', 'Image 3 / 5'] : []);
+    expect(screen.getByLabelText('Image 3 / 5').props.accessibilityLiveRegion).toBe('polite');
+    expect(screen.getByLabelText('Image 2 / 5').props.accessibilityLiveRegion).toBe('polite');
   });
 });

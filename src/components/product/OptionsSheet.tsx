@@ -14,7 +14,7 @@ import { ProductImage } from '@/components/product/ProductImage';
 import { AddRow, PickerChoices } from '@/components/product/PurchasePicker';
 import { usePurchase } from '@/components/product/usePurchase';
 import { Button } from '@/components/ui/Button';
-import { Notice } from '@/components/ui/Notice';
+import { Notice, noticeText } from '@/components/ui/Notice';
 import { Sheet, type SheetHandle } from '@/components/ui/Sheet';
 import { choiceLabel, type ProductJson } from '@/lib/client/purchase';
 import { type } from '@/theme/type';
@@ -61,8 +61,9 @@ function OptionsContent({ request, onAdded }: { request: OptionsRequest; onAdded
         </View>
       </View>
       {fresh.isError && !loaded ? (
-        <Notice tone="error">
-          {userMessage(fresh.error, LOAD_OPTIONS)}
+        <Notice tone="error" announce={userMessage(fresh.error, LOAD_OPTIONS)}>
+          {/* In a Text: React Native refuses a bare string beside the button. */}
+          <Text style={noticeText}>{userMessage(fresh.error, LOAD_OPTIONS)}</Text>
           <Button label="Try again" tone="text" onPress={() => void fresh.refetch()} />
         </Notice>
       ) : !loaded ? (

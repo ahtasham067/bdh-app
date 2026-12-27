@@ -1,8 +1,9 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
 
 import { readCart } from '@/cart/cart';
 import { OptionsContext } from '@/components/product/optionsContext';
 import { appStore } from '@/storage/kv';
+import { settleAnnouncements, watchAnnouncements } from '@/test/announce';
 
 import { ProductCard } from '../ProductCard';
 import { pictureWidth, sizedPicture } from '../pictureSize';
@@ -117,4 +118,58 @@ test('pictures ask for the website widths only, the smallest that fits', () => {
   expect(pictureWidth(52, 'logo', 2)).toBe(112);
   expect(sizedPicture(notebook.image!, 158, 'product', 2)).toBe('https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_320/v1/bdh/notebook.jpg');
   expect(sizedPicture('https://old-site.example/pen.jpg', 158, 'product', 2)).toBe('https://old-site.example/pen.jpg');
+});
+
+describe('what VoiceOver and TalkBack are told', () => {
+  const said = watchAnnouncements();
+  const liveRegions = () => screen.root!.queryAll((node) => typeof node.type === 'string' && node.props.accessibilityLiveRegion != null);
+
+  test('added, the count after each − or +, and removed; the count has no live region', async () => {
+    await render(<ProductCard product={notebook} />);
+    await user().press(screen.getByRole('button', { name: 'Add Red Notebook to cart' }));
+    await settleAnnouncements();
+    await user().press(screen.getByRole('button', { name: 'One more Red Notebook' }));
+    await settleAnnouncements();
+    await user().press(screen.getByRole('button', { name: 'One less Red Notebook' }));
+    await settleAnnouncements();
+    expect(liveRegions()).toEqual([]);
+    await user().press(screen.getByRole('button', { name: 'One less Red Notebook' }));
+    await settleAnnouncements();
+    expect(said()).toEqual(['Red Notebook added to your cart', '2 in cart', '1 in cart', 'Red Notebook removed from your cart']);
+  });
+
+  test('a refusal is said on each press, the same words again', async () => {
+    await render(<ProductCard product={{ ...notebook, stock: 1 }} />);
+    await user().press(screen.getByRole('button', { name: 'Add Red Notebook to cart' }));
+    await settleAnnouncements();
+    await user().press(screen.getByRole('button', { name: 'One more Red Notebook' }));
+    await settleAnnouncements();
+    await user().press(screen.getByRole('button', { name: 'One more Red Notebook' }));
+    await settleAnnouncements();
+    const refusal = 'All the stock of this item is already in your cart.';
+    expect(said()).toEqual(['Red Notebook added to your cart', refusal, refusal]);
+  });
+
+  test('added from the options sheet: said once the sheet hands back', async () => {
+    const open = jest.fn();
+    await render(
+      <OptionsContext.Provider value={open}>
+        <ProductCard product={markerSet} />
+      </OptionsContext.Provider>,
+    );
+    await user().press(screen.getByRole('button', { name: 'Choose size for Marker Set' }));
+    expect(said()).toEqual([]);
+    await act(async () => (open.mock.calls[0][0] as { onAdded: () => void }).onAdded());
+    await settleAnnouncements();
+    expect(said()).toEqual(['Marker Set added to your cart']);
+  });
+
+  test('the heart: saved, then removed', async () => {
+    await render(<ProductCard product={notebook} />);
+    await user().press(screen.getByRole('button', { name: 'Save Red Notebook to wishlist' }));
+    await settleAnnouncements();
+    await user().press(screen.getByRole('button', { name: 'Remove Red Notebook from wishlist' }));
+    await settleAnnouncements();
+    expect(said()).toEqual(['Red Notebook saved to your wishlist', 'Red Notebook removed from your wishlist']);
+  });
 });

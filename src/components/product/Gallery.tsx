@@ -26,6 +26,7 @@ import { GestureDetector, GestureHandlerRootView, usePanGesture, usePinchGesture
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useChangeAnnouncement } from '@/a11y/useAnnouncement';
 import { CloseIcon } from '@/components/ink/icons';
 import { sizedPicture } from '@/components/product/pictureSize';
 import { ProductImage } from '@/components/product/ProductImage';
@@ -72,6 +73,9 @@ export function Gallery({ name, category, image, images }: GalleryProps) {
   const [largeFailed, setLargeFailed] = useState<ReadonlySet<string>>(new Set());
   const [large, setLarge] = useState<number | null>(null);
   const reduceMotion = useReducedMotion();
+  // The counter is said on iOS as the pictures move (SCREENS_AND_FLOWS "Image 2 / 5"); on Android its
+  // live region says it. Its first value isn't a change.
+  useChangeAnnouncement(count > 1 ? `Image ${active + 1} / ${count}` : null);
 
   const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -200,6 +204,8 @@ function LargeView({
 }) {
   const insets = useSafeAreaInsets();
   const count = urls.length;
+  // Its counter is said on iOS as Previous, Next or a swipe changes it; Android has its live region.
+  useChangeAnnouncement(index !== null && count > 1 ? `Image ${index + 1} / ${count}` : null);
   if (index === null) return null;
   const previous = () => onIndex((index - 1 + count) % count);
   const next = () => onIndex((index + 1) % count);
@@ -232,7 +238,7 @@ function LargeView({
               <IconButton label="Previous image" onPress={previous} style={styles.round}>
                 <ChevronLeft size={20} color={colors.navy} strokeWidth={2} />
               </IconButton>
-              <Text style={styles.navCount} accessibilityLiveRegion="polite">
+              <Text style={styles.navCount} accessibilityLabel={`Image ${index + 1} / ${count}`} accessibilityLiveRegion="polite">
                 {index + 1} / {count}
               </Text>
               <IconButton label="Next image" onPress={next} style={styles.round}>

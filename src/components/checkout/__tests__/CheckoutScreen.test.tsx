@@ -10,6 +10,7 @@ import { UNCONFIRMED_MESSAGE } from '@/checkout/placeOrder';
 import { matchCities } from '@/components/checkout/CityPicker';
 import { CheckoutScreen } from '@/components/checkout/CheckoutScreen';
 import { appStore } from '@/storage/kv';
+import { settleAnnouncements, watchAnnouncements } from '@/test/announce';
 import { networkDown, renderWithProviders, reply, serveApi, servedRequests, type Served } from '@/test/render';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true } }));
@@ -539,4 +540,93 @@ test('the order summary as the website’s: each line’s title, pieces of a pac
   expect(within(screen.getByTestId('checkout-summary')).getByText('Cash on delivery available')).toBeOnTheScreen();
   await userEvent.press(screen.getByRole('link', { name: 'Back to your cart' }));
   expect(router.navigate).toHaveBeenCalledWith('/cart');
+});
+
+describe('what VoiceOver and TalkBack are told', () => {
+  const said = watchAnnouncements();
+
+  test('Place order with fields wrong: their errors in one announcement, in the form’s order', async () => {
+    stack();
+    await renderWithProviders(<CheckoutScreen />);
+    await screen.findByLabelText('Delivery charges, Choose your city');
+    await userEvent.type(screen.getByLabelText('Email (optional)'), 'sara@');
+    await userEvent.press(screen.getByRole('button', { name: 'Place order' }));
+    await settleAnnouncements();
+    expect(said()).toEqual([
+      'Please enter your full name. Please enter a valid email address, or leave it empty. Please enter a valid Pakistani mobile number, like 0300 1234567. Please choose your city from the list. Please enter your full address: house number, street, area and a nearby landmark.',
+    ]);
+  });
+
+  test('a refusal: the error and its problems together, said again on the next refused tap', async () => {
+    const refusals = [
+      reply(422, { message: 'Refused', errors: ['Only 3 pieces of “Red Notebook” are available.', 'Only 2 pieces of “Blue Pen” are available.'] }),
+      reply(422, { message: 'Refused', errors: ['Only 3 pieces of “Red Notebook” are available.', 'Only 2 pieces of “Blue Pen” are available.'] }),
+    ];
+    stack({ 'POST /api/orders': () => refusals.shift() });
+    await renderWithProviders(<CheckoutScreen />);
+    await screen.findByLabelText('Delivery charges, Choose your city');
+    await userEvent.press(screen.getByRole('radio', { name: 'Pickup from shop' }));
+    await fillDetails();
+    await settleAnnouncements();
+    expect(said()).toEqual([]);
+    await userEvent.press(screen.getByRole('button', { name: 'Place order' }));
+    await screen.findByText('Your order could not be placed:');
+    await settleAnnouncements();
+    const refused = 'Your order could not be placed: Only 3 pieces of “Red Notebook” are available. Only 2 pieces of “Blue Pen” are available.';
+    expect(said()).toEqual([refused]);
+    await userEvent.press(screen.getByRole('button', { name: 'Place order' }));
+    await waitFor(() => expect(orderRequests()).toHaveLength(2));
+    await screen.findByText('Your order could not be placed:');
+    await settleAnnouncements();
+    expect(said()).toEqual([refused, refused]);
+  });
+
+  test('no answer after the retries: the outcome is said', async () => {
+    stack({ 'POST /api/orders': () => networkDown() });
+    await renderWithProviders(<CheckoutScreen />);
+    await screen.findByLabelText('Delivery charges, Choose your city');
+    await userEvent.press(screen.getByRole('radio', { name: 'Pickup from shop' }));
+    await fillDetails();
+    await userEvent.press(screen.getByRole('button', { name: 'Place order' }));
+    await screen.findByText(UNCONFIRMED_MESSAGE);
+    await settleAnnouncements();
+    expect(said()).toEqual([UNCONFIRMED_MESSAGE]);
+  });
+
+  test('a 401: "Please log in to place your order." said once, though shown twice', async () => {
+    stack({ 'POST /api/orders': reply(401, { message: 'Unauthorized' }) });
+    await renderWithProviders(<CheckoutScreen />);
+    await screen.findByLabelText('Delivery charges, Choose your city');
+    await userEvent.press(screen.getByRole('radio', { name: 'Pickup from shop' }));
+    await fillDetails();
+    await userEvent.press(screen.getByRole('button', { name: 'Place order' }));
+    await screen.findAllByText('Please log in to place your order.');
+    await settleAnnouncements();
+    expect(said()).toEqual(['Please log in to place your order.']);
+  });
+
+  test('the address limit is said as it appears; a day off is the screen’s content, not said', async () => {
+    await saveSession({ token: 'customer-token', expiresAt: Math.floor(Date.now() / 1000) + 3600 });
+    stack({
+      '/api/ordering': {
+        open: false,
+        message: null,
+        today: '2026-12-02',
+        todayLabel: 'Wed 2 Dec',
+        nextOpenDate: '2026-12-03',
+        nextOpenLabel: 'tomorrow',
+        options: [],
+      },
+      '/api/me': { user: { id: 9, name: 'Ali Raza', email: null, phone_number: '0300 1234567', address: 'House 1, Model Town' } },
+      'GET /api/addresses': [1, 2, 3, 4, 5].map((id) => ({ id, label: `Place ${id}`, address: `House ${id}, Farid Town`, city: 'Sahiwal' })),
+    });
+    await renderWithProviders(<CheckoutScreen />);
+    await screen.findByText('The shop is closed today');
+    await screen.findByText('Your saved addresses');
+    await settleAnnouncements();
+    expect(said()).toEqual([]);
+    await userEvent.press(screen.getByRole('checkbox', { name: 'Save this address to my account' }));
+    await settleAnnouncements();
+    expect(said()).toEqual(['You can save at most 5 addresses. Remove one first.']);
+  });
 });

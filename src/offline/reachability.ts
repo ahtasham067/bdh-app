@@ -13,13 +13,12 @@
 // - Log in, checkout and the forms don't go through the query cache: their own messages say "We
 //   couldn't reach the shop to …".
 // The notice is offline first, then unreachable. The first banner that shows a notice announces it,
-// once however many screens show it (every tab keeps its own banner), and only once the native splash
-// has gone (markScreenReady, app/_layout.tsx): an announcement under the splash would be lost. It is
-// said again after the notice has gone.
+// once however many screens show it (every tab keeps its own banner), through src/a11y/announce.ts,
+// which holds it until the native splash has gone. It is said again after the notice has gone.
 import { onlineManager } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
-import { AccessibilityInfo } from 'react-native';
 
+import { announce, __resetAnnouncementsForTests } from '@/a11y/announce';
 import { failureKind } from '@/api/errors';
 
 export const OFFLINE_MESSAGE = 'You are offline, showing saved items';
@@ -84,34 +83,20 @@ export function useConnectionNotice(): ConnectionNotice | null {
 
 /** The notice last announced, until it goes: one announcement for all the banners showing it. */
 let announced: ConnectionNotice | null = null;
-/** False while the native splash is up; a notice shown meanwhile waits for it to go. */
-let screenReady = false;
-let waiting: ConnectionNotice | null = null;
 
-/** Called by every banner showing a notice: the first one says it to VoiceOver and TalkBack. */
+/**
+ * Called by every banner showing a notice: the first one says it to VoiceOver and TalkBack (held while
+ * the native splash is up, and not said if the notice has gone by then).
+ */
 export function announceNotice(notice: ConnectionNotice): void {
   if (announced === notice) return;
-  if (!screenReady) {
-    waiting = notice;
-    return;
-  }
   announced = notice;
-  AccessibilityInfo.announceForAccessibility(NOTICE_MESSAGES[notice]);
-}
-
-/** The native splash has gone: a notice still showing is said now. */
-export function markScreenReady(): void {
-  if (screenReady) return;
-  screenReady = true;
-  const notice = waiting;
-  waiting = null;
-  if (notice && connectionNotice() === notice) announceNotice(notice);
+  announce(NOTICE_MESSAGES[notice], () => connectionNotice() === notice);
 }
 
 /** No notice any more: the next one is announced again. */
 export function forgetAnnouncement(): void {
   announced = null;
-  waiting = null;
 }
 
 let stopWatching: (() => void) | null = null;
@@ -142,5 +127,5 @@ export function __resetReachabilityForTests({ splashGone = true }: { splashGone?
   stopWatching?.();
   setUnreachable(false);
   forgetAnnouncement();
-  screenReady = splashGone;
+  __resetAnnouncementsForTests({ splashGone });
 }

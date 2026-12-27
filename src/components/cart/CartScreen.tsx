@@ -5,13 +5,15 @@
 // are below the minimum order, the shop is closed today, or the phone is offline.
 import { router } from 'expo-router';
 import WifiOff from 'lucide-react-native/icons/wifi-off';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { announce, joinSpoken } from '@/a11y/announce';
+import { useAnnouncement } from '@/a11y/useAnnouncement';
 import type { CartQuote, QuotedLine } from '@/api/checkout';
 import { userMessage } from '@/api/errors';
 import { useOrdering } from '@/api/queries';
-import { lineKey, removeLine, repriceLines, setLineQuantity, useCartLines, type CartLine } from '@/cart/cart';
+import { lineKey, lineTitle, removeLine, repriceLines, setLineQuantity, useCartLines, type CartLine } from '@/cart/cart';
 import { useCartQuote } from '@/checkout/hooks';
 import { ScreenHeader } from '@/components/AppHeader';
 import { BillRows, totalText } from '@/components/cart/BillRows';
@@ -21,6 +23,7 @@ import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { EmptyState } from '@/components/ui/States';
+import { quantitySpoken } from '@/components/ui/Stepper';
 import { unitName } from '@/lib/client/purchase';
 import { formatCurrency } from '@/lib/currency';
 import { NORMAL_DELIVERY_NOTE, PICKUP_OUTLET } from '@/lib/delivery-type';
@@ -69,7 +72,10 @@ export function CartScreen() {
   const quoteQuery = useCartQuote(lines);
   const quote = quoteQuery.data && quoteQuery.data.lines.length === lines.length ? quoteQuery.data : undefined;
   const ordering = useOrdering().data;
-  const [lineMessages, setLineMessages] = useState<Record<string, string>>({});
+  // Why a line's last change didn't go through, with that change's number (each refusal is said).
+  const [lineMessages, setLineMessages] = useState<Record<string, { text: string; at: number }>>({});
+  const attempts = useRef(0);
+  const refuse = (key: string, text: string) => setLineMessages((current) => ({ ...current, [key]: { text, at: ++attempts.current } }));
 
   // A price that changed since the item went into the cart: the cart takes the new price, and says so.
   const [seenQuote, setSeenQuote] = useState<CartQuote | undefined>(undefined);
@@ -95,21 +101,34 @@ export function CartScreen() {
   const plusDelivery = !quote || quote.deliveryCharges === null;
   const total = quote ? (quote.total ?? quote.subtotal) : subtotal;
 
-  const setQuantity = (line: CartLine, quantity: number, quoted?: QuotedLine) => {
+  // Said to VoiceOver and TalkBack as they appear or change (src/a11y). They vanish until the next quote
+  // (`quote` is undefined while the lines differ from the quoted ones: through the 250 ms wait before
+  // it is asked for, then its fetch), so they are held meanwhile: one back unchanged isn't said again.
+  const quoting = online && lines.length > 0 && !quoteQuery.isError && (quoteQuery.isFetching || !quote);
+  const attention =
+    problemCount === 1
+      ? 'One item needs your attention before checkout. Please see the item above.'
+      : `${problemCount} items need your attention before checkout. Please see the items above.`;
+  const minimumTitle = `Minimum order ${formatCurrency(minimum)}`;
+  const minimumText = `${minimumOrderHint(minimum, subtotal)} Delivery charges don't count toward it.`;
+  useAnnouncement(online && problemCount > 0 ? attention : null, { hold: quoting });
+  useAnnouncement(shortfall > 0 ? joinSpoken([minimumTitle, minimumText]) : null, { hold: quoting });
+
+  /** Applies a quantity by the cart's rules; true when it went through as asked (no message). */
+  const setQuantity = (line: CartLine, quantity: number, quoted?: QuotedLine): boolean => {
     const key = lineKey(line);
     const limit = quoted?.available ?? null;
     const least = minimumOf(line, quoted);
     if (limit !== null && quantity > limit) {
       const unit = line.purchase === 'pack' ? 'pack' : 'single';
-      setLineMessages((current) => ({
-        ...current,
-        [key]: limit > 0 ? `Only ${limit} ${unitName(unit, limit)} ${limit === 1 ? 'is' : 'are'} available.` : 'This item is out of stock.',
-      }));
+      refuse(key, limit > 0 ? `Only ${limit} ${unitName(unit, limit)} ${limit === 1 ? 'is' : 'are'} available.` : 'This item is out of stock.');
       if (limit > 0) setLineQuantity(line, limit);
-      return;
+      return false;
     }
-    setLineMessages((current) => ({ ...current, [key]: quantity < least ? `Bulk orders start at ${least} pieces.` : '' }));
+    if (quantity < least) refuse(key, `Bulk orders start at ${least} pieces.`);
+    else setLineMessages((current) => (current[key] ? { ...current, [key]: { text: '', at: 0 } } : current));
     setLineQuantity(line, Math.max(least, quantity));
+    return quantity >= least;
   };
 
   // A quantity being typed, per line, until editing ends: then it goes through the same rules as − and +
@@ -139,7 +158,12 @@ export function CartScreen() {
     const text = drafts[key];
     if (text === undefined) return;
     dropDraft(key);
-    setQuantity(line, parseInt(text, 10) || minimumOf(line, quoted), quoted);
+    const quantity = parseInt(text, 10) || minimumOf(line, quoted);
+    // Said here, however the editing ended (the field's end, the keyboard hidden, Proceed to checkout);
+    // a refusal is said by its line.
+    if (setQuantity(line, quantity, quoted) && quantity !== line.quantity) {
+      announce(quantitySpoken(quantity, unitName(line.purchase === 'pack' ? 'pack' : 'single', quantity)));
+    }
   };
   const commitDrafts = () => lines.forEach((line, index) => commitDraft(line, quotedFor(index)));
   useEffect(() => {
@@ -180,17 +204,17 @@ export function CartScreen() {
           </Notice>
         ) : null}
         {shortfall > 0 ? (
-          <Notice tone="warning" title={`Minimum order ${formatCurrency(minimum)}`}>
-            {`${minimumOrderHint(minimum, subtotal)} Delivery charges don't count toward it.`}
+          <Notice tone="warning" title={minimumTitle}>
+            {minimumText}
           </Notice>
         ) : null}
         {priceNotes.length > 0 ? (
-          <Notice tone="info" title="Some prices have changed">
+          <Notice tone="info" title="Some prices have changed" announce>
             {`${priceNotes.join(' ')} Your cart shows the current prices.`}
           </Notice>
         ) : null}
         {quoteQuery.isError && online ? (
-          <Notice tone="error">
+          <Notice tone="error" announce={userMessage(quoteQuery.error, CHECK_CART)}>
             <Text style={styles.noticeText}>
               {`${userMessage(quoteQuery.error, CHECK_CART)} `}
               <Text style={styles.link} accessibilityRole="button" onPress={() => void quoteQuery.refetch()}>
@@ -207,7 +231,9 @@ export function CartScreen() {
               line={line}
               quoted={quoted}
               index={index}
-              message={lineMessages[lineKey(line)] || undefined}
+              message={lineMessages[lineKey(line)]?.text || undefined}
+              messageKey={lineMessages[lineKey(line)]?.at}
+              quoting={quoting}
               onQuantity={(quantity) => {
                 dropDraft(lineKey(line));
                 setQuantity(line, quantity, quoted);
@@ -215,6 +241,7 @@ export function CartScreen() {
               onRemove={() => {
                 dropDraft(lineKey(line));
                 removeLine(line);
+                announce(`${lineTitle(line)} removed from your cart`);
               }}
               draft={drafts[lineKey(line)] ?? null}
               onDraft={(text) => setDrafts((current) => ({ ...current, [lineKey(line)]: text }))}
@@ -261,9 +288,7 @@ export function CartScreen() {
           </View>
         ) : problemCount > 0 ? (
           <Text style={styles.attention} accessibilityRole="alert">
-            {problemCount === 1
-              ? 'One item needs your attention before checkout. Please see the item above.'
-              : `${problemCount} items need your attention before checkout. Please see the items above.`}
+            {attention}
           </Text>
         ) : (
           <View style={styles.totalRow}>

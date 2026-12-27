@@ -7,6 +7,7 @@ import { forwardRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ChevronDownIcon } from '@/components/ink/icons';
+import { AlertText } from '@/components/ui/AlertText';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Sheet, type SheetHandle } from '@/components/ui/Sheet';
@@ -63,6 +64,8 @@ export const FiltersSheet = forwardRef<SheetHandle, FiltersSheetProps>(function 
   const [min, setMin] = useState(price.min === null ? '' : String(price.min));
   const [max, setMax] = useState(price.max === null ? '' : String(price.max));
   const [problem, setProblem] = useState('');
+  // Each Apply refused is said, the same words again too (src/a11y).
+  const [refusals, setRefusals] = useState(0);
   // The fields follow the applied range (cleared from outside, e.g. Clear filters).
   const applied = `${price.min ?? ''}-${price.max ?? ''}`;
   const [shown, setShown] = useState(applied);
@@ -79,6 +82,7 @@ export const FiltersSheet = forwardRef<SheetHandle, FiltersSheetProps>(function 
     const high = max.trim() === '' ? null : parsePriceBound(max);
     if ((min.trim() !== '' && low === null) || (max.trim() !== '' && high === null)) {
       setProblem(PRICE_HINT);
+      setRefusals((count) => count + 1);
       return;
     }
     setProblem('');
@@ -88,7 +92,17 @@ export const FiltersSheet = forwardRef<SheetHandle, FiltersSheetProps>(function 
   const close = () => (ref && typeof ref === 'object' ? ref.current?.close() : undefined);
 
   return (
-    <Sheet ref={ref} title="Filters" onClose={onClose} footer={<Button label="Done" size="lg" block onPress={close} />} testID="filters-sheet">
+    <Sheet
+      ref={ref}
+      title="Filters"
+      // Closed, the sheet forgets a refused price: drawn again on the next open, it would be said again.
+      onClose={() => {
+        setProblem('');
+        onClose?.();
+      }}
+      footer={<Button label="Done" size="lg" block onPress={close} />}
+      testID="filters-sheet"
+    >
       {categories && categories.length > 0 ? (
         <>
           <Label>Filter by category</Label>
@@ -169,13 +183,10 @@ export const FiltersSheet = forwardRef<SheetHandle, FiltersSheetProps>(function 
         />
         <Button label="Apply" tone="navy" onPress={apply} />
       </View>
-      {problem ? (
-        <Text style={styles.problem} accessibilityRole="alert">
-          {problem}
-        </Text>
-      ) : (
-        <Text style={[type.small, styles.muted]}>{PRICE_HINT}</Text>
-      )}
+      <AlertText style={styles.problem} announceKey={refusals}>
+        {problem}
+      </AlertText>
+      {problem ? null : <Text style={[type.small, styles.muted]}>{PRICE_HINT}</Text>}
       {priced ? (
         <Button
           label="Clear price"

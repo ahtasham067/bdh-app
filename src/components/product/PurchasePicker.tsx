@@ -239,8 +239,8 @@ export function AddRow({ purchase, size = 'xl' }: { purchase: Purchase; size?: '
   return (
     <View style={styles.addBox}>
       {message ? (
-        <Notice tone="error">
-          <Text accessibilityRole="alert">{message.text}</Text>
+        <Notice tone="error" announceKey={message}>
+          {message.text}
         </Notice>
       ) : null}
       <View style={styles.addRow}>

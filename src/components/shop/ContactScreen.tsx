@@ -132,7 +132,11 @@ export function ContactScreen() {
             multiline
             maxLength={CONTACT_LIMITS.message}
           />
-          {result ? <Notice tone={result.tone}>{result.text}</Notice> : null}
+          {result ? (
+            <Notice tone={result.tone} announce>
+              {result.text}
+            </Notice>
+          ) : null}
           <OfflineFormNote />
           <Button
             label={busy ? 'Sending...' : 'Send message'}

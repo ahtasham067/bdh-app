@@ -17,6 +17,7 @@ import { DEFAULT_STORE_HOURS, hoursNote } from '@/lib/store-hours';
 import { outletAddress, STORE_CONTACT, STORE_OUTLETS } from '@/lib/store-contact';
 import { HELP_PAGES } from '@/navigation/links';
 import { appStore } from '@/storage/kv';
+import { settleAnnouncements, watchAnnouncements } from '@/test/announce';
 import { geometryBox, notebook, pencil } from '@/test/fixtures';
 import { page, renderWithProviders, reply, serveApi, testQueryClient } from '@/test/render';
 import { colors } from '@/theme/tokens';
@@ -248,6 +249,7 @@ test('category tiles sharing a legacy id: both shown, no duplicate keys', async 
 // TEST_PLAN "Screen states" for Home: the website's CategoryTiles keeps its heading and Browse all
 // products while loading and when the categories can't be had; one notice when nothing loads.
 describe('Home while loading, failing and offline', () => {
+  const said = watchAnnouncements();
   const LOAD_CATEGORIES_FAILED = 'Something went wrong on our end while trying to load the categories. Please try again in a moment.';
   const COULDNT_LOAD = "Couldn't load. Pull to refresh.";
   const eight = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, name: `Category ${i + 1}` }));
@@ -272,8 +274,10 @@ describe('Home while loading, failing and offline', () => {
     });
     await renderWithProviders(<HomeScreen />);
     expect(await screen.findByText(COULDNT_LOAD)).toBeOnTheScreen();
-    // One notice: no section adds its own error box (the message with Try again).
+    // One notice: no section adds its own error box (the message with Try again). It is said.
     expect(screen.getAllByText(COULDNT_LOAD)).toHaveLength(1);
+    await settleAnnouncements();
+    expect(said()).toEqual([COULDNT_LOAD]);
     expect(screen.queryAllByTestId('load-error')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(screen.queryByText(LOAD_CATEGORIES_FAILED)).toBeNull();

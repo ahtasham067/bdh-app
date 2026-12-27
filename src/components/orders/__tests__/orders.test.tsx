@@ -6,6 +6,7 @@ import { saveSession, __resetSessionForTests } from '@/auth/session';
 import { OrderDetailsScreen } from '@/components/orders/OrderDetailsScreen';
 import { orderMeta, OrdersScreen } from '@/components/orders/OrdersScreen';
 import { orderOf } from '@/api/checkout';
+import { settleAnnouncements, watchAnnouncements } from '@/test/announce';
 import { renderWithProviders, reply, serveApi, servedRequests } from '@/test/render';
 
 let mockParams: Record<string, string> = {};
@@ -308,5 +309,24 @@ describe('Order details', () => {
     await userEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Thank you for your order')).toBeOnTheScreen();
     expect(servedRequests().filter((entry) => entry.url.pathname === '/api/orders/121')).toHaveLength(2);
+  });
+});
+
+describe('what VoiceOver and TalkBack are told', () => {
+  const said = watchAnnouncements();
+
+  test('each copy of the consignment number is said; the order’s own notes are not; no live region', async () => {
+    mockParams = { id: '121' };
+    serveApi({ 'GET /api/orders/121': order(121, { status: 'on_the_way', shipment: parcel }), '/api/settings': {} });
+    await renderWithProviders(<OrderDetailsScreen />);
+    await screen.findByText('Thank you for your order');
+    await settleAnnouncements();
+    expect(said()).toEqual([]);
+    const copy = () => userEvent.press(within(screen.getByTestId('parcel')).getByRole('button', { name: 'Copy the consignment number' }));
+    await copy();
+    await waitFor(() => expect(said()).toEqual(['Consignment number copied']));
+    await copy();
+    await waitFor(() => expect(said()).toEqual(['Consignment number copied', 'Consignment number copied']));
+    expect(screen.root!.queryAll((node) => typeof node.type === 'string' && node.props.accessibilityLiveRegion != null)).toEqual([]);
   });
 });

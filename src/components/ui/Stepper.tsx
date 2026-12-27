@@ -1,11 +1,15 @@
 // The quantity stepper (app.js stepper(); the website's QuantityStepper): − value + in a navy rim,
 // 46 high, 44 pt buttons; each end disabled at its limit. With `input` (the cart's lines, as the
 // website's number field "Quantity of …"), the value can be typed: digits only, kept as a draft by the
-// caller and applied when editing ends.
+// caller and applied when editing ends. The new value is said to VoiceOver and TalkBack after the
+// stepper's own − or + ("Quantity 3 pieces"), not when it changes for another reason (a reset after Add
+// to cart; src/a11y/useAnnouncement.ts, usePressedChange). A typed value is said by the caller, which
+// applies it: editing may end without the field's end-of-editing event (Android's back).
 import Minus from 'lucide-react-native/icons/minus';
 import Plus from 'lucide-react-native/icons/plus';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { usePressedChange } from '@/a11y/useAnnouncement';
 import { IconButton } from '@/components/ui/IconButton';
 import { font } from '@/theme/fonts';
 import { colors } from '@/theme/tokens';
@@ -33,9 +37,12 @@ export interface StepperInput {
   text: string;
   /** Digits only reach this. */
   onChangeText: (text: string) => void;
-  /** Editing ended: apply the draft. */
+  /** Editing ended: apply the draft (and say the value it gives). */
   onCommit: () => void;
 }
+
+/** What the stepper's value says ("Quantity 3 pieces"), here and where a typed value is applied. */
+export const quantitySpoken = (value: number, unit?: string) => `Quantity ${value}${unit ? ` ${unit}` : ''}`;
 
 export function Stepper({
   value,
@@ -49,9 +56,19 @@ export function Stepper({
   onIncrease,
   input,
 }: StepperProps) {
+  const spoken = quantitySpoken(value, unit);
+  const pressed = usePressedChange(spoken);
   return (
     <View style={styles.box} accessible={false}>
-      <IconButton label={lessLabel} background="transparent" disabled={disabled || value <= min} onPress={() => onChange(Math.max(min, value - 1))}>
+      <IconButton
+        label={lessLabel}
+        background="transparent"
+        disabled={disabled || value <= min}
+        onPress={() => {
+          pressed();
+          onChange(Math.max(min, value - 1));
+        }}
+      >
         <Minus size={18} color={colors.navy} strokeWidth={2} />
       </IconButton>
       {input ? (
@@ -69,7 +86,7 @@ export function Stepper({
           testID="quantity-input"
         />
       ) : (
-        <Text style={styles.value} accessibilityLabel={`Quantity ${value}${unit ? ` ${unit}` : ''}`} accessibilityLiveRegion="polite">
+        <Text style={styles.value} accessibilityLabel={spoken}>
           {value}
         </Text>
       )}
@@ -77,7 +94,11 @@ export function Stepper({
         label={moreLabel}
         background="transparent"
         disabled={disabled || value >= max}
-        onPress={() => (onIncrease ? onIncrease() : onChange(Math.min(max, value + 1)))}
+        onPress={() => {
+          pressed();
+          if (onIncrease) onIncrease();
+          else onChange(Math.min(max, value + 1));
+        }}
       >
         <Plus size={18} color={colors.navy} strokeWidth={2} />
       </IconButton>

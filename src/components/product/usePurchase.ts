@@ -6,6 +6,7 @@
 // saying which is missing (SCREENS_AND_FLOWS "Picker rules").
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { announce } from '@/a11y/announce';
 import { addToCart, isSameLine, useCartLines } from '@/cart/cart';
 import {
   cartItemFor,
@@ -153,9 +154,10 @@ export function usePurchase(product: ProductJson, { initialColor, onAdded }: { i
     setQuantity(1);
     setAdded(true);
     if (onAdded) {
+      // From a card's options sheet: the card says it (onAdded), as the sheet starts to close.
       closing.current = true;
       onAdded();
-    }
+    } else announce(`${product.name} added to your cart`);
   };
 
   const summary = [variant?.sizeName, offer?.unit === 'pack' ? `pack of ${offer.pieces}` : offer?.unit === 'bulk' ? 'bulk' : null, color]

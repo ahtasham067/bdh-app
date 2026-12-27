@@ -1,6 +1,6 @@
-import type { ErrorEvent } from '@sentry/react-native';
+import type { ErrorEvent, TransactionEvent } from '@sentry/react-native';
 
-import { scrubBreadcrumb, scrubEvent, scrubText, scrubUrl, scrubValue, updateTags } from '../sentry';
+import { scrubBreadcrumb, scrubEvent, scrubText, scrubTransaction, scrubUrl, scrubValue, tracesSamplerFor, updateTags } from '../sentry';
 
 describe('personal data never leaves the phone', () => {
   test('email addresses and phone numbers in free text', () => {
@@ -11,7 +11,7 @@ describe('personal data never leaves the phone', () => {
     expect(scrubUrl('https://www.example.com/order-confirmation/12?x=1#t=secret')).toBe('https://www.example.com/order-confirmation/12');
   });
 
-  test('an event keeps the customer id only and loses bodies, headers and sensitive fields', () => {
+  test('an event keeps the user id only (Sentry’s installation id) and loses bodies, headers and sensitive fields', () => {
     const event = scrubEvent({
       type: undefined,
       message: 'Failed for sara@example.com',
@@ -37,8 +37,57 @@ describe('personal data never leaves the phone', () => {
     expect(event.breadcrumbs).toEqual([{ category: 'fetch', data: { url: 'https://x/api/auth/user-login', status_code: 401 } }]);
   });
 
-  test('a guest keeps no user at all', () => {
+  test('a user without an id is dropped (the app sets none; the SDK copies the native installation id)', () => {
     expect(scrubEvent({ type: undefined, user: { email: 'a@b.co' } } as ErrorEvent).user).toBeUndefined();
+  });
+
+  test('a push token in a URL’s path', () => {
+    expect(scrubUrl('https://www.example.com/api/push/devices/ExponentPushToken%5Babcdefghijklmnop%5D')).toBe(
+      'https://www.example.com/api/push/devices/ExponentPushToken[abcd…]',
+    );
+    expect(scrubValue({ url: '/api/push/devices/ExponentPushToken[abcdefghijklmnop]' })).toEqual({ url: '/api/push/devices/ExponentPushToken[abcd…]' });
+  });
+
+  test('a network breadcrumb loses its query and fragment, wherever the SDK puts them', () => {
+    expect(
+      scrubBreadcrumb({
+        category: 'http',
+        data: { url: 'https://x/api/products?search=ali', 'http.query': 'search=ali', 'http.fragment': '#t=secret', method: 'GET', status_code: 200 },
+      }),
+    ).toEqual({ category: 'http', data: { url: 'https://x/api/products', method: 'GET', status_code: 200 } });
+  });
+
+  test('taps and rage taps are never sent: their label is what was on the screen', () => {
+    const touch = {
+      category: 'touch',
+      type: 'user',
+      level: 'info' as const,
+      message: 'Touch event within element: Sara Khan, 1 Mall Road',
+      data: { path: [{ name: 'Pressable', label: 'Sara Khan, 1 Mall Road', file: 'OrderView.tsx' }] },
+    };
+    const rage = {
+      category: 'ui.multiClick',
+      type: 'default',
+      message: 'Sara Khan',
+      data: { clickCount: 4, metric: true, route: 'orders/[id]', node: { textContent: 'Sara Khan' }, path: [{ name: 'Text', label: 'Sara Khan' }] },
+    };
+    expect(scrubBreadcrumb(touch)).toBeNull();
+    expect(scrubBreadcrumb(rage)).toBeNull();
+    // Taps merged into an event (native breadcrumbs too) are left out of it.
+    const event = scrubEvent({ type: undefined, breadcrumbs: [touch, { category: 'navigation', message: 'orders/[id]' }, rage] } as ErrorEvent);
+    expect(event.breadcrumbs).toEqual([{ category: 'navigation', message: 'orders/[id]' }]);
+  });
+
+  test('an address’s email or phone number is masked in a URL’s path', () => {
+    expect(scrubUrl('https://x/api/lookup/ali@example.com/03001234567?x=1')).toBe('https://x/api/lookup/[Filtered]/[Filtered]');
+  });
+
+  test('the trace context keeps its ids, and its data is scrubbed', () => {
+    const event = scrubEvent({
+      type: undefined,
+      contexts: { trace: { trace_id: 't1', span_id: 's1', op: 'navigation', data: { 'url.full': 'https://x/search?search=ali', note: 'ali@example.com' } } },
+    } as ErrorEvent);
+    expect(event.contexts?.trace).toEqual({ trace_id: 't1', span_id: 's1', op: 'navigation', data: { 'url.full': 'https://x/search', note: '[Filtered]' } });
   });
 
   test('breadcrumbs lose Authorization and request bodies', () => {
@@ -105,7 +154,7 @@ describe('one case per kind of data', () => {
           data: { a: 1 },
         },
       });
-      expect(crumb.data).toEqual({ url: `https://www.example.com${path}`, method: 'POST', status_code: 422 });
+      expect(crumb?.data).toEqual({ url: `https://www.example.com${path}`, method: 'POST', status_code: 422 });
     },
   );
 
@@ -123,5 +172,87 @@ test('reports name the JavaScript that ran: the EAS Update id, or none (developm
     'expo-update-id': expect.any(String),
     'expo-is-embedded-update': expect.stringMatching(/^(true|false)$/),
     'expo-channel': expect.any(String),
+  });
+});
+
+// Timing data (transactions), which beforeSend never sees: spans shaped as @sentry/core's fetch.js records them.
+describe('timing data', () => {
+  const PUSH = 'ExponentPushToken%5Babcdefghijklmnop%5D';
+  const transaction = (): TransactionEvent => ({
+    type: 'transaction',
+    transaction: 'orders/[id]',
+    user: { id: 'installation-id', ip_address: '1.2.3.4', email: 'sara@example.com' },
+    contexts: { trace: { trace_id: 't1', span_id: 's1', op: 'navigation', data: { 'route.name': 'orders/[id]' } }, app: { app_version: '1.0.0' } },
+    breadcrumbs: [{ category: 'touch', message: 'Touch event within element: Sara Khan', data: { path: [{ name: 'Text', label: 'Sara Khan' }] } }],
+    spans: [
+      {
+        span_id: 'a',
+        trace_id: 't1',
+        start_timestamp: 1,
+        timestamp: 2,
+        op: 'http.client',
+        description: 'GET https://x/api/products',
+        data: {
+          url: 'https://x/api/products?search=sara',
+          type: 'fetch',
+          'http.method': 'GET',
+          'http.url': 'https://x/api/products?search=sara',
+          'url.full': 'https://x/api/products?search=sara',
+          'server.address': 'x',
+          'http.query': '?search=sara',
+          'http.response.status_code': 200,
+        },
+      },
+      {
+        span_id: 'b',
+        trace_id: 't1',
+        start_timestamp: 2,
+        timestamp: 3,
+        op: 'http.client',
+        description: `DELETE https://x/api/push/devices/${PUSH}`,
+        data: { url: `https://x/api/push/devices/${PUSH}`, 'http.fragment': '#t=guest-token', 'http.method': 'DELETE' },
+      },
+      { span_id: 'c', trace_id: 't1', start_timestamp: 3, timestamp: 4, op: 'ui.load', description: 'Failed for sara@example.com', data: {} },
+    ],
+  });
+
+  test('a request’s span keeps its method, status and timing, never its query, fragment or push token', () => {
+    const [search, push, other] = scrubTransaction(transaction()).spans ?? [];
+    expect(search).toEqual({
+      span_id: 'a',
+      trace_id: 't1',
+      start_timestamp: 1,
+      timestamp: 2,
+      op: 'http.client',
+      description: 'GET https://x/api/products',
+      data: {
+        url: 'https://x/api/products',
+        type: 'fetch',
+        'http.method': 'GET',
+        'http.url': 'https://x/api/products',
+        'url.full': 'https://x/api/products',
+        'server.address': 'x',
+        'http.response.status_code': 200,
+      },
+    });
+    expect(push.description).toBe('DELETE https://x/api/push/devices/ExponentPushToken[abcd…]');
+    expect(push.data).toEqual({ url: 'https://x/api/push/devices/ExponentPushToken[abcd…]', 'http.method': 'DELETE' });
+    expect(other.description).toBe('Failed for [Filtered]');
+  });
+
+  test('the rest of a transaction is scrubbed as an error is', () => {
+    const out = scrubTransaction(transaction());
+    expect(out.transaction).toBe('orders/[id]');
+    expect(out.user).toEqual({ id: 'installation-id' });
+    expect(out.contexts).toEqual(transaction().contexts);
+    expect(out.breadcrumbs).toEqual([]);
+    expect(JSON.stringify(out)).not.toMatch(/sara|abcdefghijklmnop|guest-token|1\.2\.3\.4/i);
+  });
+
+  test('one decision per launch: a traced use sends every trace, the others none', () => {
+    const traced = tracesSamplerFor(true);
+    const untraced = tracesSamplerFor(false);
+    expect([traced(), traced(), traced()]).toEqual([1, 1, 1]);
+    expect([untraced(), untraced(), untraced()]).toEqual([0, 0, 0]);
   });
 });

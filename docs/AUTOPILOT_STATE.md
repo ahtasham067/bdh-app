@@ -48,8 +48,9 @@ Status: TODO, IN PROGRESS, MERGED (pull request, merge commit), BLOCKED, SUPERSE
 | A8a screen states, deep links, Home's category error                                 | app        | MERGED      | #14 `3760b48`                |
 | A8b cache limits, parallel refreshes, picture errors, motion, tab badge, Jest leak   | app        | MERGED      | #15 `ab8034d`                |
 | A8c announcements: error notices, cart changes, form errors (VoiceOver and TalkBack) | app        | MERGED      | #16 `acd03c4`                |
-| A9 Maestro flows for the main journeys (not run: no device)                          | app        | IN PROGRESS | plan                         |
-| W3 website: no Meta CAPI for app orders, privacy policy                              | website    | TODO        |                              |
+| A9 Maestro flows for the main journeys (not run: no device)                          | app        | MERGED      | #17 `185d8fb`                |
+| W3 website: no Meta CAPI for app orders, privacy policy                              | website    | MERGED      | #39 `e5d2f3a` (Deploy green) |
+| A9b Sentry privacy: traces scrubbed, no customer id, privacy answers                 | app        | IN PROGRESS | plan                         |
 | A10 docs follow-up (`docs/APP`, app `docs/spec`), final state                        | both       | TODO        |                              |
 
 The parity audit (2026-12-13, four independent reviews of the app against the website and `docs/APP`) produced A3 to A8 and W3. Intended differences it found: no PayFast in the app; a cancelled unpaid order reads "Payment expired"; tracking opens the website's `/track`; help pages open in the in-app browser; no recent searches and no deal cards; account deletion only when logged in; no saved-addresses screen; a tab bar instead of the website's header and footer.
@@ -60,4 +61,4 @@ The parity audit (2026-12-13, four independent reviews of the app against the we
 
 ## Next action
 
-A9 (`feature/maestro-flows`, plan `docs/plans/maestro-flows.md`): the plan, then its independent review. Maestro flows for the main journeys on the local website stack, checked statically by Jest and marked not run (no device here). Then W3 (website: no Meta CAPI for app orders, the privacy policy, docs/APP), then A10 (docs re-sync) and the final report.
+A9b (`fix/sentry-traces-privacy`, plan `docs/plans/sentry-privacy.md`): the app's Sentry matches the website's live privacy policy (traces scrubbed like errors, push tokens out of URLs, no customer id), and `docs/release/PRIVACY_ANSWERS.md` follows the policy. Then A10 (docs re-sync) and the final report.

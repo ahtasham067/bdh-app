@@ -56,7 +56,7 @@ export function OrderDetailsScreen() {
         ) : !online && !order.isFetching ? (
           <OfflineNothing onRetry={() => void order.refetch()} />
         ) : order.isError ? (
-          <LoadError message={userMessage(order.error, { action: 'load your order' })} onRetry={() => void order.refetch()} />
+          <LoadError message={userMessage(order.error, { action: 'see this order' })} onRetry={() => void order.refetch()} />
         ) : (
           <View style={styles.loading} testID="order-loading" accessibilityLabel="Loading your order...">
             <Skeleton height={56} width={56} radius={999} />

@@ -33,7 +33,8 @@ import { usePullToRefresh } from '@/offline/pullToRefresh';
 import { useMyOrder } from '@/orders/hooks';
 import { colors } from '@/theme/tokens';
 
-const LOAD_ORDER = { action: 'load your order' };
+// The website's words for its order view (app/order-confirmation/[orderId]/client.tsx).
+const LOAD_ORDER = { action: 'see this order' };
 
 export function ConfirmationScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();

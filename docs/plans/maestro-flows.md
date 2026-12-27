@@ -33,24 +33,33 @@ On selectors, the docs say:
 The existing `smoke.yaml` stays as it is: the shell, needing no server, so the EAS workflow can run it.
 
 New flows are tagged `stack`. They need the local website test stack (TEST_PLAN "Test stack and seed
-data") and an app build whose `EXPO_PUBLIC_API_BASE_URL` reaches it:
+data") and an app build whose API address reaches it.
 
-- the emulator reaches it at `http://10.0.2.2:3100`;
-- a phone on Wi-Fi reaches it at `http://<computer's LAN IP>:3100`.
+- **A phone over Wi-Fi:** a development build with Metro. `npm run lan:env` writes the LAN address
+  into `.env`, and `npm run api:lan` forwards it to the stack, which listens on 127.0.0.1 only.
+  `npm run e2e:flows -- --dev` opens the build on Metro. This is the documented way.
+- **An emulator:** the `e2e` build profile (`http://10.0.2.2:3100`).
 
-Each flow starts from a reset stack and a cleared app. Flows that need airplane mode are also tagged
-`android`.
+Tags (the runner reads them; Maestro's own tag options aren't relied on):
 
-| Flow                    | TEST_PLAN row                             | Steps and checks                                                                                                                                                                                                                                                                                                           |
-| ----------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `browse.yaml`           | `storefront`, `smoke` (browse part)       | Home's header; the Categories tab, then Stationery's list with Blue Ball Pen; its product screen (name, price, Add to cart); back; the Search tab: type "pen", the suggestions, then the results list                                                                                                                      |
-| `guest-checkout.yaml`   | `smoke` (checkout part), `guest-checkout` | Blue Ball Pen into the cart from its product screen; the Cart tab shows the line and Proceed to checkout; Place order with nothing filled in shows the website's messages; name and phone filled in, Pickup from shop, Place order; "Order confirmed!", the "Keep this page's link…" line and Copy link; no View my orders |
-| `cart-count.yaml`       | `catalog-options` (customer part)         | The card's Add to cart, then +: the Cart tab reads 2; the app stopped and launched again (state kept): still 2; the cart shows quantity 2                                                                                                                                                                                  |
-| `wishlist.yaml`         | `wishlist` (the app's part)               | A card's heart; the header's wishlist lists the product; its heart takes it off, with Undo; Undo brings it back                                                                                                                                                                                                            |
-| `account.yaml`          | `account`, `session` (the app's part)     | Create account with a new email and phone (made unique in the flow); logged in, Account shows the name; Log out; Log in with a wrong password: the website's message; then the right one; Log out                                                                                                                          |
-| `deep-links.yaml`       | "Deep links"                              | From a stopped app: `bdh://products/blue-ball-pen` opens the product, `bdh://categories/stationery` the category's list, `bdh://reset-password?token=…` Reset password in the Account tab                                                                                                                                  |
-| `offline-browse.yaml`   | "Offline browsing" (Android)              | Home, Stationery and two products online; airplane mode on; the app stopped and launched: the banner "You are offline, showing saved items"; a viewed product opens; General Store, not viewed, says it isn't saved; Add to cart still works; airplane mode off                                                            |
-| `offline-checkout.yaml` | "Offline checkout" (Android)              | An item in the cart; airplane mode on: Proceed to checkout disabled, with the cart's offline message; off: the cart checks the prices again and Proceed works; on the checkout screen, airplane mode on: Place order disabled with its message; off                                                                        |
+- `stack`: needs the stack;
+- `writes`: changes its data, so it runs only after a reset that answered;
+- `cities`: needs the courier's test cities;
+- `offline`: turns airplane mode on, Android only. Left out by default: over Wireless debugging airplane
+  mode cuts the phone off from Maestro and from Metro. It needs an emulator, or a cable with
+  `adb reverse` and a release-like build on `127.0.0.1:3100`.
+
+| Flow                     | Tags                  | TEST_PLAN row                              | Steps and checks                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------ | --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `browse.yaml`            | stack                 | `storefront`, `smoke` (browse)             | Home's header; Categories, then Stationery's list, scrolled to Blue Ball Pen (lists are newest first); its product screen (name, Add to cart); back; Search (by its tab's id): "pen", the suggestions, then the results                                                                                                                                                                                 |
+| `guest-checkout.yaml`    | stack, writes         | `smoke` (checkout), `guest-checkout`       | Blue Ball Pen into the cart from its product screen; the Cart tab "Cart, 1 item"; Proceed to checkout; Place order with nothing filled in: the website's messages; name and phone, pickup (the only choice without cities: its details shown), Place order; the push explainer's Not now if it shows; "Order confirmed!", the link line and Copy link; scrolled to Continue shopping: no View my orders |
+| `checkout-delivery.yaml` | stack, writes, cities | `smoke` (COD), `delivery-charges`          | A guest's delivery: a city from the picker, the server's charge on the bill, the address, Cash on delivery, Place order, the confirmation                                                                                                                                                                                                                                                               |
+| `account.yaml`           | stack, writes         | `account`, `session` (app part), My orders | Create account with a unique email and phone (fields by testID); logged in, Account shows the name; Log out; Log in with a wrong password: the website's words; the right one; an order with pickup, its confirmation with View my orders; My orders lists it; Log out                                                                                                                                  |
+| `cart-count.yaml`        | stack                 | `catalog-options` (customer part)          | The card's Add to cart, then "One more Blue Ball Pen": the Cart tab reads "Cart, 2 items"; the app stopped and launched again (state kept): still 2                                                                                                                                                                                                                                                     |
+| `wishlist.yaml`          | stack                 | `wishlist` (app part)                      | A card's heart; the header's wishlist lists the product; its heart takes it off: the "Removed …" notice (Undo, a link inside the text, isn't its own node on Android: tested in Jest)                                                                                                                                                                                                                   |
+| `deep-links.yaml`        | stack                 | "Deep links"                               | From a stopped app: `bdh://products/blue-ball-pen` the product; `bdh://products/no-such-product` "Product not found"; `bdh://categories/stationery` the list; `bdh://reset-password?token=…` Reset password in the Account tab. (On a development build a cold start shows Expo's launcher first, so the runner opens Metro first.)                                                                     |
+| `offline-browse.yaml`    | stack, offline        | "Offline browsing"                         | Home, Stationery and two products online; airplane mode on; stopped and launched: the banner; a viewed product opens; General Store says it isn't saved; Add to cart works                                                                                                                                                                                                                              |
+| `offline-checkout.yaml`  | stack, offline        | "Offline checkout"                         | An item in the cart; airplane mode on: Proceed disabled, with the cart's message; off: the cart checks again (a long wait) and Proceed works; on checkout, airplane mode on: Place order (`place-order`) disabled with its message                                                                                                                                                                      |
 
 Not in this change, and why:
 
@@ -64,48 +73,70 @@ Not in this change, and why:
 
 Each is listed in the README's flow table as "to write".
 
+## App changes
+
+- `testID`s for Create account's fields: `register-name`, `register-email`, `register-phone`,
+  `register-address`, `register-password` and `register-confirm`. Their visible labels and their
+  inputs' labels read the same, and both password placeholders are "••••••••". Log in already has
+  `login-id`.
+- `place-order` on the offline Place order button too: only one of the two is ever drawn.
+
 ## Shared pieces
 
 - **`subflows/start.yaml`:**
-  - resets the stack with `runScript: ../scripts/reset.js`, which posts `${CONTROL_URL}/reset`. When `CONTROL_URL` is empty it does nothing, so a build against another server can still run the flows that don't change data.
-  - then `launchApp` with `clearState: true`;
-  - on a development build (`METRO_URL` not empty), opens Metro's link as `smoke-dev.yaml` does;
-  - finally it waits for `header-home`.
-- **`maestro/scripts/reset.js`:** the control server's reset, failing the flow if it doesn't answer 200.
-- **`maestro/config.yaml`:**
-  - `flows`: the top-level flows, not `subflows/` or `scripts/`;
-  - excludes nothing by default;
-  - `executionOrder.continueOnFailure: true`.
-- **`scripts/e2e-flows.mjs` (`npm run e2e:flows`):**
-  - runs `maestro test maestro/ --include-tags stack`;
-  - passes `CONTROL_URL` (default `http://127.0.0.1:4012`) and `METRO_URL` (empty unless `--dev`, then the LAN address, as `e2e-smoke-dev.mjs` does);
-  - extra arguments go to Maestro (`--include-tags android`).
+  - turns airplane mode off on Android, after an earlier flow failed while it was on;
+  - `launchApp` with `clearState`, plus `clearKeychain` on iOS, where secure-store tokens live (on iOS only, through `when: platform`);
+  - opens Metro's link on a development build (`METRO_URL` not empty);
+  - waits for `header-home`;
+  - dismisses the update and day-off dialogs when they show.
+- **`subflows/dialogs.yaml`:** "Not now" on the push explainer and the update prompt, "OK" on the day-off dialog, each only `when: visible`.
+- **`subflows/online.yaml`:** airplane mode off (Android). The offline flows run it in `onFlowComplete`, which the docs say runs after the flow passes or fails.
+- **`maestro/config.yaml`:** `flows`: the top-level flows, not `subflows/`.
+- **`scripts/e2e-flows.mjs` (`npm run e2e:flows`):** runs one `maestro test` per flow, so each gets its own set-up from the computer. Before each flow:
+  - it posts `/reset` to the control server (`CONTROL_URL`, default `http://127.0.0.1:4012`);
+  - for `cities` flows it posts the test cities, and for the others clears them;
+  - if the reset doesn't answer, it stops with a message, unless `--no-reset`, which runs only flows not tagged `writes`.
 
-  Every env var a flow uses is always defined, so a condition never meets an undefined name.
+  Other options:
+  - `offline` flows are left out unless `--offline`;
+  - `--dev` passes `METRO_URL` (the LAN address, as `e2e-smoke-dev.mjs` does);
+  - `--flow <name>` runs one flow.
 
-- **Unique account details** come from `evalScript`: `${output.stamp = String(Date.now()).slice(-7)}`, giving a phone `0300${stamp}` and an email `maestro+${stamp}@example.com`.
+  The docs don't say where Maestro's scripts run, so no flow posts to the computer itself.
+
+- **Variables:** the names flows use are listed once, in `maestro/flow-env.json`, read by the runner and
+  the static check. The runner always passes each one (empty when unused). A flow tests an optional one
+  as `typeof METRO_URL === 'string' && METRO_URL.length > 0`, safe when Maestro is run directly.
+- **Unique account details** come from `evalScript`: `${output.stamp = String(Date.now()).slice(-7)}`, giving a phone `0300${stamp}` and an email `maestro${stamp}@example.com`.
 - **No test login or password in the repository.** `account.yaml` registers its own account. The seeded
   customers' passwords stay in the website's `scripts/dev/accounts.ts`.
+- **Selectors:**
+  - testIDs where a text is ambiguous (the Search tab, the register fields, `place-order`);
+  - texts copied from the source with their curly apostrophes, and regex characters escaped (`\?`, `\(`, `\+`, `\.`);
+  - `hideKeyboard` before buttons under a field.
 
-## The static check (Jest, `src/test/__tests__/maestroFlows.test.ts`)
+## The static check (Jest)
 
-Maestro can't run here, so a test checks what can be checked without a device:
+A checker module, `src/test/maestro.ts`, returns the problems it finds. A Jest test runs it on
+`maestro/`, and unit tests run it on small flows written to a temporary folder, so each mutation (a
+renamed testID, a label or a subflow, a missing tag, airplane mode left on) stays a test.
 
-1. Every file under `maestro/` parses as YAML.
-2. Every flow but `config.yaml` names `appId: pk.bdh.app`, the app's Android package and iOS bundle id
-   from `app.config.ts`.
-3. Every top-level flow has tags, from a known set: `smoke`, `smoke-dev`, `stack`, `android`.
-4. Every `runFlow` and `runScript` file exists.
-5. Every `id:` selector that isn't a pattern is a `testID` in `app/` or `src/`, either written out or
-   as the fixed start of a template (`product-card-${id}`).
-6. Every literal `text:`, `tapOn` or `assertVisible` text appears in `app/` or `src/`, or in the
-   test's short list of seeded names (Blue Ball Pen, Stationery, General Store, Red Notebook) and the
-   flow's own typed values. A renamed label then fails here, not first on a phone.
-7. Every `${NAME}` a flow uses (but `output.*`) is one `scripts/e2e-flows.mjs` passes.
-8. `setAirplaneMode` appears only in flows tagged `android`, and each such flow turns it off again.
-
-Mutation checks: rename a testID, a label and a subflow, and drop a tag or the airplane-mode reset.
-Each must fail the static check.
+1. Every `*.yaml` file under `maestro/` parses, as all its documents (`parseAllDocuments`).
+2. Every flow but `config.yaml` names `appId: pk.bdh.app`, the app's id in `app.config.ts`.
+3. **Tags:**
+   - every top-level flow has tags, from the known set (`smoke`, `smoke-dev`, `stack`, `writes`, `cities`, `offline`);
+   - subflows have none.
+4. Every `runFlow` and `runScript` file exists, relative to the file that names it. The check also follows inline `commands` and the hooks.
+5. **`id:` selectors:**
+   - Every one is a `testID` the app's source gives (not `__tests__`): a written-out string, any string inside a `testID={…}` expression, or a template whose `${…}` parts stand for any text.
+   - `tab-…` ids must name a tab of `TabBar.tsx`.
+   - A pattern id is checked the same way, as a regular expression.
+6. **Texts:**
+   - Every text a flow looks for, taps or waits for is checked: in `tapOn`, `assertVisible`, `assertNotVisible`, `extendedWaitUntil`, `scrollUntilVisible` and `when.visible`.
+   - Each is compiled as Maestro does, a regular expression for the whole text. It must match a string of the app's source, of `openapi/openapi.yaml`, of the seeded names in the test, or of the flow's own typed values.
+   - A source template counts as a pattern itself (its `${…}` parts stand for any text), so "Cart, 2 items" matches `` `${tab.label}, ${cartCount} items` ``.
+7. Every upper-case `${NAME}` in a flow is in `maestro/flow-env.json` (`output.*` and JavaScript names aside).
+8. `setAirplaneMode: enabled` appears only in flows tagged `offline`, and each of them runs `subflows/online.yaml` in `onFlowComplete`.
 
 ## Docs
 
@@ -113,8 +144,35 @@ Each must fail the static check.
   - the flow table: flow, what it checks, tags, and the "not run" status with the reason;
   - how to run it, in order: the stack, a build with the API address, pairing, then `npm run e2e:flows`;
   - the flows still to write.
-- **`docs/YOU_MUST_DO.md`:** running the flows on a phone (owner's step).
+- **`docs/YOU_MUST_DO.md`:** running the flows on a phone (owner's step), in order: the stack, `npm run api:lan`, `npm run lan:env`, Metro, pairing, `npm run e2e:flows -- --dev`.
 - **`AUTOPILOT_STATE`:** A8c merged (#16, `acd03c4`), then A9 after the merge.
+
+## Plan review
+
+An independent read-only review found 6 must-fix, 8 should-fix and 6 nits; all are folded in above.
+
+- **Must-fix:**
+  - airplane mode cuts Wireless debugging and Metro: the offline flows get their own tag, left out by default;
+  - the push explainer covers the confirmation: dismissed when it shows;
+  - the offline Place order had no testID;
+  - the register fields are ambiguous: testIDs;
+  - airplane mode could stay on after a failure: `onFlowComplete` and the start subflow;
+  - with no reset, a flow could place an order on a real server: `writes` flows need the reset.
+- **Should-fix:**
+  - how a phone reaches the stack (`api:lan`, `lan:env`, `--dev`);
+  - the reset from the computer, not from a flow's script;
+  - scrolling to items lower down;
+  - selectors that are ambiguous, nested or regex characters;
+  - the static check's design (all documents, template patterns, the API's words, identifiers, relative paths, fixture tests);
+  - tags read by the runner;
+  - the COD delivery and a logged-in order with My orders added;
+  - `clearKeychain` on iOS.
+- **Nits:**
+  - the dialogs;
+  - `hideKeyboard` before buttons;
+  - a long wait after reconnecting;
+  - a development build's cold start;
+  - no "+" in the email.
 
 ## Tests and checks
 

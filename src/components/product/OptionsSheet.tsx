@@ -61,7 +61,7 @@ function OptionsContent({ request, onAdded }: { request: OptionsRequest; onAdded
         </View>
       </View>
       {fresh.isError && !loaded ? (
-        <Notice tone="error">
+        <Notice tone="error" announce={userMessage(fresh.error, LOAD_OPTIONS)}>
           {userMessage(fresh.error, LOAD_OPTIONS)}
           <Button label="Try again" tone="text" onPress={() => void fresh.refetch()} />
         </Notice>

@@ -26,7 +26,11 @@ function Notices({ error, success }: { error: string; success: string }) {
   return (
     <>
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {success ? <Notice tone="success">{success}</Notice> : null}
+      {success ? (
+        <Notice tone="success" announce>
+          {success}
+        </Notice>
+      ) : null}
     </>
   );
 }

@@ -7,6 +7,7 @@ import { forwardRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ChevronDownIcon } from '@/components/ink/icons';
+import { AlertText } from '@/components/ui/AlertText';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Sheet, type SheetHandle } from '@/components/ui/Sheet';
@@ -169,13 +170,8 @@ export const FiltersSheet = forwardRef<SheetHandle, FiltersSheetProps>(function 
         />
         <Button label="Apply" tone="navy" onPress={apply} />
       </View>
-      {problem ? (
-        <Text style={styles.problem} accessibilityRole="alert">
-          {problem}
-        </Text>
-      ) : (
-        <Text style={[type.small, styles.muted]}>{PRICE_HINT}</Text>
-      )}
+      <AlertText style={styles.problem}>{problem}</AlertText>
+      {problem ? null : <Text style={[type.small, styles.muted]}>{PRICE_HINT}</Text>}
       {priced ? (
         <Button
           label="Clear price"

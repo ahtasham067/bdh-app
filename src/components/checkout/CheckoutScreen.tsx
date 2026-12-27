@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { joinSpoken } from '@/a11y/announce';
 import { fetchQuote, removeAddress, saveAddress, setAddressCity, type CartQuote, type OrderBody, type SavedAddress } from '@/api/checkout';
 import { errorList, serverMessage, userMessage } from '@/api/errors';
 import { useOrdering, useSettings } from '@/api/queries';
@@ -361,7 +362,7 @@ export function CheckoutScreen() {
       <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {update.required ? <Notice tone="warning">{update.message ? `${UPDATE_TO_ORDER} ${update.message}` : UPDATE_TO_ORDER}</Notice> : null}
         {error ? (
-          <Notice tone="error">
+          <Notice tone="error" announce={joinSpoken([error, ...problems])}>
             <Text style={styles.noticeText}>{error}</Text>
             {problems.map((problem) => (
               <Text key={problem} style={styles.noticeText}>
@@ -521,7 +522,9 @@ export function CheckoutScreen() {
           </>
         ) : unconfirmed && attempt ? (
           <>
-            <Notice tone="warning">{UNCONFIRMED_MESSAGE}</Notice>
+            <Notice tone="warning" announce>
+              {UNCONFIRMED_MESSAGE}
+            </Notice>
             {/* Try again sends the order as it was. It may already exist: a customer can check My orders; a
                 guest has no order list here, so changing it means asking the shop. */}
             {customer ? (

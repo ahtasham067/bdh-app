@@ -7,6 +7,7 @@ import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useAnnouncement } from '@/a11y/useAnnouncement';
 import { SearchIcon } from '@/components/ink/icons';
 import { Sheet, type SheetHandle } from '@/components/ui/Sheet';
 import { targetSlop } from '@/components/ui/target';
@@ -45,6 +46,7 @@ export function CityPicker({
 }) {
   const sheet = useRef<SheetHandle>(null);
   const [query, setQuery] = useState('');
+  useAnnouncement(error);
   const shown = matchCities(cities, query);
   const choose = (city: string) => {
     onChange(city);
@@ -69,7 +71,7 @@ export function CityPicker({
         <ChevronDown size={18} color={colors.navy} strokeWidth={2} />
       </Pressable>
       {error ? (
-        <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+        <Text style={styles.error} accessibilityRole="alert">
           {error}
         </Text>
       ) : null}

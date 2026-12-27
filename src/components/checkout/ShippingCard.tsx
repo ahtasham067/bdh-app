@@ -10,6 +10,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { MAX_SAVED_ADDRESSES, type SavedAddress } from '@/api/checkout';
 import { loginHref } from '@/auth/redirect';
 import { CityPicker } from '@/components/checkout/CityPicker';
+import { AlertText } from '@/components/ui/AlertText';
 import { savedAddressLine } from '@/components/checkout/DeliveryChoice';
 import { Checkbox, RadioCard } from '@/components/ui/Choice';
 import { IconButton } from '@/components/ui/IconButton';
@@ -178,7 +179,7 @@ export function DeliveryFields({
       {customer && savedId === null ? (
         <>
           <Checkbox label="Save this address to my account" checked={saveThis} onChange={onSaveThis} />
-          {saveThis && full ? <Text style={styles.error}>{SAVE_LIMIT_MESSAGE}</Text> : null}
+          <AlertText style={styles.error}>{saveThis && full ? SAVE_LIMIT_MESSAGE : null}</AlertText>
           {saveThis && !full ? <TextField label="Name it" hint="Like Home or Office" value={label} onChangeText={onLabel} maxLength={40} /> : null}
         </>
       ) : null}

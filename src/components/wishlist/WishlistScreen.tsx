@@ -111,7 +111,7 @@ export function WishlistScreen() {
           </Notice>
         ) : null}
         {live.isError && online ? (
-          <Notice tone="error">
+          <Notice tone="error" announce={userMessage(live.error, LOAD_WISHLIST)}>
             <Text>
               {`${userMessage(live.error, LOAD_WISHLIST)} `}
               <Text style={styles.link} accessibilityRole="button" onPress={() => void live.refetch()}>

@@ -190,7 +190,7 @@ export function CartScreen() {
           </Notice>
         ) : null}
         {quoteQuery.isError && online ? (
-          <Notice tone="error">
+          <Notice tone="error" announce={userMessage(quoteQuery.error, CHECK_CART)}>
             <Text style={styles.noticeText}>
               {`${userMessage(quoteQuery.error, CHECK_CART)} `}
               <Text style={styles.link} accessibilityRole="button" onPress={() => void quoteQuery.refetch()}>

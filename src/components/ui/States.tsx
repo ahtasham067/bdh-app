@@ -7,6 +7,7 @@ import WifiOff from 'lucide-react-native/icons/wifi-off';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { useAnnouncement } from '@/a11y/useAnnouncement';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { useOnline } from '@/offline/network';
@@ -53,9 +54,10 @@ export const NOT_SAVED = 'This list isn’t saved for offline use.';
  */
 export function OfflineFormNote() {
   const online = useOnline();
+  useAnnouncement(online ? null : OFFLINE_NOTHING);
   if (online) return null;
   return (
-    <View style={styles.offlineNote} testID="offline-form-note" accessibilityLiveRegion="polite">
+    <View style={styles.offlineNote} testID="offline-form-note">
       <WifiOff size={18} color={colors.navy} strokeWidth={2} />
       <Text style={[type.small, styles.offlineText]}>{OFFLINE_NOTHING}</Text>
     </View>

@@ -60,24 +60,10 @@ require('@shopify/flash-list/jestSetup');
 // Gesture Handler's test setup (its gestures do nothing under Jest).
 require('react-native-gesture-handler/jestSetup');
 
-// Reanimated, as far as the app uses it (the large view's zoom): values and styles apply at once.
-jest.mock('react-native-reanimated', () => {
-  const { View } = require('react-native');
-  const createAnimatedComponent = (component: unknown) => component;
-  return {
-    __esModule: true,
-    default: { View, createAnimatedComponent },
-    createAnimatedComponent,
-    isSharedValue: () => false,
-    useEvent: () => () => {},
-    useHandler: () => ({ context: {}, doDependenciesDiffer: false, useWeb: true }),
-    useComposedEventHandler: () => () => {},
-    useSharedValue: (value: unknown) => ({ value }),
-    useAnimatedStyle: (style: () => object) => style(),
-    withTiming: (value: unknown) => value,
-    useReducedMotion: () => false,
-  };
-});
+// Reanimated, as far as the app uses it (src/test/reanimated.ts), also as the package's own mock, which
+// expo-router's renderRouter loads in its place.
+jest.mock('react-native-reanimated', () => require('./src/test/reanimated'));
+jest.mock('react-native-reanimated/mock', () => require('./src/test/reanimated'));
 
 // expo's uuid.v4 calls the platform's generator (globalThis.expo.uuidv4): Node's under Jest.
 {

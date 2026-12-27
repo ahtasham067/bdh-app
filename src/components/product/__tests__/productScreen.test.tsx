@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/react-native';
 import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Pressable, Share, StyleSheet, Text } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { NetworkError } from '@/api/errors';
 import { queryKeys } from '@/api/queries';
@@ -230,6 +231,30 @@ test('the large copy of a picture the pager never drew fails: the placeholder th
   expect(photosIn('gallery-picture-4')).toHaveLength(1);
   expect(screen.getByTestId('gallery-zoom-hint')).toBeOnTheScreen();
   expect(Sentry.captureException).not.toHaveBeenCalled();
+});
+
+// TEST_PLAN "Pictures: accessibility": with Reduce Motion the pictures change without sliding.
+describe('Reduce Motion', () => {
+  afterEach(() => jest.mocked(useReducedMotion).mockReturnValue(false));
+
+  test('off: the pager slides and settles at the normal speed', async () => {
+    await renderGallery();
+    expect(screen.getByTestId('gallery-pager').props.decelerationRate).toBe('normal');
+  });
+
+  test('on: the pager stops at once; the large view swaps its one picture without sliding', async () => {
+    jest.mocked(useReducedMotion).mockReturnValue(true);
+    await renderGallery();
+    expect(screen.getByTestId('gallery-pager').props.decelerationRate).toBe('fast');
+    await userEvent.press(screen.getByRole('imagebutton', { name: 'Pencil, image 1 of 5' }));
+    // No pager in the large view (nothing that scrolls): Next puts the next picture in place at once.
+    expect(nodesWithin('gallery-large', (node) => node.type === 'RCTScrollView')).toHaveLength(0);
+    expect(photosIn('gallery-large').map((photo) => JSON.stringify(photo.props.source))).toEqual([expect.stringContaining('p1.jpg')]);
+    await userEvent.press(screen.getByRole('button', { name: 'Next image' }));
+    expect(photosIn('gallery-large').map((photo) => JSON.stringify(photo.props.source))).toEqual([expect.stringContaining('p2.jpg')]);
+    await userEvent.press(screen.getByRole('button', { name: 'Previous image' }));
+    expect(photosIn('gallery-large').map((photo) => JSON.stringify(photo.props.source))).toEqual([expect.stringContaining('p1.jpg')]);
+  });
 });
 
 function OpenButton({ onAdded }: { onAdded: () => void }) {

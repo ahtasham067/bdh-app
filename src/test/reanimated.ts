@@ -13,7 +13,8 @@ export const useComposedEventHandler = () => () => {};
 export const useSharedValue = (value: unknown) => ({ value });
 export const useAnimatedStyle = (style: () => object) => style();
 export const withTiming = (value: unknown) => value;
-export const useReducedMotion = () => false;
+/** The system's Reduce Motion: off unless a test turns it on (`jest.mocked(useReducedMotion).mockReturnValue(true)`). */
+export const useReducedMotion = jest.fn(() => false);
 
 const Animated = { View, createAnimatedComponent };
 export default Animated;

@@ -85,6 +85,7 @@ export function RegisterScreen() {
         autoComplete="name"
         textContentType="name"
         error={fieldErrors.name}
+        testID="register-name"
       />
       <TextField
         label="Email address"
@@ -97,6 +98,7 @@ export function RegisterScreen() {
         keyboardType="email-address"
         textContentType="emailAddress"
         error={fieldErrors.email}
+        testID="register-email"
       />
       <TextField
         label="Phone number"
@@ -107,6 +109,7 @@ export function RegisterScreen() {
         keyboardType="phone-pad"
         textContentType="telephoneNumber"
         error={fieldErrors.phone}
+        testID="register-phone"
       />
       <TextField
         label="Address"
@@ -117,6 +120,7 @@ export function RegisterScreen() {
         textContentType="fullStreetAddress"
         multiline
         error={fieldErrors.address}
+        testID="register-address"
       />
       <PasswordField
         label="Password"
@@ -127,6 +131,7 @@ export function RegisterScreen() {
         textContentType="newPassword"
         hint="At least 8 characters"
         error={fieldErrors.password}
+        testID="register-password"
       />
       <PasswordField
         label="Confirm password"
@@ -135,9 +140,19 @@ export function RegisterScreen() {
         placeholder="••••••••"
         autoComplete="new-password"
         textContentType="newPassword"
+        testID="register-confirm"
       />
       <OfflineFormNote />
-      <Button label={busy ? 'Creating account...' : 'Create account'} tone="navy" size="lg" block busy={busy} disabled={!ready} onPress={() => void submit()} />
+      <Button
+        label={busy ? 'Creating account...' : 'Create account'}
+        tone="navy"
+        size="lg"
+        block
+        busy={busy}
+        disabled={!ready}
+        onPress={() => void submit()}
+        testID="register-submit"
+      />
       <FormQuestion question="Already have an account?" link="Log in" onPress={() => router.dismissTo(withRedirect('/login', redirect))} />
     </AuthScreen>
   );

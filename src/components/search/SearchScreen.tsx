@@ -183,7 +183,7 @@ export function SearchScreen() {
           title="Search"
           below={
             <View style={styles.below}>
-              <SearchField ref={field} value={text} onChangeText={setText} onSubmit={submit} />
+              <SearchField ref={field} value={text} onChangeText={setText} onSubmit={submit} testID="search-field" />
               <View style={styles.scopeRow}>
                 <Text style={[type.small, styles.soft]}>Search in</Text>
                 <Pressable

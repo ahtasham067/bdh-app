@@ -76,7 +76,16 @@ export function LoginScreen() {
         testID="login-password"
       />
       <OfflineFormNote />
-      <Button label={busy ? 'Logging in...' : 'Log in'} tone="navy" size="lg" block busy={busy} disabled={!ready} onPress={() => void submit()} />
+      <Button
+        label={busy ? 'Logging in...' : 'Log in'}
+        tone="navy"
+        size="lg"
+        block
+        busy={busy}
+        disabled={!ready}
+        onPress={() => void submit()}
+        testID="login-submit"
+      />
       <FormLink label="Forgot password?" onPress={() => router.push('/forgot-password')} />
       <FormQuestion question="Don't have an account?" link="Register" onPress={() => router.push(withRedirect('/register', redirect))} />
     </AuthScreen>

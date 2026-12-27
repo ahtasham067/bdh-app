@@ -516,7 +516,7 @@ export function CheckoutScreen() {
                   void citiesQuery.refetch();
                 }}
               />
-              <Button label="Place order" size="lg" disabled style={styles.grow} />
+              <Button label="Place order" size="lg" disabled style={styles.grow} testID="place-order" />
             </View>
             <Agreement />
           </>

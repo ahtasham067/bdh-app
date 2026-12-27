@@ -155,3 +155,45 @@ element: <label>`, and `data.path[].label`. The label is the `sentry-label`, the
     - the manual check (line 539) adds: touch your name and address on Order and Account, then read the
       touch breadcrumbs.
   - **YOU_MUST_DO.md:43:** the policy item is done.
+
+## As built
+
+- `src/observability/sentry.ts`:
+  - `scrubTransaction` as `beforeSendTransaction` (the transaction's name, its spans' descriptions and data,
+    and what it shares with an error);
+  - `scrubShared` for what errors and transactions have in common, with the `trace` context's `data`
+    scrubbed;
+  - `scrubUrl` masks push tokens, and `scrubValue` drops `http.query` and `http.fragment` and cleans `url`,
+    `http.url` and `url.full`;
+  - touch and rage-tap breadcrumbs keep only the components' names and files (and a rage tap's count and
+    route);
+  - `tracesSampler: tracesSamplerFor(Math.random() < TRACED_USE_RATE)`, one decision per launch, and
+    `tracePropagationTargets: []`;
+  - `wrapRoot` passes `touchEventBoundaryProps: { extractTextFromChildren: false }`;
+  - `setReportedCustomer` is gone.
+- Tests:
+  - `sentry.test.ts`: push tokens in URLs, network breadcrumbs' query keys, touches, rage taps, the trace
+    context, and a transaction with fetch spans for a search, a push token and a guest fragment;
+  - the new `sentryInit.test.ts`: the options `initSentry` passes, the wrap options, and a source scan
+    that fails on any `setUser(` or `initialScope` in `app/` or `src/`.
+- Docs:
+  - `docs/release/PRIVACY_ANSWERS.md` follows the live policy;
+  - `docs/YOU_MUST_DO.md` §1 makes the Sentry settings come before the DSN, and §3 holds the Pixel decision;
+  - README (the M6 gaps, the release checklist, the device targets), `STORE_LISTING.md` and
+    `RELEASE_PLAN.md` no longer say the Meta decision is open.
+
+## Run (A9b)
+
+- `npm run lint`, `format:check`, `typecheck`, `api:check` ("src/api/schema.d.ts matches
+  openapi/openapi.yaml") and `shared:check` ("60 vendored files match their source"): pass.
+- `npm test`: 86 suites, 925 tests, pass.
+- Mutation check, 8 mutations, all caught:
+  - no `beforeSendTransaction`;
+  - `scrubUrl` keeping push tokens;
+  - touch labels kept;
+  - per-trace sampling (`tracesSampleRate`);
+  - query keys kept;
+  - text extraction on;
+  - the trace context's data unscrubbed;
+  - span data unscrubbed.
+- Not run: nothing is sent to Sentry here (no DSN, no device).

@@ -51,7 +51,7 @@ Only facts the app and the shop really have are written here. Change any of them
 
 Before pasting:
 
-- Replace "no tracking" only if the decision in [PRIVACY_ANSWERS.md](PRIVACY_ANSWERS.md#the-decision-before-any-form-meta-and-app-orders) stays as it is today. Today, orders placed in the app reach Meta.
+- "No tracking" holds: since 28 December 2026 the website sends Meta nothing for orders placed in the app ([PRIVACY_ANSWERS.md](PRIVACY_ANSWERS.md#meta-and-app-orders-decided-and-done)).
 - Say "online payment" only once the app offers it. Today the app offers cash on delivery only (`src/api/checkout.ts` `paymentMethod: 'cod'`).
 
 ## iOS keywords (100 characters, commas, no spaces after them)

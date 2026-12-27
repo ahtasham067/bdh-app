@@ -13,7 +13,7 @@ The details are elsewhere, kept current:
 1. Apple Developer Program (the Team ID), then an APNs key uploaded to EAS (`npx eas-cli@latest credentials`).
 2. Google Play: finish the identity and phone verifications, then create the app `pk.bdh.app`.
 3. Firebase project with the Android app `pk.bdh.app`; its `google-services.json` as the EAS file variable `GOOGLE_SERVICES_JSON`; the FCM v1 key through `npx eas-cli@latest credentials`.
-4. Sentry project `bdh-app`: `EXPO_PUBLIC_SENTRY_DSN`, and `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` (secret) in EAS.
+4. Sentry project `bdh-app`. **First**, in its Settings → Security & Privacy, turn on the four settings of the spec's [YOU_MUST_DO.md](spec/YOU_MUST_DO.md) § 6: Data Scrubber, Use Default Scrubbers, **Prevent Storing of IP Addresses**, and the Additional Sensitive Fields. The website's privacy policy says Sentry is set not to store the app's IP addresses, and native crashes reach Sentry without the app's own scrubbing. Only then put `EXPO_PUBLIC_SENTRY_DSN`, and `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` (secret), in EAS.
 5. The website: `EXPO_ACCESS_TOKEN` in Vercel Production, so order updates are really pushed.
 
 ## 2. Addresses
@@ -40,7 +40,8 @@ One deployment means one outage. When Vercel or the website is down, `api.<domai
 ## 3. The website's own loose ends
 
 - The deploy workflow's email (`scripts/ci/notify.ts email`) fails with **Resend HTTP 403** on every deploy, seen since at least 11 December 2026. The deploys themselves succeed; only the email is lost. In Resend, verify the sending domain of the repository variable `NOTIFY_EMAIL_FROM`, or check that the secret `RESEND_API_KEY` may send from it. While Resend is in test mode, it only sends to the account's own address.
-- The website's privacy policy still has to say two things (docs/APP/YOU_MUST_DO.md, "Privacy policy URL"): crash reports (Sentry, scrubbed), and that the app itself does no tracking. The autopilot adds them in a website change (docs/AUTOPILOT_STATE.md); read the new wording on the live page before filling in the store forms.
+- The website's privacy policy covers the app since 28 December 2026 (website PR #39): crash reports (Sentry, scrubbed), that the app's orders aren't reported to Meta, and that the app has no ads, advertising ID or analytics. Read the live page before filling in the store forms ([docs/release/PRIVACY_ANSWERS.md](release/PRIVACY_ANSWERS.md)).
+- **A decision for you:** website pages the app opens in the phone's browser (help, order tracking, the policy, terms, returns, FAQ) are the website, so its Meta Pixel runs there, and the policy says so. Keep that (recommended: they open in the phone's browser, outside the app, and the store forms describe the app), or ask for a website change that leaves the Pixel out of pages opened from the app.
 
 ## 4. Before the first store build
 

@@ -12,7 +12,7 @@ Every step below is yours to run: builds, submissions, updates and store console
    - Sentry.
 2. **The production site address** (`NEXT_PUBLIC_SITE_URL`). Everything below that says `<site>` needs it.
 3. **The test backend for preview builds** (below).
-4. **The Meta decision** in [PRIVACY_ANSWERS.md](PRIVACY_ANSWERS.md#the-decision-before-any-form-meta-and-app-orders). If you take the recommended route, deploy the website change first.
+4. **The Meta decision:** done. The website sends Meta nothing for the app's orders since 28 December 2026 ([PRIVACY_ANSWERS.md](PRIVACY_ANSWERS.md#meta-and-app-orders-decided-and-done)). Still yours: whether website pages the app opens keep the website's Meta Pixel ([YOU_MUST_DO.md](../YOU_MUST_DO.md) §3).
 5. **EAS environment variables** (expo.dev → the project → Environment variables, or the commands below). Names only here; you type the values. Never paste a key into a chat.
 
    ```bash

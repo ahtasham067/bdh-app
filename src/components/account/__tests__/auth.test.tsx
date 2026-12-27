@@ -525,6 +525,17 @@ describe('what VoiceOver and TalkBack are told', () => {
     expect(said()).toEqual(['Email has already been taken. Password is too short (minimum is 8 characters).']);
   });
 
+  test('Register: one refusal, on top (closed with a stop) and under its field (without): said once', async () => {
+    serveApi({ 'POST /api/auth/user-register': reply(422, { errors: ['Email has already been taken'] }) });
+    await renderWithProviders(<RegisterScreen />);
+    await fillRegister('password123');
+    await press('Create account');
+    await screen.findByText('Email has already been taken');
+    await settleAnnouncements();
+    expect(said()).toHaveLength(1);
+    expect(said()[0]).toMatch(/^Email has already been taken\.?$/);
+  });
+
   test('Forgot password: the server’s answer is said', async () => {
     serveApi({ 'POST /api/auth/forgot-password': { message: 'If an account exists with that email, a reset link has been sent.' } });
     await renderWithProviders(<ForgotPasswordScreen />);

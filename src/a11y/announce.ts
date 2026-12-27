@@ -26,7 +26,12 @@ let generation = 0;
 
 const CLOSED = /[.!?…:;]["”’)]?$/;
 
-const bare = (sentence: string) => sentence.trim().replace(/[.!?…:;]+["”’)]?$/, '');
+/** A sentence without its closing stop, for comparing: "Email has already been taken." is "email has already been taken". */
+const bare = (sentence: string) =>
+  sentence
+    .trim()
+    .replace(/[.!?…:;]+["”’)]?$/, '')
+    .toLowerCase();
 const sentencesOf = (message: string) =>
   message
     .replace(/([.!?…])\s+/g, '$1\n')
@@ -35,11 +40,15 @@ const sentencesOf = (message: string) =>
 
 /**
  * The messages as one announcement: each once, in order, each but the last closed with a full stop.
- * A message that is already a whole sentence of another one is left out (a form's notice that lists
- * the errors also shown under their fields).
+ * The same words with or without a closing stop are one message, said as first given. A message that
+ * is already a whole sentence of another one is left out (a form's notice that lists the errors also
+ * shown under their fields).
  */
 export function joinSpoken(messages: readonly string[]): string {
-  const unique = [...new Set(messages.map((message) => message.trim()).filter(Boolean))];
+  const unique: string[] = [];
+  for (const message of messages.map((entry) => entry.trim()).filter(Boolean)) {
+    if (!unique.some((kept) => bare(kept) === bare(message))) unique.push(message);
+  }
   const kept = unique.filter(
     (message) => !unique.some((other) => other !== message && sentencesOf(other).length > 1 && sentencesOf(other).includes(bare(message))),
   );

@@ -19,6 +19,11 @@ describe('joinSpoken', () => {
     );
   });
 
+  test('the same words with or without a stop, or in another case, are said once, as first given', () => {
+    expect(joinSpoken(['Email has already been taken.', 'Email has already been taken'])).toBe('Email has already been taken.');
+    expect(joinSpoken(['Enter a price', 'enter a price.', 'Enter a price!'])).toBe('Enter a price');
+  });
+
   test('a message that is a whole sentence of another is left out; a part of a sentence is not', () => {
     expect(
       joinSpoken([

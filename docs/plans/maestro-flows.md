@@ -104,7 +104,7 @@ Each is listed in the README's flow table as "to write".
 
   The docs don't say where Maestro's scripts run, so no flow posts to the computer itself.
 
-- **Variables:** the names flows use are listed once, in `maestro/flow-env.json`, read by the runner and
+- **Variables:** the names flows use are listed once, in `maestro/stack.json` ("env", beside the test cities), read by the runner and
   the static check. The runner always passes each one (empty when unused). A flow tests an optional one
   as `typeof METRO_URL === 'string' && METRO_URL.length > 0`, safe when Maestro is run directly.
 - **Unique account details** come from `evalScript`: `${output.stamp = String(Date.now()).slice(-7)}`, giving a phone `0300${stamp}` and an email `maestro${stamp}@example.com`.
@@ -135,7 +135,7 @@ renamed testID, a label or a subflow, a missing tag, airplane mode left on) stay
    - Every text a flow looks for, taps or waits for is checked: in `tapOn`, `assertVisible`, `assertNotVisible`, `extendedWaitUntil`, `scrollUntilVisible` and `when.visible`.
    - Each is compiled as Maestro does, a regular expression for the whole text. It must match a string of the app's source, of `openapi/openapi.yaml`, of the seeded names in the test, or of the flow's own typed values.
    - A source template counts as a pattern itself (its `${…}` parts stand for any text), so "Cart, 2 items" matches `` `${tab.label}, ${cartCount} items` ``.
-7. Every upper-case `${NAME}` in a flow is in `maestro/flow-env.json` (`output.*` and JavaScript names aside).
+7. Every upper-case `${NAME}` in a flow is in `maestro/stack.json` "env" (`output.*` and JavaScript names aside).
 8. `setAirplaneMode: enabled` appears only in flows tagged `offline`, and each of them runs `subflows/online.yaml` in `onFlowComplete`.
 
 ## Docs
@@ -174,8 +174,56 @@ An independent read-only review found 6 must-fix, 8 should-fix and 6 nits; all a
   - a development build's cold start;
   - no "+" in the email.
 
+## As built
+
+- **Flows:** the nine of the table, plus four subflows besides `start.yaml`:
+  - `metro.yaml`: Metro's link on a development build;
+  - `relaunch.yaml`: stopped and opened, data kept;
+  - `dialogs.yaml`;
+  - `online.yaml`;
+  - `cart-blue-ball-pen.yaml`: the product's link, Add to cart, the Cart tab, Proceed enabled.
+- **`maestro/stack.json`** holds the variables (`METRO_URL`) and the two test cities.
+- **The delivery flow checks the charge:** `₨250`, the stack's flat charge to the test cities, as `formatCurrency` writes it.
+- **App changes:**
+  - testIDs for Create account (`register-*`, `register-submit`), Log in's button (`login-submit`), the checkout's fields (`checkout-name`, `-email`, `-phone`, `-address`) and Search's field (`search-field`);
+  - `place-order` on the offline button.
+- **Undo isn't tapped in a flow.** It is a link inside the notice's sentence, which Android doesn't give as its own element. Jest covers it.
+- **The checker** (`src/test/maestro.ts`) reads the app's source with TypeScript's parser.
+  - A template counts as a pattern only when it has 3 letters of its own and starts or ends with text. `${a} and ${b}` matched nearly every sentence at first.
+  - A typed value that is only a variable is no pattern. `${output.email}` matched everything at first.
+  - Both were found by the mutation run.
+- **Its limit:** a text is checked against the whole app, not the screen the flow is on.
+- **The runner** was run against a fake `maestro` and a fake control server, and did the following:
+  - reset before each flow;
+  - cities only for `checkout-delivery`, cleared for the others and at the end;
+  - offline flows only with `--offline`;
+  - `--no-reset` leaves out the flows that change data and refuses one named;
+  - unknown options, a missing control server and a missing Maestro each stop it with a message;
+  - it exits 1 when a flow fails.
+
 ## Tests and checks
 
 - lint, format check, typecheck, Jest (with the new static check), `api:check` and `shared:check`.
 - The mutation checks above.
 - Maestro itself: **not run** (no device). The README says so.
+
+**Run (A9):**
+
+- lint, format check, typecheck, `api:check` and `shared:check` all pass.
+- Jest: 85 suites, 913 tests, 0 console warnings or errors.
+- **Mutations** on the real flows and source: 17 run, 13 caught.
+  - **Caught:**
+    - a renamed testID (register, checkout phone);
+    - a renamed tab;
+    - Order confirmed!, the offline message, the wishlist count and Copy link;
+    - a missing tag, subflow or `onFlowComplete`;
+    - a wrong app id;
+    - an unknown variable;
+    - airplane mode turned on in a subflow.
+  - **The 4 missed** are texts the app shows elsewhere too:
+    - the stepper's "One more …";
+    - a second Continue shopping;
+    - three "Order #…" labels;
+    - "Product not found" in the API's description.
+  - Each mutation of the static check also has a fixture test.
+- Maestro: **not run** (no device or emulator).

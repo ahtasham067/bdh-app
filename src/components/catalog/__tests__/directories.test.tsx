@@ -1,7 +1,10 @@
+import { onlineManager } from '@tanstack/react-query';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import { renderWithProviders, serveApi } from '@/test/render';
+import { queryKeys } from '@/api/queries';
+import { OFFLINE_NOTHING } from '@/components/ui/States';
+import { renderWithProviders, reply, serveApi, testQueryClient } from '@/test/render';
 import { colors } from '@/theme/tokens';
 
 import CategoriesScreen from '../../../../app/(tabs)/(categories)/categories/index';
@@ -20,6 +23,7 @@ const brand = (id: number, productCount = 3) => ({
 });
 
 beforeEach(() => router.push.mockReset());
+afterEach(() => act(async () => onlineManager.setOnline(true)));
 
 test('categories: a tile per category opens its list; Browse all products', async () => {
   serveApi({
@@ -111,4 +115,83 @@ test("brands: the website's lead, shown while the brands load too", async () => 
   await act(async () => answer());
   expect(await screen.findByText('Brand 001')).toBeOnTheScreen();
   expect(screen.getByText(lead)).toBeOnTheScreen();
+});
+
+// TEST_PLAN "Screen states" and SCREENS_AND_FLOWS Brands and Categories "States".
+describe('the directories while loading, failing and offline', () => {
+  const directories = [
+    {
+      name: 'categories',
+      Screen: CategoriesScreen,
+      path: '/api/categories',
+      list: [{ id: 1, name: 'Stationery' }],
+      key: queryKeys.categories(),
+      loading: 'categories-loading',
+      shown: 'Stationery',
+      action: 'load the categories',
+    },
+    {
+      name: 'brands',
+      Screen: BrandsScreen,
+      path: '/api/brands',
+      list: [brand(1)],
+      key: queryKeys.brands(),
+      loading: 'brands-loading',
+      shown: /^Brand 001/,
+      action: 'load the brands',
+    },
+  ];
+  const asked = (urls: URL[], path: string) => urls.filter((url) => url.pathname === path).length;
+
+  test.each(directories)('$name: the skeleton while the answer is on its way, then the list', async ({ Screen, path, list, loading, shown }) => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    serveApi({
+      [path]: async () => {
+        await held;
+        return list;
+      },
+    });
+    try {
+      await renderWithProviders(<Screen />);
+      expect(screen.getByTestId(loading)).toBeOnTheScreen();
+      expect(screen.queryByRole('link', { name: shown })).toBeNull();
+      expect(screen.queryByTestId('load-error')).toBeNull();
+      await act(async () => answer());
+      expect(await screen.findByRole('link', { name: shown })).toBeOnTheScreen();
+      expect(screen.queryByTestId(loading)).toBeNull();
+    } finally {
+      answer();
+    }
+  });
+
+  test.each(directories)("$name: a 500 gives the website's message with Try again, which asks again", async ({ Screen, path, list, shown, action }) => {
+    let calls = 0;
+    const urls = serveApi({ [path]: () => (calls++ === 0 ? reply(500, { error: 'Internal Server Error' }) : list) });
+    await renderWithProviders(<Screen />);
+    expect(await screen.findByText(`Something went wrong on our end while trying to ${action}. Please try again in a moment.`)).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('link', { name: shown })).toBeOnTheScreen();
+    expect(asked(urls, path)).toBe(2);
+  });
+
+  test.each(directories)('$name: offline with nothing saved, the offline words with Try again, and no request', async ({ Screen, path, list }) => {
+    const urls = serveApi({ [path]: list });
+    await act(async () => onlineManager.setOnline(false));
+    await renderWithProviders(<Screen />);
+    expect(await screen.findByText(OFFLINE_NOTHING)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+    expect(asked(urls, path)).toBe(0);
+  });
+
+  test.each(directories)('$name: offline with a saved list, the list', async ({ Screen, path, list, key, shown }) => {
+    const urls = serveApi({ [path]: list });
+    const client = testQueryClient();
+    client.setQueryData(key, list);
+    await act(async () => onlineManager.setOnline(false));
+    await renderWithProviders(<Screen />, client);
+    expect(screen.getByRole('link', { name: shown })).toBeOnTheScreen();
+    expect(screen.queryByText(OFFLINE_NOTHING)).toBeNull();
+    expect(asked(urls, path)).toBe(0);
+  });
 });

@@ -371,7 +371,7 @@ export function ProductList({ page }: { page: ListPage }) {
   let body: React.ReactElement | null = null;
   if (list.isPending && online) {
     body = (
-      <View style={styles.skeletons}>
+      <View style={styles.skeletons} testID="list-loading">
         <SkeletonCard style={styles.cell} />
         <SkeletonCard style={styles.cell} />
       </View>

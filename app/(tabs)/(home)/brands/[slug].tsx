@@ -22,7 +22,9 @@ export default function BrandScreen() {
     <Screen header={<ScreenHeader title="" back />}>
       <View style={styles.box}>
         {brand.isPending && online ? (
-          <SkeletonCard />
+          <View testID="brand-loading">
+            <SkeletonCard />
+          </View>
         ) : !online ? (
           <OfflineNothing onRetry={() => brand.refetch()} />
         ) : (

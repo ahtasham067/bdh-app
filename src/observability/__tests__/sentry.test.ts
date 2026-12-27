@@ -57,55 +57,29 @@ describe('personal data never leaves the phone', () => {
     ).toEqual({ category: 'http', data: { url: 'https://x/api/products', method: 'GET', status_code: 200 } });
   });
 
-  test('a touch keeps the components’ names, never what was on the screen', () => {
-    const touch = scrubBreadcrumb({
+  test('taps and rage taps are never sent: their label is what was on the screen', () => {
+    const touch = {
       category: 'touch',
       type: 'user',
-      level: 'info',
+      level: 'info' as const,
       message: 'Touch event within element: Sara Khan, 1 Mall Road',
-      data: {
-        path: [
-          { name: 'Pressable', label: 'Sara Khan, 1 Mall Road', file: 'OrderView.tsx' },
-          { name: 'AddressCard', element: 'View', label: 'Delivery address' },
-        ],
-      },
-    });
-    expect(touch).toEqual({
-      category: 'touch',
-      type: 'user',
-      level: 'info',
-      message: 'Touch event within element: Pressable (OrderView.tsx)',
-      data: {
-        path: [
-          { name: 'Pressable', file: 'OrderView.tsx' },
-          { name: 'AddressCard', element: 'View' },
-        ],
-      },
-    });
-    expect(scrubBreadcrumb({ category: 'touch', message: 'Touch event within element: Sara Khan', data: {} }).message).toBe(
-      'Touch event within element: an element',
-    );
-  });
-
-  test('a rage tap keeps the count and the route, never the label or its node', () => {
-    const rage = scrubBreadcrumb({
+      data: { path: [{ name: 'Pressable', label: 'Sara Khan, 1 Mall Road', file: 'OrderView.tsx' }] },
+    };
+    const rage = {
       category: 'ui.multiClick',
       type: 'default',
       message: 'Sara Khan',
-      data: {
-        clickCount: 4,
-        metric: true,
-        route: 'orders/[id]',
-        node: { tagName: 'Text', textContent: 'Sara Khan', attributes: { 'aria-label': 'Sara Khan' } },
-        path: [{ name: 'Text', label: 'Sara Khan' }],
-      },
-    });
-    expect(rage).toEqual({
-      category: 'ui.multiClick',
-      type: 'default',
-      message: 'Text',
-      data: { path: [{ name: 'Text' }], clickCount: 4, route: 'orders/[id]' },
-    });
+      data: { clickCount: 4, metric: true, route: 'orders/[id]', node: { textContent: 'Sara Khan' }, path: [{ name: 'Text', label: 'Sara Khan' }] },
+    };
+    expect(scrubBreadcrumb(touch)).toBeNull();
+    expect(scrubBreadcrumb(rage)).toBeNull();
+    // Taps merged into an event (native breadcrumbs too) are left out of it.
+    const event = scrubEvent({ type: undefined, breadcrumbs: [touch, { category: 'navigation', message: 'orders/[id]' }, rage] } as ErrorEvent);
+    expect(event.breadcrumbs).toEqual([{ category: 'navigation', message: 'orders/[id]' }]);
+  });
+
+  test('an address’s email or phone number is masked in a URL’s path', () => {
+    expect(scrubUrl('https://x/api/lookup/ali@example.com/03001234567?x=1')).toBe('https://x/api/lookup/[Filtered]/[Filtered]');
   });
 
   test('the trace context keeps its ids, and its data is scrubbed', () => {
@@ -180,7 +154,7 @@ describe('one case per kind of data', () => {
           data: { a: 1 },
         },
       });
-      expect(crumb.data).toEqual({ url: `https://www.example.com${path}`, method: 'POST', status_code: 422 });
+      expect(crumb?.data).toEqual({ url: `https://www.example.com${path}`, method: 'POST', status_code: 422 });
     },
   );
 
@@ -271,7 +245,7 @@ describe('timing data', () => {
     expect(out.transaction).toBe('orders/[id]');
     expect(out.user).toEqual({ id: 'installation-id' });
     expect(out.contexts).toEqual(transaction().contexts);
-    expect(out.breadcrumbs).toEqual([{ category: 'touch', message: 'Touch event within element: Text', data: { path: [{ name: 'Text' }] } }]);
+    expect(out.breadcrumbs).toEqual([]);
     expect(JSON.stringify(out)).not.toMatch(/sara|abcdefghijklmnop|guest-token|1\.2\.3\.4/i);
   });
 

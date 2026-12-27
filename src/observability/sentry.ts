@@ -1,8 +1,9 @@
 // Crash and error reporting (NON_FUNCTIONAL "Crash and error reporting"): Sentry, on only when the
-// build has a DSN (EXPO_PUBLIC_SENTRY_DSN). No personal data leaves the phone: tokens, names, email
-// addresses, phone numbers, addresses, Authorization headers, request and response bodies, query
-// strings, URL fragments, push tokens and the text of what was touched are removed before an error,
-// a transaction (timing data) or a breadcrumb is sent. A report carries no customer: at most Sentry's
+// build has a DSN (EXPO_PUBLIC_SENTRY_DSN). No personal data leaves the phone: email addresses, phone
+// numbers and tokens wherever they are written, the values under name, address, token and password keys,
+// Authorization headers, request and response bodies, query strings, URL fragments and push tokens are
+// removed before an error, a transaction (timing data) or a breadcrumb is sent, and taps are not recorded
+// at all. Names and addresses written into free text are not detected. A report carries no customer: at most Sentry's
 // own random installation id, which the SDK copies from the native user. The website's privacy policy
 // says so ("Crash reports"), and docs/plans/sentry-privacy.md has the details. Native crashes skip
 // these hooks; Sentry's project settings (docs/spec/YOU_MUST_DO.md § 6) cover them.
@@ -33,11 +34,15 @@ const QUERY_KEYS = new Set(['http.query', 'http.fragment']);
 /** Keys holding a URL: the SDK's breadcrumbs (`url`) and spans (`url`, `http.url`, `url.full`). */
 const URL_KEYS = new Set(['url', 'http.url', 'url.full']);
 
-/** Breadcrumbs of a touch and of a rage tap (`TouchEventBoundary`): their label is what was on the screen. */
+/**
+ * Breadcrumbs of a tap and of a rage tap (`TouchEventBoundary`), never sent: their label is what was on the
+ * screen (an address card shows a name), its accessibility label or its test id, and a record of taps would
+ * be usage data for the store forms (docs/release/PRIVACY_ANSWERS.md).
+ */
 const TOUCH_CATEGORIES = new Set(['touch', 'ui.multiClick']);
 
 /** Contexts the SDK fills about the device and the app (their `name` is the OS's or the device's). */
-const SDK_CONTEXTS = new Set(['app', 'device', 'os', 'runtime', 'culture', 'trace', 'react_native_context', 'expo', 'profile', 'state']);
+const SDK_CONTEXTS = new Set(['app', 'device', 'os', 'runtime', 'culture', 'react_native_context', 'expo', 'profile']);
 
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 // Pakistani numbers as people type them: 03001234567, 0300-1234567, +92 300 1234567, 923001234567.
@@ -58,7 +63,7 @@ export function scrubText(text: string): string {
 
 /** A URL without its query and fragment (`?search=`, `#t=<guest token>`) or a push token in its path. */
 export function scrubUrl(url: string): string {
-  return withoutPushTokens(url.split(/[?#]/)[0]);
+  return scrubText(url.split(/[?#]/)[0]);
 }
 
 /** A copy with sensitive keys filtered, bodies dropped and URLs and strings cleaned, at any depth. */
@@ -78,33 +83,9 @@ export function scrubValue(value: unknown, depth = 0): unknown {
   return out;
 }
 
-/**
- * A touch or a rage tap with what was on the screen left out: the SDK labels it with the touched element's
- * text (an address card shows a name), its accessibility label or its test id. What stays is code: the
- * components' names and files, and for a rage tap the count and the screen's route.
- */
-function withoutTouchLabels(breadcrumb: Breadcrumb): Breadcrumb {
-  const data = breadcrumb.data ?? {};
-  const path = Array.isArray(data.path)
-    ? data.path.map((entry: Record<string, unknown>) =>
-        Object.fromEntries(Object.entries(entry ?? {}).filter(([key, value]) => ['name', 'element', 'file'].includes(key) && typeof value === 'string')),
-      )
-    : [];
-  const root = path[0] as { name?: string; file?: string } | undefined;
-  const where = root?.name ? `${root.name}${root.file ? ` (${root.file})` : ''}` : 'an element';
-  return {
-    ...breadcrumb,
-    message: breadcrumb.category === 'touch' ? `Touch event within element: ${where}` : where,
-    data: {
-      path,
-      ...(typeof data.clickCount === 'number' && { clickCount: data.clickCount }),
-      ...(typeof data.route === 'string' && { route: scrubText(data.route) }),
-    },
-  };
-}
-
-export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
-  if (breadcrumb.category && TOUCH_CATEGORIES.has(breadcrumb.category)) return withoutTouchLabels(breadcrumb);
+/** A breadcrumb scrubbed, or null for a tap, which is never sent. */
+export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
+  if (breadcrumb.category && TOUCH_CATEGORIES.has(breadcrumb.category)) return null;
   const out: Breadcrumb = { ...breadcrumb };
   if (out.message) out.message = scrubText(out.message);
   if (out.data) out.data = scrubValue(out.data) as Breadcrumb['data'];
@@ -130,7 +111,7 @@ function scrubShared<T extends Event>(event: T): T {
       ]),
     ) as Event['contexts'];
   }
-  if (out.breadcrumbs) out.breadcrumbs = out.breadcrumbs.map(scrubBreadcrumb);
+  if (out.breadcrumbs) out.breadcrumbs = out.breadcrumbs.map(scrubBreadcrumb).filter((crumb): crumb is Breadcrumb => crumb !== null);
   return out;
 }
 
@@ -259,9 +240,10 @@ export function sendTestError(): string | undefined {
 }
 
 /**
- * The root component, wrapped for Sentry's error boundary and app-start span only when Sentry is on. Its
- * touch breadcrumbs never read the touched element's text (scrubBreadcrumb drops any other label too).
+ * The root component, wrapped for Sentry's error boundary and app-start span only when Sentry is on. Taps
+ * are never sent (scrubBreadcrumb); the boundary doesn't even read the touched element's text, nor look
+ * for rage taps.
  */
 export function wrapRoot<P extends Record<string, unknown>>(component: React.ComponentType<P>): React.ComponentType<P> {
-  return enabled ? Sentry.wrap(component, { touchEventBoundaryProps: { extractTextFromChildren: false } }) : component;
+  return enabled ? Sentry.wrap(component, { touchEventBoundaryProps: { extractTextFromChildren: false, enableRageTapDetection: false } }) : component;
 }

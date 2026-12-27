@@ -27,6 +27,10 @@ test('Sentry starts with no personal data, timing data for 1 use in 10 and every
   expect(options.traceLifecycle).toBeUndefined();
   expect([0, 1]).toContain(options.tracesSampler?.({} as never));
   expect(TRACED_USE_RATE).toBe(0.1);
+  // Nothing that would name spans after a touched label, or record the screen.
+  expect(options.enableUserInteractionTracing).toBeUndefined();
+  expect(options.replaysSessionSampleRate).toBeUndefined();
+  expect(options.replaysOnErrorSampleRate).toBeUndefined();
   expect(options.tracePropagationTargets).toEqual([]);
   expect(options.initialScope).toBeUndefined();
   expect(typeof options.beforeSend).toBe('function');
@@ -39,7 +43,7 @@ test('the root is wrapped without reading the touched element’s text', () => {
   const wrap = jest.spyOn(Sentry, 'wrap');
   const Root = () => null;
   wrapRoot(Root);
-  expect(wrap).toHaveBeenCalledWith(Root, { touchEventBoundaryProps: { extractTextFromChildren: false } });
+  expect(wrap).toHaveBeenCalledWith(Root, { touchEventBoundaryProps: { extractTextFromChildren: false, enableRageTapDetection: false } });
 });
 
 // The policy promises the app's reports never carry the customer number: no code may set a Sentry user.
@@ -59,4 +63,21 @@ test('nothing in app/ or src/ sets a Sentry user', () => {
   expect(files.length).toBeGreaterThan(50);
   const offenders = files.filter((file) => /\bsetUser\s*\(|\binitialScope\b/.test(readFileSync(file, 'utf8')));
   expect(offenders).toEqual([]);
+});
+
+// "About 1 in 10 uses": the launch draws once; every later trace of that launch gets the same answer.
+test.each([
+  [0.05, 1],
+  [0.5, 0],
+])('a launch that draws %p traces with %p, whatever later draws say', (draw, expected) => {
+  jest.isolateModules(() => {
+    const random = jest.spyOn(Math, 'random').mockReturnValue(draw);
+    const init = (jest.requireMock('@sentry/react-native') as { init: jest.Mock }).init;
+    init.mockClear();
+    (require('../sentry') as typeof import('../sentry')).initSentry();
+    const sampler = (init.mock.calls[0][0] as ReactNativeOptions).tracesSampler as () => number;
+    random.mockReturnValue(1 - draw);
+    expect(Array.from({ length: 50 }, () => sampler())).toEqual(Array(50).fill(expected));
+    random.mockRestore();
+  });
 });

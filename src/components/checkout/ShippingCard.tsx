@@ -78,6 +78,7 @@ export function DetailsCard({
         error={errors.name}
         autoComplete="name"
         textContentType="name"
+        testID="checkout-name"
       />
       <TextField
         label="Email (optional)"
@@ -89,6 +90,7 @@ export function DetailsCard({
         autoCapitalize="none"
         autoComplete="email"
         textContentType="emailAddress"
+        testID="checkout-email"
       />
       <TextField
         label="Phone number *"
@@ -100,6 +102,7 @@ export function DetailsCard({
         keyboardType="phone-pad"
         autoComplete="tel"
         textContentType="telephoneNumber"
+        testID="checkout-phone"
       />
     </View>
   );
@@ -175,6 +178,7 @@ export function DeliveryFields({
         multiline
         autoComplete="street-address"
         textContentType="fullStreetAddress"
+        testID="checkout-address"
       />
       {customer && savedId === null ? (
         <>

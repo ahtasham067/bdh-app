@@ -1,0 +1,73 @@
+# A guest's delivery with cash on delivery (TEST_PLAN smoke's COD checkout and "delivery-charges"):
+# npm run e2e:flows gives the stack two courier cities (maestro/stack.json) before this flow. A city
+# from the picker, the server's charge on the bill, the address, Cash on delivery (COD), the order.
+appId: pk.bdh.app
+name: Checkout with delivery (COD)
+tags:
+  - stack
+  - writes
+  - cities
+---
+- runFlow: subflows/start.yaml
+- evalScript: ${output.stamp = String(Date.now()).slice(-7)}
+- runFlow: subflows/cart-blue-ball-pen.yaml
+- tapOn:
+    id: proceed-to-checkout
+- extendedWaitUntil:
+    visible:
+      id: screen-checkout
+    timeout: 30000
+
+- tapOn:
+    id: checkout-name
+- inputText: Maestro Delivery
+- tapOn:
+    id: checkout-phone
+- inputText: ${'0301' + output.stamp}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: city-picker
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: city-picker
+- extendedWaitUntil:
+    visible:
+      id: city-sheet
+    timeout: 10000
+- tapOn: Maestro Lahore
+- tapOn:
+    id: checkout-address
+- inputText: House 1, Street 2, Model Town, near the park
+- hideKeyboard
+
+- scrollUntilVisible:
+    element:
+      text: Cash on delivery \(COD\)
+    direction: DOWN
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: checkout-bill
+    direction: DOWN
+    timeout: 10000
+# The server's charge to the test cities (the stack's courier mock), on the bill.
+- assertVisible: ₨250
+- extendedWaitUntil:
+    visible:
+      id: place-order
+      enabled: true
+    timeout: 30000
+- tapOn:
+    id: place-order
+
+- extendedWaitUntil:
+    visible: Order confirmed!
+    timeout: 30000
+- runFlow: subflows/dialogs.yaml
+- scrollUntilVisible:
+    element:
+      text: Track your order
+    direction: DOWN
+    timeout: 10000

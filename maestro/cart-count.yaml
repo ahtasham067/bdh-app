@@ -1,0 +1,25 @@
+# The cart's count (TEST_PLAN "catalog-options", the customer's part): Blue Ball Pen added from its
+# card on Home, one more with the card's +, the Cart tab says 2 items; the app stopped and opened
+# again keeps them.
+appId: pk.bdh.app
+name: Cart count
+tags:
+  - stack
+---
+- runFlow: subflows/start.yaml
+- scrollUntilVisible:
+    element:
+      id: card-action-1
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: card-action-1
+- tapOn: One more Blue Ball Pen
+- assertVisible: Cart, 2 items
+
+- runFlow: subflows/relaunch.yaml
+- assertVisible: Cart, 2 items
+- tapOn:
+    id: tab-cart
+- assertVisible:
+    id: cart-line-0

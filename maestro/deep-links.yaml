@@ -1,0 +1,45 @@
+# Links into the app (TEST_PLAN "Deep links"): a product, a product that doesn't exist, a category's
+# list and Reset password, with the app open; then, on a release-like build, a product from a
+# stopped app. (A development build opened by a link from cold starts in Expo's launcher.)
+appId: pk.bdh.app
+name: Deep links
+tags:
+  - stack
+---
+- runFlow: subflows/start.yaml
+
+- openLink: bdh://products/blue-ball-pen
+- extendedWaitUntil:
+    visible:
+      id: product-details
+    timeout: 30000
+- assertVisible: Blue Ball Pen
+
+- openLink: bdh://products/no-such-product
+- extendedWaitUntil:
+    visible: Product not found
+    timeout: 30000
+
+- openLink: bdh://categories/stationery
+- extendedWaitUntil:
+    visible:
+      id: screen-products
+    timeout: 30000
+- assertVisible: Stationery
+
+- openLink: bdh://reset-password?token=maestro-link-check
+- extendedWaitUntil:
+    visible:
+      id: screen-reset-password
+    timeout: 30000
+
+- runFlow:
+    when:
+      true: ${!(typeof METRO_URL === 'string' && METRO_URL.length > 0)}
+    commands:
+      - stopApp
+      - openLink: bdh://products/blue-ball-pen
+      - extendedWaitUntil:
+          visible:
+            id: product-details
+          timeout: 60000

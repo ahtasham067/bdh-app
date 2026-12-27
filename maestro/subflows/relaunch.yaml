@@ -1,0 +1,11 @@
+# The app stopped and opened again, its data kept (the cart, the wishlist, the saved pages).
+appId: pk.bdh.app
+---
+- launchApp:
+    stopApp: true
+- runFlow: metro.yaml
+- extendedWaitUntil:
+    visible:
+      id: header-home
+    timeout: 120000
+- runFlow: dialogs.yaml

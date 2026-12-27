@@ -1,0 +1,139 @@
+# An account from start to finish (TEST_PLAN "account" and the app's part of "session"): Create
+# account with an email and phone number made unique here, the name on Account, Log out, a wrong
+# password refused with the website's words, Log in, an order (pickup), My orders lists it, Log out.
+# The password is made here too: no test login is kept in this repository.
+appId: pk.bdh.app
+name: Account
+tags:
+  - stack
+  - writes
+---
+- runFlow: subflows/start.yaml
+- evalScript: ${output.stamp = String(Date.now()).slice(-7)}
+- evalScript: ${output.email = 'maestro' + output.stamp + '@example.com'}
+- evalScript: ${output.password = 'Maestro-' + output.stamp}
+
+- tapOn:
+    id: tab-account
+- tapOn: Create account
+- tapOn:
+    id: register-name
+- inputText: Maestro Customer
+- tapOn:
+    id: register-email
+- inputText: ${output.email}
+- tapOn:
+    id: register-phone
+- inputText: ${'0302' + output.stamp}
+- tapOn:
+    id: register-address
+- inputText: House 1, Street 2, Model Town
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: register-password
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: register-password
+- inputText: ${output.password}
+- tapOn:
+    id: register-confirm
+- inputText: ${output.password}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: register-submit
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: register-submit
+- extendedWaitUntil:
+    visible:
+      id: screen-account
+    timeout: 30000
+- extendedWaitUntil:
+    visible: Maestro Customer
+    timeout: 30000
+
+- scrollUntilVisible:
+    element:
+      text: Log out
+    direction: DOWN
+    timeout: 10000
+- tapOn: Log out
+- extendedWaitUntil:
+    visible: Log in
+    timeout: 30000
+
+- tapOn: Log in
+- extendedWaitUntil:
+    visible:
+      id: screen-login
+    timeout: 10000
+- tapOn:
+    id: login-id
+- inputText: ${output.email}
+- tapOn:
+    id: login-password
+- inputText: not-the-password
+- hideKeyboard
+- tapOn:
+    id: login-submit
+- extendedWaitUntil:
+    visible: 'Invalid email/phone number or password\.'
+    timeout: 30000
+- tapOn:
+    id: login-password
+- eraseText: 40
+- inputText: ${output.password}
+- hideKeyboard
+- tapOn:
+    id: login-submit
+- extendedWaitUntil:
+    visible: Maestro Customer
+    timeout: 30000
+
+- runFlow: subflows/cart-blue-ball-pen.yaml
+- tapOn:
+    id: proceed-to-checkout
+- extendedWaitUntil:
+    visible:
+      id: screen-checkout
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: place-order
+      enabled: true
+    timeout: 30000
+- tapOn:
+    id: place-order
+- extendedWaitUntil:
+    visible: Order confirmed!
+    timeout: 30000
+- runFlow: subflows/dialogs.yaml
+- scrollUntilVisible:
+    element:
+      text: View my orders
+    direction: DOWN
+    timeout: 10000
+- tapOn: View my orders
+- extendedWaitUntil:
+    visible:
+      id: screen-orders
+    timeout: 30000
+- extendedWaitUntil:
+    visible: 'Order #\d+'
+    timeout: 30000
+
+- tapOn:
+    id: header-back
+- scrollUntilVisible:
+    element:
+      text: Log out
+    direction: DOWN
+    timeout: 10000
+- tapOn: Log out
+- extendedWaitUntil:
+    visible: Log in
+    timeout: 30000

@@ -1,0 +1,8 @@
+{
+  "env": ["METRO_URL"],
+  "deliveryCharge": 250,
+  "cities": [
+    { "id": "maestro-lahore", "name": "Maestro Lahore" },
+    { "id": "maestro-multan", "name": "Maestro Multan" }
+  ]
+}

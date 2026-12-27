@@ -148,14 +148,12 @@ export function serializeWithinCap(client: PersistedClient, maxBytes: number, no
     count -= 1;
     total -= sizes.get(query)! + (count > 0 ? 1 : 0);
   };
-  // Set if the worked-out size ever proves wrong: then each step is measured, as the text is.
-  let measureEach = false;
+  // Once the worked-out size fits, the text itself is measured. Were the worked-out size ever too low,
+  // that text would be refused, and so would each one after it until one really fits.
   const fitted = (): string | null => {
-    if (!measureEach && total > maxBytes) return null;
+    if (total > maxBytes) return null;
     const text = encode(queries.filter((query) => !removed.has(query)));
-    if (byteLength(text) <= maxBytes) return text;
-    measureEach = true;
-    return null;
+    return byteLength(text) <= maxBytes ? text : null;
   };
 
   // A product can be saved under two keys (its slug and its id): its related list goes with the last.

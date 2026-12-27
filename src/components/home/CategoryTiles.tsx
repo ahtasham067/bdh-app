@@ -1,10 +1,12 @@
 // "Shop by category" (design categoryTiles(); components/home/hero.tsx CategoryTiles): white tiles two
-// across with the name and a chevron, at most 6 on phones; "View all" past 6; then Browse all products.
+// across, each with its kind's drawing (kindFor, SCREENS_AND_FLOWS Home "Pictures") and a chevron over its
+// name, at most 6 on phones; "View all" past 6; then Browse all products.
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { categoryKey, type Category } from '@/api/catalog';
 import { ChevronRightIcon } from '@/components/ink/icons';
+import { kindFor } from '@/components/product/kinds';
 import { Button } from '@/components/ui/Button';
 import { SectionHead } from '@/components/ui/SectionHead';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -14,14 +16,29 @@ import { colors } from '@/theme/tokens';
 
 /** Tiles on a phone (the website's narrow limit). */
 const PHONE_LIMIT = 6;
+/** A tile with a one-line name: padding 2 × 14, the square 40, the gap 10, the line 20 and the border
+ * 2 × 1 (the skeletons take it, so nothing moves when the tiles arrive). */
+const TILE_HEIGHT = 100;
 
-export function CategoryTile({ name, onPress }: { name: string; onPress: () => void }) {
+/** A tile: the kind's drawing (picked by the category's name, or its place in the list) over the name. */
+export function CategoryTile({ name, place, onPress }: { name: string; place: number; onPress: () => void }) {
+  const kind = kindFor(name, place);
   return (
     <Pressable onPress={onPress} accessibilityRole="link" accessibilityLabel={name} style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
+      <View style={styles.top}>
+        <View
+          style={[styles.thumb, { backgroundColor: kind.tint }]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          testID={`tile-kind-${name}`}
+        >
+          <kind.icon size={22} color={kind.ink} strokeWidth={1.8} />
+        </View>
+        <ChevronRightIcon size={20} color={colors.inkMuted} />
+      </View>
       <Text style={styles.name} numberOfLines={2}>
         {name}
       </Text>
-      <ChevronRightIcon size={20} color={colors.inkMuted} />
     </Pressable>
   );
 }
@@ -41,16 +58,20 @@ export function CategoryTiles({ categories, loading }: { categories: Category[];
       />
       {loading ? (
         <View style={styles.row}>
-          <Skeleton height={60} radius={24} style={styles.cell} />
-          <Skeleton height={60} radius={24} style={styles.cell} />
+          <Skeleton height={TILE_HEIGHT} radius={24} style={styles.cell} />
+          <Skeleton height={TILE_HEIGHT} radius={24} style={styles.cell} />
         </View>
       ) : (
-        rows.map((row) => (
+        rows.map((row, rowIndex) => (
           <View key={categoryKey(row[0]!)} style={styles.row}>
             {row.map((category, index) =>
               category ? (
                 <View key={categoryKey(category)} style={styles.cell}>
-                  <CategoryTile name={category.name} onPress={() => router.push(categoryPath(category.name) as `/categories/${string}`)} />
+                  <CategoryTile
+                    name={category.name}
+                    place={rowIndex * 2 + index}
+                    onPress={() => router.push(categoryPath(category.name) as `/categories/${string}`)}
+                  />
                 </View>
               ) : (
                 <View key={`empty-${index}`} style={styles.cell} />
@@ -68,19 +89,19 @@ const styles = StyleSheet.create({
   section: { gap: 10 },
   row: { flexDirection: 'row', gap: 10 },
   cell: { flex: 1 },
+  // A column, so the name has the tile's whole width (two across on a 360-point phone).
   tile: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    minHeight: 60,
+    gap: 10,
+    minHeight: TILE_HEIGHT,
     paddingVertical: 14,
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     borderRadius: 24,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
   },
   pressed: { backgroundColor: colors.skySoft },
-  name: { ...font(800), fontSize: 15, color: colors.navy, flexShrink: 1 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  thumb: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  name: { ...font(800), fontSize: 15, lineHeight: 20, color: colors.navy },
 });

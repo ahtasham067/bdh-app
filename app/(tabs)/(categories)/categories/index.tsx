@@ -32,7 +32,8 @@ export default function CategoriesScreen() {
           <RefreshControl refreshing={categories.isRefetching} onRefresh={() => void categories.refetch()} tintColor={colors.navy} colors={[colors.navy]} />
         }
       >
-        <Text style={[type.body, styles.soft]}>Browse our full range of quality stationery and general store items.</Text>
+        {/* The website's lead (app/categories/client.tsx); the header keeps the screen's name. */}
+        <Text style={[type.body, styles.soft]}>Pick a category to see its products.</Text>
         {categories.isPending && online ? (
           [0, 1, 2].map((index) => <Skeleton key={index} height={72} radius={24} />)
         ) : !categories.data && !online ? (
@@ -42,13 +43,14 @@ export default function CategoriesScreen() {
         ) : (
           <Directory
             noun="category"
-            items={list.map((category) => ({ key: categoryKey(category), name: category.name }))}
+            items={list.map((category, place) => ({ key: categoryKey(category), name: category.name, place }))}
             emptyText="No categories yet."
             emptyIcon={<ClipboardIcon size={34} />}
             renderItems={(items) => (
               <View style={styles.tiles}>
-                {items.map((item, index) => {
-                  const kind = kindFor(item.name, index);
+                {items.map((item) => {
+                  // Its place in the whole list, as on the website, so filtering doesn't change a drawing.
+                  const kind = kindFor(item.name, item.place);
                   return (
                     <Pressable
                       key={item.key}
@@ -58,7 +60,7 @@ export default function CategoriesScreen() {
                       style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
                     >
                       <View style={styles.name}>
-                        <View style={[styles.thumb, { backgroundColor: kind.tint }]}>
+                        <View style={[styles.thumb, { backgroundColor: kind.tint }]} testID={`category-kind-${item.name}`}>
                           <kind.icon size={24} color={kind.ink} strokeWidth={1.4} />
                         </View>
                         <Text style={styles.label} numberOfLines={2}>

@@ -1,4 +1,5 @@
 import { act, screen, userEvent, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { BrandStrip, phoneStrip } from '@/components/home/BrandStrip';
 import { CategoryTiles } from '@/components/home/CategoryTiles';
@@ -13,6 +14,7 @@ import { HELP_PAGES } from '@/navigation/links';
 import { appStore } from '@/storage/kv';
 import { geometryBox, notebook, pencil } from '@/test/fixtures';
 import { renderWithProviders, serveApi } from '@/test/render';
+import { colors } from '@/theme/tokens';
 
 import HomeScreen from '../../../../app/(tabs)/(home)/index';
 
@@ -158,6 +160,34 @@ test('the day-off notice shows once per day', async () => {
   expect(screen.queryByText('The shop is closed today.')).toBeNull();
   expect(appStore.getString('closureNoticeSeen')).toBe('2026-11-22');
   await act(async () => {});
+});
+
+// SCREENS_AND_FLOWS Home "Pictures": each tile shows its kind's drawing (kindFor: by its name, else its place).
+test("category tiles: each with its kind's drawing, picked by name or by its place in the list", async () => {
+  await renderWithProviders(
+    <CategoryTiles
+      categories={[
+        { id: 1, name: 'Odds and Ends' },
+        { id: 2, name: 'Art Supplies' },
+        { id: 3, name: 'Sundries' },
+        { id: 4, name: 'Stationery' },
+      ]}
+      loading={false}
+    />,
+  );
+  const tint = (name: string) =>
+    StyleSheet.flatten(screen.getByTestId(`tile-kind-${name}`, { includeHiddenElements: true }).props.style).backgroundColor as string;
+  // The website's cycle by place (0 the pen, 1 paper, 2 an eraser, 3 a file) unless the name says the kind:
+  // Art Supplies is art, not paper, and Stationery a pen, not a file. The place counts across the rows.
+  expect([tint('Odds and Ends'), tint('Art Supplies'), tint('Sundries'), tint('Stationery')]).toEqual([
+    colors.tintBlue,
+    colors.tintViolet,
+    colors.tintTeal,
+    colors.tintBlue,
+  ]);
+  // The drawing isn't read out: the link is the category's name alone.
+  expect(screen.getByRole('link', { name: 'Odds and Ends' })).toBeOnTheScreen();
+  expect(screen.getByTestId('tile-kind-Sundries', { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
 });
 
 test('category tiles sharing a legacy id: both shown, no duplicate keys', async () => {

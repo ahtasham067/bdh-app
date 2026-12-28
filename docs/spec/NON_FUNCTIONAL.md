@@ -1,5 +1,7 @@
 # BDH customer app: non-functional requirements
 
+> **As built (28 December 2026).** This specification was written before the app was built (November 2026). The app is now built and merged in `bdh-app` (M1 to M6, then the parity work A1 to A9b), and so are the server milestones in this repository (M0a to M0f, then W1 to W5). **"NEW"** marks what was new when the spec was written: every such server change is built, and some need the owner's settings before they work: push sends nothing until `EXPO_ACCESS_TOKEN` is set; the server ignores `Idempotency-Key` until `IDEMPOTENCY_SECRET` is set; the update prompts need the app-version variables (`APP_IOS_*` and `APP_ANDROID_*`: minimum, latest, store link); and app links open the app only once the domain, `APPLE_TEAM_ID` and the Play SHA-256 are set (`public/.well-known/assetlinks.json` is `[]`). `GET /api/app/config` also returns the shop's contact, which the app doesn't use: it shows the contact from its vendored `lib/store-contact.ts`. **Nothing has run on a phone yet:** the device matrix, the Maestro flows and the release gate ([TEST_PLAN.md](TEST_PLAN.md#release-gate)) are still to do. What was built and decided: `bdh-app`'s README and `docs/AUTOPILOT_STATE.md` (brought up to date by the app's A10, right after this change); the owner's current steps, in order: `bdh-app/docs/YOU_MUST_DO.md`. Where a sentence below says "as built", it describes the app as it is.
+
 ## Offline and cache
 
 **Goal:** browsing works offline from what the customer has already seen. Ordering never does.
@@ -9,6 +11,7 @@
 - `@react-native-community/netinfo` (`isConnected && isInternetReachable`) drives one app-wide state.
 - **Offline:** a banner under the header on every screen reads **"You are offline, showing saved items"**. Its accessibility role is alert, and it is announced once.
 - **Back online:** the banner leaves, stale queries refetch, and the cart is re-quoted.
+- **Online, but the shop doesn't answer** (as built): a load that gets no answer, a time-out, or a 502, 503 or 504 from a proxy, while the phone is online, shows **"We can't reach the shop right now"** in the same place, with the saved data (`bdh-app/src/offline/reachability.ts`). Any answer from the shop clears it.
 
 ### What is cached, and for how long
 
@@ -31,7 +34,7 @@ The cache is TanStack Query, persisted to MMKV (`react-native-mmkv`) through a p
 - **Images** (product pictures and brand logos):
   - `expo-image` with `cachePolicy: "memory-disk"` (Glide on Android, SDWebImage on iOS).
   - **Disk cap: 150 MB** (decided 20 Nov 2026) for all pictures together, least recently used evicted first. This sits apart from the 5 MB data cache above.
-    - expo-image's native caches are not sized from JavaScript, so the cap **must be set in native code**: SDWebImage's `maxDiskSize` on iOS and Glide's disk cache size on Android, through a small config plugin.
+    - expo-image's native caches are not sized from JavaScript, so the cap **must be set in native code**: SDWebImage's `maxDiskSize` on iOS and Glide's disk cache size on Android. As built: `Image.configureCache` on iOS, and a `patch-package` patch of expo-image on Android (`bdh-app/patches/expo-image+58.0.18.patch`; a config plugin can't override the library's Glide module).
     - **Confirm it in the first build** on both platforms (fill the cache past the cap and check its size on disk). Until then, the 30-day and eviction rule below still bounds the cache.
   - **What gets saved:** only pictures the customer has actually seen, plus the one prefetched gallery picture. Nothing is downloaded in the background for offline use.
     - **Covers of viewed lists:** each card or row rendered on screen (Home, Category, Brand, Search results, related products, suggestions, wishlist, cart and order lines) saves its cover at its list size.
@@ -48,7 +51,7 @@ The cache is TanStack Query, persisted to MMKV (`react-native-mmkv`) through a p
 - **Checkout:** going offline disables **Place order** with the same message. Nothing is queued to send later.
 - **Online:** every checkout step asks the server. The quote prices lines, delivery, the rounding adjustment and the total, and the order is priced again on create. The app never sends a total it calculated itself as the truth.
 - **Retry without duplicates:**
-  - "Place order" makes one `Idempotency-Key` (UUID v4), stored with the attempt.
+  - "Place order" makes one `Idempotency-Key` (UUID v4), stored with the attempt. As built, the attempt lives in memory only (it holds the address), never on the phone's storage: killing the app loses it, and My orders then shows whether the order was placed.
   - A timeout or network error retries up to 3 times (1 s, 3 s, 9 s) with the same key.
   - If the result is still unknown, the app shows "We couldn't confirm your order. Check My orders before trying again." and keeps the key for a manual retry.
   - The key is dropped once a 201 or a final 4xx arrives.
@@ -107,7 +110,7 @@ Reference devices:
     - The cover is requested first, at high priority, with the product screen.
     - The next picture is prefetched once the cover has loaded.
     - The others load as they are swiped near; the website loads them lazily too.
-    - With the system's data saver on (Android Data Saver, iOS Low Data Mode), nothing is prefetched: each picture loads when it is swiped to.
+    - With the system's data saver on (Android Data Saver, iOS Low Data Mode), nothing is prefetched: each picture loads when it is swiped to. As built: neither setting is readable from JavaScript, so the app uses NetInfo's "expensive connection" instead (metered or mobile data). It is stricter on iOS: no prefetch on mobile data at all.
 - **Budgets** (f_auto, q_auto; mobile data):
   - a card or line picture ≤ 40 KB; a list page of 20 cards ≤ 800 KB of pictures
   - a gallery picture ≤ 150 KB; the product screen's first view (the cover and the prefetched next one) ≤ 300 KB; all 5 pictures of a product ≤ 750 KB
@@ -216,20 +219,21 @@ The target is WCAG 2.2 AA, with platform conventions.
 - **Tool (decided):** Sentry, **free plan**, for the app (`@sentry/react-native` with its Expo config plugin) and for the website's server errors (`@sentry/nextjs`, server only; [API_CONTRACT.md](API_CONTRACT.md#10-error-emails-for-the-websites-server)). The owner creates the account; the developer asks before creating anything ([YOU_MUST_DO.md](YOU_MUST_DO.md#6-sentry-and-error-emails)).
 - **Captured:**
   - JavaScript errors, native crashes and ANRs (Android)
-  - release health
-  - performance traces for 10% of sessions
-- **Source maps** and debug symbols are uploaded by the EAS build, per release and channel.
-- **No personal data:** a `beforeSend` / `beforeBreadcrumb` filter removes:
-  - `Authorization` headers
-  - tokens and guest tokens
-  - names, email addresses, phone numbers and addresses
-  - all request and response bodies for `/api/auth/*`, `/api/orders*`, `/api/addresses*` and `/api/payments/*`
+  - release health (a session note per use: whether it crashed)
+  - performance traces for about 1 use in 10. As built, the decision is made once per launch (`tracesSampler`), so a traced use sends all of its screens; `tracesSampleRate` would draw again for every screen. No trace headers are sent to the API (`tracePropagationTargets: []`).
+- **Source maps** and debug symbols are uploaded by the EAS build, per release and channel. For an EAS Update they are uploaded by hand (`npx sentry-expo-upload-sourcemaps dist`, `bdh-app/docs/release/RELEASE_PLAN.md`).
+- **No personal data:** `beforeSend`, `beforeSendTransaction` (timing data) and `beforeBreadcrumb` remove (as built, `bdh-app/src/observability/sentry.ts`):
+  - `Authorization` headers, cookies and set-cookie
+  - tokens, guest tokens and push tokens (also in a URL's path)
+  - email addresses and phone numbers wherever they are written; the values under name, address, token and password keys. Names and addresses written into free text are not detected.
+  - every request and response body, and every query string and fragment (also a span's `http.query` and `http.fragment`)
+  - taps: Sentry's tap and rage-tap breadcrumbs are never sent (they carry what was on the screen)
 
-  The user is identified only by the internal customer id, or not at all for guests.
+  No user is set: a report carries at most Sentry's own random installation id, never the customer's id (the website's privacy policy says so, "Crash reports"). Native crashes skip these hooks; the Sentry project's settings below cover them, so they are on before the app's DSN is set.
 
 - **API errors:**
   - the app logs status, path (without query values) and the server's `code`, never the body
-  - 5xx and network failures are breadcrumbs
+  - 5xx and network failures are breadcrumbs; a screen that can't load because of the server (no answer while online, a time-out, a 5xx, an answer the app can't read) is also sent as a warning, tagged with its kind, its screen family and the status or network failure, never a body (`reportLoadFailure`)
   - unexpected shapes, like a missing required field, are reported as errors
 - **Alerts (decided):** every **new** issue and every issue that comes back (regression), in the app or on the website's server, is **emailed to ahtasham067@gmail.com**. The crash-free rate is watched in Sentry's release health. Vercel's logs stay as today.
 - **Sentry settings:**

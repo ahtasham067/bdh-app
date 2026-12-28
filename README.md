@@ -3,7 +3,7 @@
 The customer app of Bharawan Di Hatti for iOS and Android: Expo SDK 58 (React Native 0.88), TypeScript,
 Expo Router. It talks only to the website's `/api/*` route handlers. Development builds only, never Expo Go.
 
-The specification is in [docs/spec](docs/spec) (snapshot of `bdh-app-design` `docs/APP`, see
+The specification is in [docs/spec](docs/spec) (snapshot of the website repository's `docs/APP`, see
 [docs/spec/SOURCE.md](docs/spec/SOURCE.md)); the build plan is
 [docs/spec/STACK_AND_PLAN.md](docs/spec/STACK_AND_PLAN.md).
 
@@ -668,7 +668,7 @@ Anything native needs a new store build ([RELEASE_PLAN.md](docs/release/RELEASE_
 | `npm run format:check`         | Prettier (the website's settings)                                                                             |
 | `npm run typecheck`            | TypeScript                                                                                                    |
 | `npm test`                     | Jest + React Native Testing Library                                                                           |
-| `npm run api:sync -- <commit>` | Pin `openapi/openapi.yaml` from `bdh-app-design` at a commit, regenerate the types                            |
+| `npm run api:sync -- <commit>` | Pin `openapi/openapi.yaml` from the website repo (`../bdh`) at a commit, regenerate the types                 |
 | `npm run api:types`            | Generate `src/api/schema.d.ts` from the pinned contract                                                       |
 | `npm run api:check`            | Fail when the generated types are out of date (CI)                                                            |
 | `npm run shared:check`         | Compare `src/shared/` with the website repo at the recorded commit                                            |
@@ -703,7 +703,7 @@ After each file, every answer the stack gave is checked against the pinned contr
 
 Every file starts from the seed (`POST /reset`), and the run ends with one more reset. The stack uses the website's local Supabase, so **a run empties any local data you made there**. The run refuses to start unless the API and the control server are on this computer.
 
-Nothing reaches a real service: the stack's own mocks stand in for Resend, WhatsApp, Expo push and the courier. The run isn't in CI, because the stack lives in the website's private repository (see docs/YOU_MUST_DO.md).
+Nothing reaches a real service: the stack's own mocks stand in for Resend, WhatsApp, Expo push and the courier. The run isn't in CI: it would need the website's repository and its test stack in this repo's workflow (see docs/YOU_MUST_DO.md).
 
 ## Project structure
 

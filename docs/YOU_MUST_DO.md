@@ -8,6 +8,24 @@ The details are elsewhere, kept current:
 - the store steps and their commands: [docs/release/RELEASE_PLAN.md](release/RELEASE_PLAN.md);
 - the release gate: [README "Release checklist"](../README.md#release-checklist-m6).
 
+## 0. GitHub: the repositories are public (28 December 2026)
+
+GitHub stopped starting Actions jobs on 28 December 2026 ("recent account payments have failed or your
+spending limit needs to be increased"). You made both repositories public the same day, and the jobs run
+again; the website's Deploy for `9323926` passed.
+
+- Everything in both repositories, their whole history included, can now be read by anyone: the code, the
+  documentation (your email, the store listings' contact and the Sentry alert address; and your phone, the
+  Play Console contact phone, which those documents call private; it is also the site credit's number), the CI
+  and deploy workflows, the test stack's seeded logins (local only) and the local Supabase defaults. A scan of
+  every commit of both (gitleaks, all branches) found no secret; its two hits are throwaway passwords that the
+  live tests create on the local stack. The production keys stay in GitHub's and Vercel's secret settings,
+  which a public repository does not show, and GitHub passes no secret to a pull request from a fork.
+- A first-time contributor's pull request waits for your approval before its workflows run (the setting is
+  "first-time contributors"). Approve none you don't know.
+- If you make them private again, fix the billing or spending limit first (Settings, Billing and plans), or
+  Actions stop again.
+
 ## 1. Accounts and keys
 
 1. Apple Developer Program (the Team ID), then an APNs key uploaded to EAS (`npx eas-cli@latest credentials`).
@@ -56,7 +74,7 @@ The list in [README "Release checklist"](../README.md#release-checklist-m6), "Al
 
 [RELEASE_PLAN.md](release/RELEASE_PLAN.md), in order: preview builds and internal testing, then the Play closed test (12 testers for 14 days in a row), Apply for production, and the staged rollout. Never run by the autopilot: `eas build`, `eas submit`, `eas update`.
 
-Optional: the live end-to-end runs (`npm run e2e:api`, README "Live end-to-end runs of the API layer") in this repo's CI. CI would have to check out the website's private repository and start its test stack, so it needs a read-only token for that repository as a GitHub secret of this one. That is your choice; until then, run them on your computer before a release.
+Optional: the live end-to-end runs (`npm run e2e:api`, README "Live end-to-end runs of the API layer") in this repo's CI. CI would have to check out the website's repository and start its test stack. While the website repository is public, that needs no token; if it goes private again, it needs a read-only token for that repository as a GitHub secret of this one. That is your choice; until then, run them on your computer before a release.
 
 ## 6. Real phones
 

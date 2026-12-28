@@ -1,5 +1,7 @@
 # BDH customer app: screens and flows
 
+> **As built (28 December 2026).** This specification was written before the app was built (November 2026). The app is now built and merged in `bdh-app` (M1 to M6, then the parity work A1 to A9b), and so are the server milestones in this repository (M0a to M0f, then W1 to W5). **"NEW"** marks what was new when the spec was written: every such server change is built, and some need the owner's settings before they work: push sends nothing until `EXPO_ACCESS_TOKEN` is set; the server ignores `Idempotency-Key` until `IDEMPOTENCY_SECRET` is set; the update prompts need the app-version variables (`APP_IOS_*` and `APP_ANDROID_*`: minimum, latest, store link); and app links open the app only once the domain, `APPLE_TEAM_ID` and the Play SHA-256 are set (`public/.well-known/assetlinks.json` is `[]`). `GET /api/app/config` also returns the shop's contact, which the app doesn't use: it shows the contact from its vendored `lib/store-contact.ts`. **Nothing has run on a phone yet:** the device matrix, the Maestro flows and the release gate ([TEST_PLAN.md](TEST_PLAN.md#release-gate)) are still to do. What was built and decided: `bdh-app`'s README and `docs/AUTOPILOT_STATE.md` (brought up to date by the app's A10, right after this change); the owner's current steps, in order: `bdh-app/docs/YOU_MUST_DO.md`. Where a sentence below says "as built", it describes the app as it is.
+
 The website's customer pages, as app screens. Colours, logo and shapes are the website's pastel storefront skin (`app/theme-pastel.css`, `lib/logo-mark.ts`). Light mode only, as on the website.
 
 ## Sitemap
@@ -15,7 +17,7 @@ Tabs
 ├── Cart                      /cart
 │   └── Checkout              /checkout
 │       ├── City picker       (sheet: the courier's cities, searchable)
-│       ├── Payment           (later: PayFast, behind onlinePayments)
+│       ├── Payment           (later: PayFast; needs an app change, not only onlinePayments)
 │       └── Order confirmation /order-confirmation/<id>
 └── Account                   /orders, /login, …
     ├── Log in / Register / Forgot password / Reset password (deep link)
@@ -48,6 +50,7 @@ There are 5 tabs: Home, Categories, Search, Cart (with a count badge) and Accoun
   - **Loading:** skeleton blocks of the final size in sky soft (`44-loading.png`); nothing moves when the data arrives.
   - **Error:** the website's message for that status (`lib/client/errors.ts`, for example "We couldn't find what you're looking for. It may have been removed." for 404, "Too many attempts. Please wait a few minutes and try again." for 429) with **Try again** (`45-load-error.png`). Never a raw API body.
   - **Offline:** the cached copy with the offline banner; with nothing cached, "You're offline. Connect to the internet and try again." with **Try again**.
+  - **The shop doesn't answer** (as built): online, but no answer, a time-out or a proxy's 502, 503 or 504: the notice "We can't reach the shop right now" in the banner's place, with the saved data ([NON_FUNCTIONAL.md](NON_FUNCTIONAL.md#network-state)).
 - **Every form that sends** (log in, register, forgot and reset password, change password, contact, delete account, checkout): the button shows a spinner and is disabled while it waits; offline, the button is disabled with "You're offline. Connect to the internet and try again."; the server's messages show above the button or under the fields, as on the website.
 - **"Update available"** (soft, dismissible, once per version) when `GET /api/app/config` reports a newer `latestVersion`.
 - **"Please update the app to place an order."** with a store link, only below `minimumVersion`. Browsing still works.
@@ -260,7 +263,7 @@ Checkout is online only. If the connection drops on this screen, **Place order**
 4. **Instructions:** optional, at most 500 characters, with a counter.
 5. **Payment:**
    - "Cash on delivery (COD)", "Pay when your order is delivered" (pickup: "Cash at pickup", "Pay when you collect your order").
-   - Card, Easypaisa or JazzCash appear only when `onlinePayments.enabled` (**later**).
+   - Card, Easypaisa or JazzCash appear only when `onlinePayments.enabled` (**later**). As built, the app offers cash only and never reads the flag: online payment needs an app change and a release.
 6. **Place order:**
    - Asks `GET /api/ordering` (a day off stops it with the closure message) and the quote again first.
    - Sends `POST /api/orders` with `deliveryType`, the city and address for a delivery (none for pickup), the latest quote's `deliveryCharges`, and an `Idempotency-Key`; disables the button while it waits.

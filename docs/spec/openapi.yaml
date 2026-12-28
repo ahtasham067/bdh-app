@@ -185,7 +185,7 @@ paths:
               schema:
                 type: array
                 items:
-                  oneOf:
+                  anyOf:
                     - { $ref: '#/components/schemas/BrandSummary' }
                     - { $ref: '#/components/schemas/BrandDetail' }
   /api/brands/{slug}:
@@ -378,7 +378,7 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
+                anyOf:
                   - { $ref: '#/components/schemas/OrderRefused' }
                   - { $ref: '#/components/schemas/ErrorsOnly' }
                   - { $ref: '#/components/schemas/RailsError' }
@@ -603,7 +603,7 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
+                anyOf:
                   - { $ref: '#/components/schemas/MessageError' }
                   - { $ref: '#/components/schemas/RailsError' }
         '422':
@@ -611,7 +611,7 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
+                anyOf:
                   - { $ref: '#/components/schemas/MessageError' }
                   - { $ref: '#/components/schemas/ErrorsOnly' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
@@ -993,7 +993,7 @@ components:
       content:
         application/json:
           schema:
-            oneOf:
+            anyOf:
               - { $ref: '#/components/schemas/RailsError' }
               - type: object
                 properties:

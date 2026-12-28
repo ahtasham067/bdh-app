@@ -13,7 +13,7 @@
 // - A token from this phone's own checkout is never replaced, so a crafted link can't take a guest's order
 //   away from this phone. A token from an earlier link may be (a wrong one would otherwise stay for good).
 // - A link's token doesn't join the orders this phone's pushes follow: they go to the phone the order was
-//   placed on (BUSINESS_RULES "Notifications").
+//   placed on (BUSINESS_RULES "Push notifications").
 // - The save is awaited for at most LINK_SAVE_WAIT_MS, so a slow keystore never holds up the first screen.
 //   When it lands, `subscribeToGuestLinks` listeners hear of it (an open confirmation reads it again).
 // - It never throws: the Expo docs warn that a throw here can crash the app.

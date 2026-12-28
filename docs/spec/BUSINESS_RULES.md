@@ -1,5 +1,7 @@
 # BDH customer app: business rules
 
+> **As built (28 December 2026).** This specification was written before the app was built (November 2026). The app is now built and merged in `bdh-app` (M1 to M6, then the parity work A1 to A9b), and so are the server milestones in this repository (M0a to M0f, then W1 to W5). **"NEW"** marks what was new when the spec was written: every such server change is built, and some need the owner's settings before they work: push sends nothing until `EXPO_ACCESS_TOKEN` is set; the server ignores `Idempotency-Key` until `IDEMPOTENCY_SECRET` is set; the update prompts need the app-version variables (`APP_IOS_*` and `APP_ANDROID_*`: minimum, latest, store link); and app links open the app only once the domain, `APPLE_TEAM_ID` and the Play SHA-256 are set (`public/.well-known/assetlinks.json` is `[]`). `GET /api/app/config` also returns the shop's contact, which the app doesn't use: it shows the contact from its vendored `lib/store-contact.ts`. **Nothing has run on a phone yet:** the device matrix, the Maestro flows and the release gate ([TEST_PLAN.md](TEST_PLAN.md#release-gate)) are still to do. What was built and decided: `bdh-app`'s README and `docs/AUTOPILOT_STATE.md` (brought up to date by the app's A10, right after this change); the owner's current steps, in order: `bdh-app/docs/YOU_MUST_DO.md`. Where a sentence below says "as built", it describes the app as it is.
+
 These rules are enforced by the **server**. The app may show them as hints, but the server's answer always wins. Never let the app's own arithmetic decide a price, a charge or a total. Each rule names its source in this repo.
 
 ## Money and rounding
@@ -109,8 +111,8 @@ Sources: `lib/client/orders.ts`, `controllers/orders.ts`, `release_unpaid_order`
 - **The statuses staff use stay as they are:** Pending, Approved, On the way, Delivered (decided).
 - **Orders can't be cancelled** (decided): not by staff, not by customers, and not through WhatsApp.
 - **Delivered is final (decided):** once an order is `delivered`, nothing about it may change again: status, amounts, payment method, delivery slot or delivery charge.
-  - **Enforced today? No.** `PATCH /orders/:id` (`controllers/orders.ts` `update`) changes the status, and even the amounts, of a delivered order, and the database has no guard. Only the delivery-charge route (`setDeliveryCharge`) and courier booking (`courier-rules.ts`) already refuse delivered orders.
-  - **NEW server work (M0):**
+  - **Enforced since M0b** in the API, the database (`supabase/migrations/20261123000001_delivered_final.sql`) and the admin pages. Before it, as the spec found it: `PATCH /orders/:id` (`controllers/orders.ts` `update`) changes the status, and even the amounts, of a delivered order, and the database has no guard. Only the delivery-charge route (`setDeliveryCharge`) and courier booking (`courier-rules.ts`) already refuse delivered orders.
+  - **The server work as planned (M0, built):**
     - the API refuses any change to a delivered order with 422 "This order is delivered, so it can't be changed."
     - a `before update` trigger on `public.orders` raises the same error when the old status is `delivered` and any column other than `updated_at`, `whatsapp_*` or the courier sync's fields changes
     - pgTAP and Playwright tests
@@ -174,10 +176,10 @@ Decided by the owner:
 
 - **On the website and in the app, an order needs a phone number but not an email.**
 - **The phone is validated as the website validates a guest's:** a Pakistani mobile (`lib/phone.ts`, `normalizePakistaniMobile`), refused with "Please enter a valid Pakistani mobile number, like 0300 1234567."
-- **Today:**
+- **When the spec was written** (both are so since M0b):
   - **Guests: already so.** Email optional; phone required and validated in the page and on the server (`lib/guest-checkout.ts`).
   - **Logged-in customers: not yet.** The checkout page asks for an email ("Email \*") and checks only that a phone is present. The server checks no phone format, and when the email or phone is missing it still places the order but **silently stores no address** (`controllers/orders.ts` `create`).
-- **NEW (M0, a website change too):**
+- **Built in M0b (a website change too):**
   - The logged-in checkout makes the email optional.
   - It validates the phone with `normalizePakistaniMobile` in the page and on the server.
   - The server refuses an order without a valid phone (422) instead of dropping the address.

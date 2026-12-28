@@ -1,5 +1,7 @@
 # BDH customer app: readiness audit
 
+> **Historical (21 November 2026).** This audit describes the documents and the website as they were then. The server milestones and the app have since been built and merged; see the note at the top of the other files, and `bdh-app`'s `docs/AUTOPILOT_STATE.md`. Its statuses ("Server work first", the share left to build) are not current.
+
 Audited on 21 November 2026, as the developer who must build the app from these documents alone. Sources: every file in `docs/APP` and `docs/APP/design`, checked against the website's `main` at d0cd952 (read only, `git show origin/main:<path>`).
 
 **Status values:**

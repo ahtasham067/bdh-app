@@ -1,4 +1,4 @@
-// The contact form (API_CONTRACT "Contact"): POST /api/contact, the website's own form's fields.
+// The contact form (API_CONTRACT "Endpoints the app uses"): POST /api/contact, the website's own form's fields.
 import { api, call } from '@/api/client';
 
 export interface ContactMessage {

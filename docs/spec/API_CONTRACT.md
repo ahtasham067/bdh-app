@@ -1,8 +1,10 @@
 # BDH customer app: API contract
 
+> **As built (28 December 2026).** This specification was written before the app was built (November 2026). The app is now built and merged in `bdh-app` (M1 to M6, then the parity work A1 to A9b), and so are the server milestones in this repository (M0a to M0f, then W1 to W5). **"NEW"** marks what was new when the spec was written: every such server change is built, and some need the owner's settings before they work: push sends nothing until `EXPO_ACCESS_TOKEN` is set; the server ignores `Idempotency-Key` until `IDEMPOTENCY_SECRET` is set; the update prompts need the app-version variables (`APP_IOS_*` and `APP_ANDROID_*`: minimum, latest, store link); and app links open the app only once the domain, `APPLE_TEAM_ID` and the Play SHA-256 are set (`public/.well-known/assetlinks.json` is `[]`). `GET /api/app/config` also returns the shop's contact, which the app doesn't use: it shows the contact from its vendored `lib/store-contact.ts`. **Nothing has run on a phone yet:** the device matrix, the Maestro flows and the release gate ([TEST_PLAN.md](TEST_PLAN.md#release-gate)) are still to do. What was built and decided: `bdh-app`'s README and `docs/AUTOPILOT_STATE.md` (brought up to date by the app's A10, right after this change); the owner's current steps, in order: `bdh-app/docs/YOU_MUST_DO.md`. Where a sentence below says "as built", it describes the app as it is.
+
 The app calls the website's own route handlers (`/api/*`, `app/api/**/route.ts`). These run the same server logic (`lib/server/backend/`) on the same Supabase database. The app never talks to Supabase directly and ships no Supabase key ([DATA_AND_SECURITY.md](DATA_AND_SECURITY.md)).
 
-The machine-readable contract is [openapi.yaml](openapi.yaml) (OpenAPI 3.1). It covers 39 operations, all existing: none is marked `x-status: proposed` any more. The server milestones M0a to M0f are merged (December 2026): push (M0d) sends once `EXPO_ACCESS_TOKEN` is set, the WhatsApp confirmation has one Confirm button (M0e), and links open the app once the domain, `APPLE_TEAM_ID` and the Play SHA-256 are set (M0f). Delivery follows the website's courier delivery (December 2026): a city from `GET /api/cities`, or pickup from the shop; the place search, the delivery pin and urgent delivery are gone. The `bdh-app` repo generates its types from it ([STACK_AND_PLAN.md](STACK_AND_PLAN.md)).
+The machine-readable contract is [openapi.yaml](openapi.yaml) (OpenAPI 3.1). It covers 39 operations, all existing: none is marked `x-status: proposed` any more. The server milestones are built (see the note above). Delivery follows the website's courier delivery (December 2026): a city from `GET /api/cities`, or pickup from the shop; the place search, the delivery pin and urgent delivery are gone. The `bdh-app` repo generates its types from it ([STACK_AND_PLAN.md](STACK_AND_PLAN.md)).
 
 ## Server actions
 
@@ -24,11 +26,11 @@ So nothing has to be exposed for parity. The NEW endpoints below exist only for 
 
 ## Rules for every call
 
-- **Base URL:** the site's address (`NEXT_PUBLIC_SITE_URL`, set per build profile). The test stack is `http://127.0.0.1:3100`.
+- **Base URL:** the site's address (`NEXT_PUBLIC_SITE_URL`, set per build profile). The test stack is `http://127.0.0.1:3100`. As built, `EXPO_PUBLIC_API_BASE_URL` may also be `https://api.<domain>`, a second domain of the same deployment; the app then takes the website's own address for its pages and shared links from `EXPO_PUBLIC_SITE_URL`. App links stay on the website's host.
 - **Headers:**
   - Send `Accept: application/json` exactly. With a list that holds `*/*` (fetch's default), a 404 or 500 from the backend comes back as an empty HTML body (`lib/server/backend/http.ts`, `acceptsJson`).
   - Send `Content-Type: application/json` on bodies.
-  - NEW: send `X-App-Platform: ios|android` and `X-App-Version: 1.2.0` on every call. The server logs them and uses them for versioning ([below](#api-versioning-and-the-90-day-support-window)). Today the server ignores unknown headers, so sending them early is safe.
+  - NEW: send `X-App-Platform: ios|android` and `X-App-Version: 1.2.0` on every call. The server logs them, uses them for versioning ([below](#api-versioning-and-the-90-day-support-window)), and an order placed with `X-App-Platform` sends Meta no Conversions API Purchase (the app does no tracking, [DATA_AND_SECURITY.md](DATA_AND_SECURITY.md#privacy)); nothing else changes.
 - **Auth:** `Authorization: Bearer <token>` for a logged-in customer.
   - Guest orders prove themselves with `guestToken` in the request **body**, never in a URL.
   - **Refresh:** refresh 60 s before `expiresAt` with `POST /api/auth/refresh`, the way `lib/client/auth-session.ts` does. On a 401, refresh once and retry once; after that, send the customer to log in.
@@ -53,7 +55,7 @@ So nothing has to be exposed for parity. The NEW endpoints below exist only for 
 - **Money.** All calculation stays on the server. Product prices are decimal **strings** (`"150.0"`). Quote and order totals are numbers.
   - The app never adds up a bill: it shows the numbers from `POST /api/cart/quote` before the order and from the order afterwards.
   - Money is formatted as `lib/currency.ts` does: ₨, thousands separators, and paisa shown only when there are some.
-- **Paging:** `page` from 1. Send `perPage=20` for products and `perPage=10` for orders. The server has no maximum today. A cap is decided: see [NEW server work 9](#9-a-perpage-cap).
+- **Paging:** `page` from 1. Send `perPage=20` for products and `perPage=10` for orders. The server caps it at 100 without an admin token (built in M0a, `lib/server/page-size.ts`; [server work 9](#9-a-perpage-cap)).
 - **Compatibility:**
   - Responses only ever gain optional fields. Many appear only when they apply (`brand`, `colors`, `sellPack`, `roundingAdjustment`, `paymentStatus`, `shipment`…), so decode them leniently.
   - Ignore unknown fields.
@@ -293,7 +295,7 @@ Body `{ password }`. This is the "Delete my account" button. Decided: it **disab
 
 Decided: orders can't be cancelled, by staff or by customers. The statuses stay Pending, Approved, On the way and Delivered.
 
-**Not enforced today:** `PATCH /orders/{id}` changes a delivered order's status and amounts, and no database trigger stops it. NEW:
+**Built in M0b**, as planned below: delivered is final in the API, the database (`supabase/migrations/20261123000001_delivered_final.sql`) and the admin pages. The plan:
 
 - **API:** `controllers/orders.ts` `update` refuses any change to a delivered order with 422 `{ errors: ["This order is delivered, so it can't be changed."] }`.
 - **Database:** a `before update` trigger on `public.orders` raises the same error when `old.status = 'delivered'` and a business column changes (status, amounts, payment method, delivery slot, delivery charge and pin). `updated_at`, the `whatsapp_*` columns and the courier sync's fields stay writable.
@@ -306,7 +308,7 @@ Decided, on the website and in the app: an order needs a phone number but not an
 
 - The checkout page marks the email optional and validates the phone with `normalizePakistaniMobile` (`lib/phone.ts`).
 - `POST /api/orders` (customer) requires `shippingAddress.name`, `.phone` (a valid Pakistani mobile, stored normalised as `03XXXXXXXXX`) and `.address`; `.email` is optional.
-- A missing or invalid phone is a 422 with "Please enter a valid Pakistani mobile number, like 0300 1234567." Today it silently stores no address.
+- A missing or invalid phone is a 422 with "Please enter a valid Pakistani mobile number, like 0300 1234567." Built in M0b: the address is always stored (`lib/server/backend/controllers/orders.ts` `create`).
 - The parity scenarios for customer orders are checked; any change is recorded as an expected difference.
 
 ### 9. A `perPage` cap
@@ -336,7 +338,7 @@ Decided (20 November 2026): **100 for requests without an admin token**, as prop
 Decided: Sentry, on the free plan.
 
 - **What:** `@sentry/nextjs`, **server only**, initialised in `instrumentation.ts`. No browser script, so the CSP is unchanged.
-- **Privacy:** `sendDefaultPii: false`, plus a `beforeSend` that removes headers, bodies, tokens, emails, phone numbers, names and addresses.
+- **Privacy:** no personal data: the SDK collects no user, cookies, headers, bodies or query strings (`dataCollection`), and every event has emails, phone numbers and tokens blanked (`lib/server/sentry.ts`). Names and addresses written into an error's text are not detected. In Sentry, Data Scrubber and "Prevent Storing of IP Addresses" are on too.
 - **Email alerts:** a new issue, or one that comes back, emails the owner (setup in [YOU_MUST_DO.md](YOU_MUST_DO.md#6-sentry-and-error-emails)).
 - **Keys:** the DSN is server-only (`SENTRY_DSN`), and `SENTRY_AUTH_TOKEN` is only for uploading source maps at build.
 

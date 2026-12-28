@@ -53,7 +53,8 @@ Status: TODO, IN PROGRESS, MERGED (pull request, merge commit), BLOCKED, SUPERSE
 | A9b Sentry privacy: traces scrubbed, no customer id, privacy answers                 | app        | MERGED  | #18 `9062f77`                |
 | W5 `docs/APP` as built (status notes, Sentry, CI, Maestro, PayFast, `api.`, Wi-Fi)   | website    | MERGED  | #40 `84a090d` (not deployed) |
 | W6 admin pictures upload one at a time (the Deploy gate's failing test)              | website    | MERGED  | #42 `9323926` (not deployed) |
-| A10 `docs/spec` snapshot of `docs/APP` as built, final state                         | app        | BLOCKED | local branch, not pushed     |
+| A10 `docs/spec` snapshot of `docs/APP` as built, final state                         | app        | BLOCKED | branch `docs/spec-as-built`  |
+| W7 `docs/APP`: the six app decisions A10 lists, `TESTING.md` without `adb reverse`   | website    | TODO    |                              |
 
 The parity audit (2026-12-13, four independent reviews of the app against the website and `docs/APP`) produced A3 to A8 and W3. Intended differences it found: no PayFast in the app; a cancelled unpaid order reads "Payment expired"; tracking opens the website's `/track`; help pages open in the in-app browser; no recent searches and no deal cards; account deletion only when logged in; no saved-addresses screen; a tab bar instead of the website's header and footer.
 
@@ -75,8 +76,13 @@ Nothing was retried and no setting was touched.
   runs: the website's `docs/plans/product-images-one-at-a-time.md`). Its pull request passed every check,
   the full end-to-end suite included. That Deploy opened issue #41 "Production deploy failed". The next
   successful Deploy closes it by itself.
-- **A10 is ready locally,** not pushed: this file, on branch `docs/spec-as-built`. Pushing it would start the
-  app's CI, which can't run either.
+- **A10 is built, tested and reviewed locally** on branch `docs/spec-as-built` (plan:
+  [plans/spec-as-built.md](plans/spec-as-built.md)). Its pull request waits: the app's CI can't start
+  either, and nothing merges without green checks.
+- **W7 is the last change found:** six decisions the app's plans recorded for the specification (A10's
+  `docs/spec/SOURCE.md` lists them with links) go into the website's `docs/APP`, and the website's
+  `TESTING.md` stops naming `adb reverse` (Wi-Fi only since 21 November 2026). Then a new `docs/spec`
+  snapshot in the app.
 
 ## Next action
 
@@ -84,11 +90,7 @@ Nothing was retried and no setting was touched.
 2. Re-run the Deploy for `9323926`: `gh run rerun 52191953704 -R ahtasham067/bdh`. Watch it to the end
    (`gh run watch <id> --exit-status`). It runs the full end-to-end suite, backs up the database, deploys
    W5 and W6, and smoke-tests production.
-3. A10, on this branch:
-   - take a new `docs/spec` snapshot of the website's `docs/APP` at `84a090d` (unchanged at `9323926`):
-     `git archive`, with the PDF and the PNGs over 1 MB removed (the list in `docs/spec/SOURCE.md`; the
-     staged copy was in the session scratchpad);
-   - `docs/spec/SOURCE.md`: the new source and commit, and the "Refreshing" command against `../bdh`. The
-     Wi-Fi local decision goes, as `docs/APP` now says it;
-   - the README's two mentions of `bdh-app-design` (the spec link, `api:sync`);
-   - then the checks, a plan review, a code review, the pull request and the merge.
+3. A10: push `docs/spec-as-built`, open its pull request (summary and test results from
+   [plans/spec-as-built.md](plans/spec-as-built.md)), wait for the checks, merge, pull `main`.
+4. W7 in the website (plan, review, the full suite, deploy watched), then its new snapshot in the app, with
+   this file's A10 and W7 rows filled in.

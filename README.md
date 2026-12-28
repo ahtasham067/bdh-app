@@ -703,7 +703,7 @@ After each file, every answer the stack gave is checked against the pinned contr
 
 Every file starts from the seed (`POST /reset`), and the run ends with one more reset. The stack uses the website's local Supabase, so **a run empties any local data you made there**. The run refuses to start unless the API and the control server are on this computer.
 
-Nothing reaches a real service: the stack's own mocks stand in for Resend, WhatsApp, Expo push and the courier. The run isn't in CI, because the stack lives in the website's private repository (see docs/YOU_MUST_DO.md).
+Nothing reaches a real service: the stack's own mocks stand in for Resend, WhatsApp, Expo push and the courier. The run isn't in CI: it would need the website's repository and its test stack in this repo's workflow (see docs/YOU_MUST_DO.md).
 
 ## Project structure
 

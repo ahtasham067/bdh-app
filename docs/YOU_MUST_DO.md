@@ -25,6 +25,17 @@ again; the website's Deploy for `9323926` passed.
   "first-time contributors"). Approve none you don't know.
 - If you make them private again, fix the billing or spending limit first (Settings, Billing and plans), or
   Actions stop again.
+- **Security settings, all off today in both repositories** (checked 28 December 2026; secret scanning, push
+  protection and enforced rulesets are free on a public repository), in each repository's Settings:
+  - **Code security:** Dependency graph, Dependabot alerts and security updates, Secret scanning with Push
+    protection. Leave CodeQL's "default setup" off on the website (its `codeql.yml` is the advanced setup).
+    Until the website's dependency graph is on, its `Dependency review` check runs the lockfile check with a
+    warning instead of GitHub's own review (website `docs/CI.md`, "What you set up on GitHub").
+  - **Rules → Rulesets:** neither `main` has any rule. Website: the five checks of its `docs/CICD.md` section
+    3.12 ("Typecheck, lint, unit tests, build", "Migration safety", "Migrations and database tests", "Smoke
+    tests and API parity", "Dependency audit and secret scan"), not "Full end-to-end tests". App: its one
+    check, `checks`. In both, also the other rules of that section 3.12 (a pull request before merging, no
+    force pushes, no deletions). A free plan enforces rulesets on a public repository.
 
 ## 1. Accounts and keys
 

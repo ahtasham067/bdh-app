@@ -1,6 +1,6 @@
 # BDH customer app: screens and flows
 
-> **As built (28 December 2026).** This specification was written before the app was built (November 2026). The app is now built and merged in `bdh-app` (M1 to M6, then the parity work A1 to A9b), and so are the server milestones in this repository (M0a to M0f, then W1 to W5). **"NEW"** marks what was new when the spec was written: every such server change is built, and some need the owner's settings before they work: push sends nothing until `EXPO_ACCESS_TOKEN` is set; the server ignores `Idempotency-Key` until `IDEMPOTENCY_SECRET` is set; the update prompts need the app-version variables (`APP_IOS_*` and `APP_ANDROID_*`: minimum, latest, store link); and app links open the app only once the domain, `APPLE_TEAM_ID` and the Play SHA-256 are set (`public/.well-known/assetlinks.json` is `[]`). `GET /api/app/config` also returns the shop's contact, which the app doesn't use: it shows the contact from its vendored `lib/store-contact.ts`. **Nothing has run on a phone yet:** the device matrix, the Maestro flows and the release gate ([TEST_PLAN.md](TEST_PLAN.md#release-gate)) are still to do. What was built and decided: `bdh-app`'s README and `docs/AUTOPILOT_STATE.md` (brought up to date by the app's A10, right after this change); the owner's current steps, in order: `bdh-app/docs/YOU_MUST_DO.md`. Where a sentence below says "as built", it describes the app as it is.
+> **As built (28 December 2026).** This specification was written before the app was built (November 2026). The app is now built and merged in `bdh-app` (M1 to M6, then the parity work A1 to A9b), and so are the server milestones in this repository (M0a to M0f, then W1 to W7). **"NEW"** marks what was new when the spec was written: every such server change is built, and some need the owner's settings before they work: push sends nothing until `EXPO_ACCESS_TOKEN` is set; the server ignores `Idempotency-Key` until `IDEMPOTENCY_SECRET` is set; the update prompts need the app-version variables (`APP_IOS_*` and `APP_ANDROID_*`: minimum, latest, store link); and app links open the app only once the domain, `APPLE_TEAM_ID` and the Play SHA-256 are set (`public/.well-known/assetlinks.json` is `[]`). `GET /api/app/config` also returns the shop's contact, which the app doesn't use: it shows the contact from its vendored `lib/store-contact.ts`. **Nothing has run on a phone yet:** the device matrix, the Maestro flows and the release gate ([TEST_PLAN.md](TEST_PLAN.md#release-gate)) are still to do. What was built and decided: `bdh-app`'s README and `docs/AUTOPILOT_STATE.md` (up to date since the app's A10); the owner's current steps, in order: `bdh-app/docs/YOU_MUST_DO.md`. Where a sentence below says "as built", it describes the app as it is.
 
 The website's customer pages, as app screens. Colours, logo and shapes are the website's pastel storefront skin (`app/theme-pastel.css`, `lib/logo-mark.ts`). Light mode only, as on the website.
 
@@ -13,7 +13,7 @@ Tabs
 │   └── Brand                 /brands/<slug>[?category=&search=]
 ├── Categories                /categories
 │   └── Category              /categories/<slug>[?brand=&search=]
-├── Search                    /products[?search=&brand=]   (also opened by "+N more", chips, suggestions)
+├── Search                    /products[?search=&brand=&category=]   (also opened by "+N more", chips, suggestions)
 ├── Cart                      /cart
 │   └── Checkout              /checkout
 │       ├── City picker       (sheet: the courier's cities, searchable)
@@ -31,7 +31,7 @@ Tabs
     │   ├── Contact us        /contact
     │   ├── Rate us on Google (the footer's link, opens Google)
     │   └── About BDH         (the website's own words only)
-    └── Help: FAQ, How to order, Return policy, Privacy policy (in-app browser)
+    └── Help: How to order, Track your order, FAQ, Shipping policy, Return & refund policy, Privacy policy, Terms & conditions (the website footer's Help column; in-app browser)
 Shared
 ├── Product                   /products/<slug>   (from any card, suggestion or deep link)
 └── Options sheet             (size, color, single / pack / bulk, quantity)
@@ -92,6 +92,10 @@ A product has 0 to 5 pictures, one of them the cover ([BUSINESS_RULES.md](BUSINE
   - **Error or missing file:** a picture that fails to load (the file was deleted, Cloudinary answers 404, or the network dropped) leaves the placeholder showing. There is no error text, no broken-image icon, no retry button and no crash report; the next visit tries again.
   - **Offline:** a picture saved on the device shows; any other shows the placeholder.
 
+### Words on screen (as built)
+
+On the catalog screens (Home, Categories, Brands and the lists), where the designs' words differ from the website's, the app uses the website's (the parity work, `bdh-app/docs/plans/catalog-text.md`). The exception is the screens' headers: they keep the screen names the designs and the website's breadcrumbs use ("Products", "Categories", "Brands", a category's or brand's name), because the website's page headings ("Stationery & School Supplies in Sahiwal", "All categories", "Shop by brand") are written for search engines. The website's leads show under the headers.
+
 Each screen lists its data, its actions and its states. "Offline" means no internet: cached data with the banner "You are offline, showing saved items" ([NON_FUNCTIONAL.md](NON_FUNCTIONAL.md#offline-and-cache)).
 
 ### Home
@@ -106,11 +110,12 @@ Each screen lists its data, its actions and its states. "Offline" means no inter
   - search box
   - hero banner, with its collage of 3 product covers at the bottom (as the website's phone layout). The website's deal and WhatsApp promo cards show only from 1280 px wide (`max-xl:hidden` in `components/home/hero.tsx`), so phones have none (decided).
   - **Shop by brand** strip
-  - **Shop by category** tiles
+  - **Shop by category** tiles (as built: the app's own tile, white, with the kind's drawing in a square of its kind's tint, as on Categories; the website's tiles are pastel with the drawing in a white square)
   - trust row
   - featured row
   - **Shop our products** grid (more on scroll)
   - WhatsApp band and **Visit us** (outlets and opening hours)
+  - the footer, as the website's (`components/ink/footer.tsx`; as built): its blurb, **Shop** (All products, All categories, Brands, up to three live categories), **Help** (the seven help pages, then Contact), **Contact** (call, WhatsApp, email, directions, Rate us on Google) and **Our locations**
 - **Brand strip:**
   - brands with products only, most products first
   - each chip shows the logo (28 pt) or the name, and opens the brand
@@ -128,6 +133,7 @@ Each screen lists its data, its actions and its states. "Offline" means no inter
 
 - **Data:** `GET /api/brands`. It lists brands with `productCount > 0`.
 - **Content:** tiles with the logo or initial and the name. A "Find a brand" field appears when there are more than 12.
+- **Header and lead (as built):** "Brands" with the count once loaded; the website's lead "The brands Bharawan Di Hatti sells. Open one to see its products by category.", shown while loading too.
 - **Pictures:** no product pictures; brand logos only. A brand's own screen is a product list (below): covers only.
 - **Empty:** "No brands yet." and **Browse all products**.
 - **States:** loading skeleton tiles; error with **Try again**; offline, the cached list with the banner (the app-wide rule).
@@ -136,6 +142,7 @@ Each screen lists its data, its actions and its states. "Offline" means no inter
 
 - **Data:** `GET /api/categories` (live categories).
 - **Content:** a tile per category with its kind's drawing (the website's `kindFor` icon) and its name; each opens its Category list.
+- **Header and lead (as built):** "Categories" and the website's lead "Pick a category to see its products.", shown while loading too.
 - **Pictures:** no product pictures, as on the website. A category's own screen is a product list (below): covers only.
 - **States:** loading skeleton tiles; error with **Try again**; offline, the cached list with the banner.
 
@@ -145,9 +152,12 @@ Each screen lists its data, its actions and its states. "Offline" means no inter
   - The chips come from the categories, or from `GET /api/brands?category=<name>` (the brands in that category).
   - On a brand screen, the chips are the brand's categories (`GET /api/brands/<slug>`).
 - **Search field:** "Search products...". The search runs once typing rests for 300 ms, and its value stays in the screen's route params.
+- **Header, lead and count (as built):** the header is "Products", the category's or the brand's name (a brand's with its total, the sum of its categories). The lead: for all products "Browse our full range of quality stationery and general store items. Find everything you need for your home, office and school."; a category's or brand's description, else "Browse {category, in lower case} at Bharawan Di Hatti, Sahiwal." or "{brand} products at Bharawan Di Hatti, Sahiwal, by category.". A brand's category chips sit under "{brand} by category", the first "All categories" with the brand's total ("No {brand} products on sale right now" when it has none). "Showing {n} product(s)" counts the products shown so far, once the list's own answer is in.
 - **Filters:**
   - category chips, brand chips, Sort, Price
   - behind a **Filters** button that shows a count badge and has `accessibilityState.expanded`, on every device (phone layout)
+  - the sheet's words are the website's: "Filter by category" (the first chip "All products") and "Filter by brand" with an **All brands** link to Brands (not on a brand's page, whose sheet has neither: its categories are the "{brand} by category" chips)
+  - **A category chosen in the sheet on all products filters this list in place**, in the Search tab (as built, `bdh-app/docs/plans/catalog-filters.md`); on a category's page it opens the chosen category's page instead. The website's `/products` category pills open the category's page, and its `/products?category=` redirects there; the products listed are the same. A brand's "{brand} by category" chips filter in place, as on the website.
 - **Active filters:**
   - removable chips "Category: Pens ✕", "Brand: Dollar ✕", "Search: pen ✕", each with the accessible name "Remove filter Category: Pens"
   - **Clear filters** resets category, brand and search (and sort and price) to the all-products list
@@ -248,6 +258,7 @@ Checkout is online only. If the connection drops on this screen, **Place order**
 1. **Your details:**
    - **Logged in:** name, phone and email filled from the account.
    - **Guest:** "No account needed. Have one? Log in"; name (2–100).
+   - **Guest, remembered (as built, as the website):** after an order, this phone remembers the guest's name, phone, email, address and the delivery city last chosen, and fills them in next time; "Not you? Clear saved details" forgets them. Where they are kept: [DATA_AND_SECURITY.md](DATA_AND_SECURITY.md#mobile-authentication).
    - **Both (decided):** the **phone is required** and must be a valid Pakistani mobile ("0300 1234567"); the **email is optional**.
 2. **Delivery or pickup \*** ("Delivery charges depend on your city and your parcel's weight. Pickup from Outlet 1 is free."):
    - **Delivery** ("To your address anywhere in Pakistan, by courier. Delivery will be available within 7 days.", its charge on the right once known, "Free" at 0):
@@ -278,7 +289,7 @@ Checkout is online only. If the connection drops on this screen, **Place order**
 - **Pictures (app-only presentation addition):** each item shows one small image, the order item's `image` from the order answer (the picture saved with the order line, the cover when it was placed; it doesn't follow later cover changes), or the placeholder when it is null or the file is gone. No extra API call. The website lists the items without pictures.
 - When WhatsApp confirmation is on (`whatsappConfirmation`), the order is still Pending and it isn't an online payment: the website's note "We'll send you a WhatsApp message to confirm your order. Tap **Confirm** and we'll get it ready."
 - **Guest** (as the website, `21b-order-confirmation-guest-full.png`): no **View my orders**; instead the website's line "Keep this page's link to check your order later." and **Continue shopping**; "What happens next?" starts "Keep this page's link: it is how you can see your order again". **Copy link** is an app-only presentation need: the website shows its link `/order-confirmation/<id>#t=<token>` in the browser's address bar, which the app doesn't have, so the button copies that link (`expo-clipboard`) and says "Link copied". The order id and token are kept in secure store only so that a push about this order opens its confirmation. There is no list of guest orders (decided: the website has none).
-- **States:** loading skeleton; a 404 (or a guest token that doesn't match) shows the website's **"Order not found"** with **Back to shopping**; a customer's link while logged out shows "Please log in to see this order." with **Log in**, then the order; other errors the message with **Try again**; offline, an order opened before shows from the cache with the banner.
+- **States:** loading skeleton; a 404 (or a guest token that doesn't match) shows the website's **"Order not found"** with **Back to shopping**; a customer's link while logged out shows "Please log in to see this order." with **Log in**, then the order; other errors the message with **Try again**; offline, a customer's order opened before shows from the cache with the banner; a guest's confirmation is held in memory only, so after the app restarts it needs a connection ([NON_FUNCTIONAL.md](NON_FUNCTIONAL.md#what-is-cached-and-for-how-long)).
 - **Notification permission:** the first time an order is placed, a short explainer appears ("Get updates when your order is confirmed, shipped and delivered"), with **Turn on** / **Not now**. The system prompt follows only after **Turn on**. It is never asked on first launch.
 
 ### My orders and Order details
@@ -307,7 +318,7 @@ The tab gathers the website header's Account menu and its footer's links (`28-ac
   - a card "Log in to see your orders" with **Log in** and **Create account** (no My orders row, as the website's menu)
   - Wishlist (with its count), Notifications (NEW: the switch for this phone's guest-order pushes)
   - **Shop:** Stores and hours, Contact us, Rate us on Google, About BDH
-  - **Help:** How to order, FAQ, Return policy, Privacy policy (in-app browser)
+  - **Help:** How to order, Track your order, FAQ, Shipping policy, Return & refund policy, Privacy policy, Terms & conditions (in-app browser; as built, the website footer's seven, in its order and words)
 - **Logged in:**
   - name and contact details
   - **Account:** My orders, Wishlist, Change password, Notifications (on / off, and **Open settings** when the OS permission is off), **Log out**
@@ -344,7 +355,7 @@ The tab gathers the website header's Account menu and its footer's links (`28-ac
   - **Sent:** the server's message, else "Your message has been sent successfully!", and the form clears.
   - **Not sent** (500, 502, 503): "Your message couldn't be sent right now. Please try again later, or call or WhatsApp us on {the shop's number, `lib/store-contact.ts`: 0324 7888 628}." Other errors: the server's message (`lib/client/errors.ts`). 429: "Too many attempts. Please wait a few minutes and try again."
   - **Offline:** **Send message** disabled with the offline message; Call and WhatsApp still work.
-- **Help:** FAQ, How to order, Return policy and Privacy policy open in the in-app browser (the website pages).
+- **Help:** How to order, Track your order, FAQ, Shipping policy, Return & refund policy, Privacy policy and Terms & conditions open the website pages in the in-app browser (as built: the website footer's Help column, in its order and words; `bdh-app/src/navigation/links.ts` `HELP_PAGES`). Track your order opens the website's `/track`, as the order screens do.
 
 ### Stores and hours
 

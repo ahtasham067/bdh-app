@@ -53,8 +53,10 @@ Status: TODO, IN PROGRESS, MERGED (pull request, merge commit), BLOCKED, SUPERSE
 | A9b Sentry privacy: traces scrubbed, no customer id, privacy answers                 | app        | MERGED      | #18 `9062f77`                    |
 | W5 `docs/APP` as built (status notes, Sentry, CI, Maestro, PayFast, `api.`, Wi-Fi)   | website    | MERGED      | #40 `84a090d` (deployed with W6) |
 | W6 admin pictures upload one at a time (the Deploy gate's failing test)              | website    | MERGED      | #42 `9323926` (Deploy green)     |
-| A10 `docs/spec` snapshot of `docs/APP` as built, final state                         | app        | IN PROGRESS | #19                              |
-| W7 `docs/APP`: the six app decisions A10 lists, `TESTING.md` without `adb reverse`   | website    | TODO        |                                  |
+| A10 `docs/spec` snapshot of `docs/APP` as built, final state                         | app        | MERGED      | #19 `a783215`                    |
+| W7 `docs/APP`: the six app decisions A10 lists, `TESTING.md` without `adb reverse`   | website    | MERGED      | #43 `e10af93` (Deploy green)     |
+| A11 `docs/spec` at W7, `push:check` resets the stack, the owner's GitHub settings    | app        | IN PROGRESS | this change                      |
+| W8 the local stack's ports outside Linux's ephemeral range (the e2e port flake)      | website    | TODO        |                                  |
 
 The parity audit (2026-12-13, four independent reviews of the app against the website and `docs/APP`) produced A3 to A8 and W3. Intended differences it found: no PayFast in the app; a cancelled unpaid order reads "Payment expired"; tracking opens the website's `/track`; help pages open in the in-app browser; no recent searches and no deal cards; account deletion only when logged in; no saved-addresses screen; a tab bar instead of the website's header and footer.
 
@@ -76,13 +78,18 @@ repositories public, and jobs started again.
   `84a090d`, stopped at its end-to-end gate by the race W6 fixed).
 - **A10** was built, tested and reviewed while the jobs couldn't start (plan:
   [plans/spec-as-built.md](plans/spec-as-built.md)); its pull request #19 passed CI once they could.
-- **W7 is the last change found:** six decisions the app's plans recorded for the specification (A10's
-  `docs/spec/SOURCE.md` lists them with links) go into the website's `docs/APP`, and the website's
-  `TESTING.md` stops naming `adb reverse` (Wi-Fi only since 21 November 2026). Then a new `docs/spec`
-  snapshot in the app.
+- **W7** (website #43, `e10af93`, Deploy green) wrote the six decisions into `docs/APP` and made `TESTING.md`
+  say Wi-Fi. Two checks failed on it once the repository was public: the first was fixed in the same pull
+  request, the second passed on a re-run, and W8 fixes it (its plan, `docs/plans/app-decisions-in-spec.md`):
+  - `Dependency review` picked GitHub's own review, which needs the dependency graph (off, the owner's
+    setting). It now falls back to the lockfile check with a warning while the graph is off.
+  - The full end-to-end suite failed once on "address already in use" for Supabase's port 56422, although the
+    job reserves 56420–56429 first; most likely a connection the runner opened before that step held it. The
+    re-run passed. W8 moves the ports below 32768, so nothing the kernel hands out can hold them.
+- **A11** takes the snapshot at `e10af93` and makes `push:check` reset the stack at its end: its orders broke
+  two of the website's pgTAP assertions in W7 until the local database was reset by hand.
 
 ## Next action
 
-1. Merge A10 (#19) when its checks pass; pull `main`.
-2. W7 in the website (plan, review, the full suite, deploy watched), then its new snapshot in the app, with
-   this file's A10 and W7 rows filled in.
+1. Merge A11 when its checks pass; pull `main`.
+2. W8 in the website (plan, review, the full suite, deploy watched), then this file's A11 and W8 rows.

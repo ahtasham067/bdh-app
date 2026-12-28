@@ -77,6 +77,21 @@ One deployment means one outage. When Vercel or the website is down, `api.<domai
 
   Whether Apple or Google count the Pixel in an in-app browser as the app's tracking isn't settled here. Option 3 is the cautious one before the first store review.
 
+- **Your computer's website stack moved to new ports** (website PR #44, W8, 28 December 2026): the local
+  Supabase stack uses 26420–26429 now (API 26421, database 26422), so an outgoing connection can no longer
+  hold one of its ports. On this computer it already runs there. Your website `.env.local` was not edited:
+  if its `SUPABASE_URL` is `http://127.0.0.1:56421`, make it `http://127.0.0.1:26421` (`npm run dev` and
+  `npm run admin:create` read it), and point any database tool at 26422. On another computer, in the website
+  repo, after pulling `main`: `supabase stop`, then `supabase start` (the data stays). The test stack (`npm run parity:serve`)
+  needs nothing.
+- **Ten open Dependabot pull requests on the website** (#6 to #9, #16 to #20, #38), nine of them major
+  versions (all but #38, a group of 54 minor and patch updates): `lucide-react` 1 (#6), `ts-jest` 29 (#7),
+  `react-day-picker` 10 (#8), `@types/node` 26 (#9), `github/codeql-action` 4 (#16), `supabase/setup-cli` 3
+  (#17), `actions/setup-node` 7 (#18), `actions/upload-artifact` 7 (#19) and `actions/checkout` 7 (#20). This
+  run left them alone. Merge them one at a time, each with its CI and the full suite (the `run-e2e` label), or
+  close the ones you don't want. Comment `@dependabot rebase` on one that conflicts with `main` (#17, #18 and
+  #20 today).
+
 ## 4. Before the first store build
 
 The list in [README "Release checklist"](../README.md#release-checklist-m6), "Also before the first store build": the test backend for preview, the store listing and privacy forms, the demo account, the SDK patch updates.

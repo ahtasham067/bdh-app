@@ -5,14 +5,14 @@ This folder is a read-only copy of the app specification. Do not edit it here: c
 | What               | Value                                                                    |
 | ------------------ | ------------------------------------------------------------------------ |
 | Source             | The website repository `bdh` (`../bdh`), `docs/APP` on `main`            |
-| Source commit      | `84a090d` (W5, PR #40: "the specification as built"); unchanged at `9323926` (W6, PR #42) |
+| Source commit      | `84a090d` (W5, PR #40, "docs/APP as built"); unchanged at `9323926` (W6, PR #42) |
 | Taken on           | 28 December 2026                                                         |
 | How                | `git archive 84a090d docs/APP`, then the files below removed; nothing else edited |
-| Website (baseline) | `bdh` `origin/main`: `d0cd952` (M2), `e455423` and `faebcba` (M3, courier delivery) and `0edb15e` (A3: the FAQ, order tutorial and return policy) for the vendored code in `src/shared/` (each file names its commit); `fe0db65` (M0d push, M0e WhatsApp) for M5 |
+| Website (baseline) | `bdh` `origin/main`: `d0cd952` (M2), `e455423` and `faebcba` (M3, courier delivery) and `0edb15e` (W4; `faq`, `order-tutorial` and `return-policy` vendored there in A3) for the vendored code in `src/shared/` (each file names its commit); `fe0db65` (M0d push, M0e WhatsApp) for M5 |
 
-Before 28 December 2026 the specification lived in the design worktree `bdh-app-design` (branch
-`docs/app-readiness-pack`, last snapshot `44e3e58`). It moved to the website's `main` in W2 (PR #35); that
-worktree is no longer the source.
+Until 28 December 2026 this snapshot was taken from the design worktree `bdh-app-design` (branch
+`docs/app-readiness-pack`, last `44e3e58`). The specification moved to the website's `main` in W2 (PR #35,
+13 December 2026); that worktree is no longer the source.
 
 ## Left out (size)
 
@@ -40,7 +40,8 @@ to be taken into the website's `docs/APP` by a later change, then a new snapshot
   under them, and the website's words win where the designs differ: [catalog-text](../plans/catalog-text.md).
 - **A guest's details are remembered on the phone after an order,** as the website remembers them in the
   browser: the name, phone, email, address and the delivery city last chosen, in `expo-secure-store` (key
-  `guestCheckout`, `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`, never sent anywhere but the order itself). "Not
+  `guestCheckout`, `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`). They are sent only to the website: with the order,
+  and the city with the price quote. "Not
   you? Clear saved details" on Checkout forgets them. On iOS, secure-store data can outlive an uninstall.
   DATA_AND_SECURITY and SCREENS_AND_FLOWS (Checkout) don't describe this yet:
   [cart-checkout-parity](../plans/cart-checkout-parity.md), `src/checkout/guestDetails.ts`.
@@ -53,7 +54,8 @@ to be taken into the website's `docs/APP` by a later change, then a new snapshot
 ```bash
 mkdir -p /tmp/spec
 git -C ../bdh archive --format=tar <commit> docs/APP | tar -x -C /tmp/spec
-# remove the PDF and the PNGs over 1 MiB (the list above), copy over docs/spec (keep this file), update this file
+rsync -a --delete --exclude SOURCE.md /tmp/spec/docs/APP/ docs/spec/
+# then remove the PDF and the PNGs over 1 MiB (the list above) from docs/spec, and update this file
 ```
 
 The API contract is pinned separately: `openapi/openapi.yaml` and `openapi/PINNED_COMMIT` (`npm run api:sync -- <commit>`,

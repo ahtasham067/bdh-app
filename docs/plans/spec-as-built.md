@@ -92,7 +92,25 @@ only `tokens.test.ts` reading `docs/spec`. No blocker. Its findings, and what ch
    `scripts/`, `maestro/` and `e2e/` (67) found two more: `src/api/contact.ts` (API_CONTRACT "Contact") and
    `src/navigation/incomingLink.ts` (BUSINESS_RULES "Notifications"). They become "Ordering needs the
    internet", "Endpoints the app uses" and "Push notifications". Comments only.
-7. **The state file after the merge** needs a commit that the merge itself cannot hold. The A10 row says
-   "in review" here; the next change (or a short state-only pull request) records the merge.
+7. **The state file after the merge** needs a commit that the merge itself cannot hold. The A10 row stays
+   BLOCKED (the file's legend) while the checks can't start; the next change (or a short state-only pull
+   request) records the merge.
 
 Approved with these changes.
+
+## After the code review
+
+An independent review of the whole diff confirmed the snapshot (every blob and mode against a fresh archive),
+the pinned contract, every fact in `SOURCE.md` against the code (the Help rows, the profile card, the guest
+details, the guest order, the catalog decisions, the vendored commits), `api-sync.mjs`, the links and anchors,
+the renamed comment sections (all 69 quoted names resolve) and the commits. No blocker. Fixed:
+
+1. `SOURCE.md` dated the move to `main` wrongly: the specification moved in W2 (13 December 2026); only this
+   snapshot kept coming from the worktree until 28 December.
+2. PR #40's title was misquoted; it now quotes "docs/APP as built".
+3. The guest details are not sent "only with the order": the remembered city also goes with the price quote.
+   Both go only to the website.
+4. `0edb15e` had two labels; it is W4 in both places, with A3's vendored files named.
+5. The refresh steps now use `rsync --delete`, so a file the source deletes goes here too (tried on a copy
+   with a planted stale file: the result equals `docs/spec`).
+6. This plan's item 7 now matches the state file's BLOCKED.

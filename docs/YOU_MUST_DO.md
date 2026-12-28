@@ -8,6 +8,14 @@ The details are elsewhere, kept current:
 - the store steps and their commands: [docs/release/RELEASE_PLAN.md](release/RELEASE_PLAN.md);
 - the release gate: [README "Release checklist"](../README.md#release-checklist-m6).
 
+## 0. Now: GitHub Actions (28 December 2026)
+
+GitHub stopped starting Actions jobs on your account: "recent account payments have failed or your spending
+limit needs to be increased". Until it is fixed, no pull request can be checked and the website can't
+deploy. Fix it in GitHub's Settings, Billing and plans. Then re-run the website's Deploy for `main`
+(`gh run rerun 52191953704 -R ahtasham067/bdh`); [AUTOPILOT_STATE.md](AUTOPILOT_STATE.md) "Next action"
+has the rest.
+
 ## 1. Accounts and keys
 
 1. Apple Developer Program (the Team ID), then an APNs key uploaded to EAS (`npx eas-cli@latest credentials`).

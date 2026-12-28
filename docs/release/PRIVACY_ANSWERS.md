@@ -116,5 +116,3 @@ The policy (`app/privacy-policy/client.tsx`, website repo) covers what the app d
 - that orders placed in the app are not reported to Meta for its ads, and that the app has no ads, advertising ID or analytics; website pages the app opens run the website's Meta Pixel.
 
 If what the app sends to Sentry changes (a customer id, a higher trace rate, screenshots), the policy and both forms change with it. `src/observability/__tests__/sentry.test.ts` and `sentryInit.test.ts` fail on a Sentry user, on per-trace sampling (a later draw changing a launch's answer), on taps being sent and on reading the touched element's text.
-
-**Stale in the spec:** NON_FUNCTIONAL "Crash and error reporting" says a report identifies the user by the internal id; the app sets no Sentry user (the policy says "never your name or customer number"). YOU_MUST_DO §7 lists "location on request" among the policy's additions. Neither the app nor the website reads the device's location (you confirmed "not collected" on 13 Dec 2026), so it isn't added.

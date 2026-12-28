@@ -1,4 +1,4 @@
-// One "Place order" tap (NON_FUNCTIONAL "Timeouts and retries"; API_CONTRACT §1 "Idempotent order
+// One "Place order" tap (NON_FUNCTIONAL "Ordering needs the internet"; API_CONTRACT §1 "Idempotent order
 // placement"): the tap makes one Idempotency-Key (a UUID v4) and one body, and every retry of that tap
 // sends both unchanged, so the server answers a retry with the first order (same orderId, the guest's
 // token again) and never places a second one. A time-out or no connection is retried 3 times (after

@@ -15,11 +15,12 @@ spending limit needs to be increased"). You made both repositories public the sa
 again; the website's Deploy for `9323926` passed.
 
 - Everything in both repositories, their whole history included, can now be read by anyone: the code, the
-  documentation (your email and phone number are in it, as the store listings' contact), the CI and deploy
-  workflows, the test stack's seeded logins (local only) and the local Supabase defaults. A scan of every commit of both (gitleaks, all
-  branches) found no secret; its two hits are throwaway passwords that the live tests create on the local
-  stack. The production keys stay in GitHub's and Vercel's secret settings, which a public repository does not
-  show, and GitHub passes no secret to a pull request from a fork.
+  documentation (your email, the store listings' contact and the Sentry alert address; and your phone, the
+  Play Console contact phone, which those documents call private; it is also the site credit's number), the CI
+  and deploy workflows, the test stack's seeded logins (local only) and the local Supabase defaults. A scan of
+  every commit of both (gitleaks, all branches) found no secret; its two hits are throwaway passwords that the
+  live tests create on the local stack. The production keys stay in GitHub's and Vercel's secret settings,
+  which a public repository does not show, and GitHub passes no secret to a pull request from a fork.
 - A first-time contributor's pull request waits for your approval before its workflows run (the setting is
   "first-time contributors"). Approve none you don't know.
 - If you make them private again, fix the billing or spending limit first (Settings, Billing and plans), or

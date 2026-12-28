@@ -79,8 +79,8 @@ repositories public, and jobs started again.
 - **A10** was built, tested and reviewed while the jobs couldn't start (plan:
   [plans/spec-as-built.md](plans/spec-as-built.md)); its pull request #19 passed CI once they could.
 - **W7** (website #43, `e10af93`, Deploy green) wrote the six decisions into `docs/APP` and made `TESTING.md`
-  say Wi-Fi. Two checks failed on it once the repository was public, both fixed in the same pull request
-  (its plan, `docs/plans/app-decisions-in-spec.md`):
+  say Wi-Fi. Two checks failed on it once the repository was public: the first was fixed in the same pull
+  request, the second passed on a re-run, and W8 fixes it (its plan, `docs/plans/app-decisions-in-spec.md`):
   - `Dependency review` picked GitHub's own review, which needs the dependency graph (off, the owner's
     setting). It now falls back to the lockfile check with a warning while the graph is off.
   - The full end-to-end suite failed once on "address already in use" for Supabase's port 56422, although the

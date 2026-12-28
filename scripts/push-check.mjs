@@ -90,7 +90,13 @@ function checkShape(pushes, orderId, url) {
 /** The stack back to its seed: a skipped reset says why; a reset that fails is a failure of the run. */
 async function resetStack() {
   const what = 'the stack back to its seed (POST /reset)';
-  if (![BASE, CONTROL].every((address) => LOCAL.includes(new URL(address).hostname))) {
+  let local = false;
+  try {
+    local = [BASE, CONTROL].every((address) => LOCAL.includes(new URL(address).hostname));
+  } catch {
+    // A malformed address: the run has failed on it already.
+  }
+  if (!local) {
     rows.push('note  the stack was not reset: the API or the control server is not on this computer');
     return;
   }
@@ -106,7 +112,7 @@ async function resetStack() {
   }
   try {
     const response = await fetch(`${CONTROL}/reset`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-    check(what, response.ok, response.ok ? '' : `HTTP ${response.status}`);
+    check(what, response.ok, response.ok ? '' : `HTTP ${response.status} ${(await response.text()).slice(0, 200)}`);
   } catch (error) {
     check(what, false, error instanceof Error ? error.message : String(error));
   }

@@ -80,3 +80,21 @@ Approved with these changes.
   there) and prints "the stack was not reset: the API or the control server is not on this computer"; the
   stack was then reset by hand.
 - `npm run e2e:api`: 5 suites, 26 tests, passed.
+
+## After the code review
+
+An independent review of the whole diff confirmed the reset's placement and guard, the control server's
+`/reset` (POST, `{"reset":true}` or 500 `{error}`; `courier_cities` truncated too), the snapshot, every GitHub
+claim (both repositories: every security setting off, no ruleset, no branch protection, dependency graph off)
+and the check names. No blocker. Fixed:
+
+1. `AUTOPILOT_STATE.md` said both of W7's failed checks were fixed in its pull request: the e2e one passed on a
+   re-run, and W8 fixes it.
+2. A malformed address made `new URL` throw inside the `finally`, so the rows and the summary were never
+   printed. The guard catches it now. Tried: `PUSH_CHECK_CONTROL='http://[bad'` fails the run, prints the rows,
+   "the stack was not reset" and "Push check: 1 failed."
+3. A failed reset shows the control server's answer, not only its status.
+4. `YOU_MUST_DO.md` step 0 no longer calls every setting free only on a public repository, and names the other
+   rules of `docs/CICD.md` 3.12.
+
+After the fixes, `npm run push:check` passed again on the local stack, ending with the reset.

@@ -3,7 +3,7 @@
 The customer app of Bharawan Di Hatti for iOS and Android: Expo SDK 58 (React Native 0.88), TypeScript,
 Expo Router. It talks only to the website's `/api/*` route handlers. Development builds only, never Expo Go.
 
-The specification is in [docs/spec](docs/spec) (snapshot of `bdh-app-design` `docs/APP`, see
+The specification is in [docs/spec](docs/spec) (snapshot of the website repository's `docs/APP`, see
 [docs/spec/SOURCE.md](docs/spec/SOURCE.md)); the build plan is
 [docs/spec/STACK_AND_PLAN.md](docs/spec/STACK_AND_PLAN.md).
 
@@ -668,7 +668,7 @@ Anything native needs a new store build ([RELEASE_PLAN.md](docs/release/RELEASE_
 | `npm run format:check`         | Prettier (the website's settings)                                                                             |
 | `npm run typecheck`            | TypeScript                                                                                                    |
 | `npm test`                     | Jest + React Native Testing Library                                                                           |
-| `npm run api:sync -- <commit>` | Pin `openapi/openapi.yaml` from `bdh-app-design` at a commit, regenerate the types                            |
+| `npm run api:sync -- <commit>` | Pin `openapi/openapi.yaml` from the website repo (`../bdh`) at a commit, regenerate the types                 |
 | `npm run api:types`            | Generate `src/api/schema.d.ts` from the pinned contract                                                       |
 | `npm run api:check`            | Fail when the generated types are out of date (CI)                                                            |
 | `npm run shared:check`         | Compare `src/shared/` with the website repo at the recorded commit                                            |

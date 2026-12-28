@@ -482,7 +482,9 @@ Without Firebase the phone gets no real Expo token, so development builds take a
 
 1. **The whole server side, without the phone:** `npm run push:check`. It registers as
    `ali@example.com` and as a guest, places, sets the charge, confirms, ships and delivers an order,
-   and checks that each push went once with its channel, tag and link; then unsubscribes.
+   and checks that each push went once with its channel, tag and link; then unsubscribes. At its end it
+   puts the stack back to its seed (as `e2e:api` does), so run it before the steps below, and give the
+   cities again ([Check M3](#check-m3-on-the-phone)) if you gave them before.
 2. **Explainer:** log out, place a guest order. On the confirmation: "Order updates" with Turn on and
    Not now. Turn on, then Allow on Android 13+ (Android 7 to 12 never ask: the sheet doesn't show).
    `curl -s 127.0.0.1:4012/push/devices` lists `ExponentPushToken[bdh-dev-phone]` following the order.
@@ -673,7 +675,7 @@ Anything native needs a new store build ([RELEASE_PLAN.md](docs/release/RELEASE_
 | `npm run api:check`            | Fail when the generated types are out of date (CI)                                                            |
 | `npm run shared:check`         | Compare `src/shared/` with the website repo at the recorded commit                                            |
 | `npm run assets:icons`         | Redraw the icon, splash and notification icon from the logo mark                                              |
-| `npm run push:check`           | Live check of order updates against the test stack's push mock (M5)                                           |
+| `npm run push:check`           | Live check of order updates against the test stack's push mock (M5); resets the stack to its seed at the end  |
 | `npm run e2e:api`              | Live end-to-end runs of the app's API layer against the test stack, every answer checked against the contract |
 | `npm run e2e:smoke`            | Maestro smoke flow on a release-like (`e2e`) build                                                            |
 | `npm run e2e:smoke:dev`        | Maestro smoke flow on the development build over Wi-Fi (Metro running)                                        |

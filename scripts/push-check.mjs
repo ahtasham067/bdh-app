@@ -5,6 +5,9 @@
 // is followed only with its guest token; unsubscribing removes the phone. Never Expo: the stack's mock.
 //
 // Run the stack first (in ../bdh: PARITY_NEXT_PORT=3100 npm run parity:serve), then: npm run push:check
+// At its end the stack goes back to its seed (the control server's /reset, as e2e/live/teardown.js), so
+// the orders it placed don't stay behind for the website's own tests; only on this computer, and only a
+// stack that answers as the store. Local data made on the stack, the cities given by hand included, goes.
 // The seeded accounts' passwords come from the website's scripts/dev/accounts.ts (BDH_REPO, default
 // ../bdh) and are never printed; tokens are printed masked.
 import { randomUUID } from 'node:crypto';
@@ -21,6 +24,8 @@ const stamp = Date.now().toString(36);
 const CUSTOMER_PHONE = `ExponentPushToken[pushcheck-ali-${stamp}]`;
 const GUEST_PHONE = `ExponentPushToken[pushcheck-guest-${stamp}]`;
 const masked = (text) => String(text).replace(/(Expo(?:nent)?PushToken)(\[|%5B)([^\]%]{0,4})[^\]%]*(\]|%5D)?/gi, '$1[$3…]');
+
+const LOCAL = ['127.0.0.1', 'localhost'];
 
 const rows = [];
 let failures = 0;
@@ -80,6 +85,31 @@ function checkShape(pushes, orderId, url) {
       push.priority === 'high',
   );
   check(`each push: data.url ${url}, channel order-updates, tag and thread ${thread}`, right);
+}
+
+/** The stack back to its seed: a skipped reset says why; a reset that fails is a failure of the run. */
+async function resetStack() {
+  const what = 'the stack back to its seed (POST /reset)';
+  if (![BASE, CONTROL].every((address) => LOCAL.includes(new URL(address).hostname))) {
+    rows.push('note  the stack was not reset: the API or the control server is not on this computer');
+    return;
+  }
+  try {
+    const health = await fetch(`${BASE}/api/health`, { headers: { Accept: 'application/json' } });
+    if (!(await health.text()).includes('Stationery Store API')) {
+      rows.push("note  the stack was not reset: /api/health doesn't answer as the store");
+      return;
+    }
+  } catch (error) {
+    rows.push(`note  the stack was not reset: /api/health doesn't answer (${error instanceof Error ? error.message : String(error)})`);
+    return;
+  }
+  try {
+    const response = await fetch(`${CONTROL}/reset`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    check(what, response.ok, response.ok ? '' : `HTTP ${response.status}`);
+  } catch (error) {
+    check(what, false, error instanceof Error ? error.message : String(error));
+  }
 }
 
 try {
@@ -197,6 +227,8 @@ try {
   if (gaveCities) await fetch(`${CONTROL}/courier-cities/clear`, { method: 'POST' });
 } catch (error) {
   check('the run', false, error instanceof Error ? error.message : String(error));
+} finally {
+  await resetStack();
 }
 
 console.log(rows.join('\n'));

@@ -28,6 +28,7 @@ import { STORE_CONTACT } from '@/lib/store-contact';
 import { storedStoreHours } from '@/lib/store-hours';
 import { openExternal, openSitePage, SITE_PAGES } from '@/navigation/links';
 import { useOnline } from '@/offline/network';
+import { useOnlineMethods } from '@/payments/methods';
 import { font } from '@/theme/fonts';
 import { colors, shadowCard } from '@/theme/tokens';
 import { type } from '@/theme/type';
@@ -40,19 +41,24 @@ const LEAD =
 
 /**
  * What the answers may quote: the two amounts and the hours, both amounts or nothing (null: the general
- * answers; a missing amount is never taken as 0). Never `onlinePayments`: the server sends an object
- * (`{enabled: …}`) the answers would read as "yes", and the app takes no online payments.
+ * answers; a missing amount is never taken as 0). `online`: whether checkout offers online payment (the
+ * server's `onlinePayments` is an object, which the answers would read as "yes" even when it is off).
  */
-export function faqSettingsOf(settings: StoreSettings | undefined): FaqSettings | null {
+export function faqSettingsOf(settings: StoreSettings | undefined, online = false): FaqSettings | null {
   const { freeDeliveryThreshold, minimumOrderAmount, storeHours } = settings ?? {};
   if (typeof freeDeliveryThreshold !== 'number' || typeof minimumOrderAmount !== 'number') return null;
-  return { freeDeliveryThreshold, minimumOrderAmount, ...(storeHours && { storeHours: storedStoreHours(storeHours) }) };
+  return {
+    freeDeliveryThreshold,
+    minimumOrderAmount,
+    ...(online && { onlinePayments: true }),
+    ...(storeHours && { storeHours: storedStoreHours(storeHours) }),
+  };
 }
 
 export function ContactScreen() {
   const online = useOnline();
   const settings = useSettings().data;
-  const faq = faqEntries({ settings: faqSettingsOf(settings) }).filter((entry) => CONTACT_FAQ_IDS.includes(entry.id));
+  const faq = faqEntries({ settings: faqSettingsOf(settings, useOnlineMethods().length > 0) }).filter((entry) => CONTACT_FAQ_IDS.includes(entry.id));
   const [form, setForm] = useState<ContactMessage>(EMPTY);
   const [result, setResult] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);

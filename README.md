@@ -173,15 +173,37 @@ With the test stack, `npm run api:lan` and `npm start` running, open BDH from th
    shows no suggestions; Add to cart still works. Turn airplane mode off: the banner goes and the
    lists refresh.
 
+### Paying online on the phone
+
+Online payment (`docs/plans/payfast.md`) shows at checkout only while the server offers it. The test stack
+does, with a mock of PayFast: a page with buttons for each outcome. No real payment, no real PayFast. With
+the test stack, `npm run api:lan` and `npm start` running, and port 4014 open too (below):
+
+1. Put a product in the cart, choose **Pickup from shop**, fill in a name and a phone number, choose
+   **Easypaisa** and press **Place order and pay**. The mock's page opens over the app.
+2. **Decline**: the app comes back by itself (or with **Back to the BDH app**) and says "Payment not
+   completed". **Try paying again**, then **Pay**: "Payment received", and the order says "Paid".
+3. Order again and **close the browser** without paying: "Payment not completed". **Cancel the order**: its
+   items are back in the cart.
+4. Order again and, on the mock's page, **stop the app** (swipe it away). Open it again: it goes to the
+   Payment screen by itself.
+5. **Airplane mode** on the Payment screen: its buttons wait and it says so; back online, it checks by itself.
+6. With **TalkBack**: the title and each change of state are read, and while a payment is processing no pay button is offered.
+
+`npm run api:lan` forwards the mock (`http://<LAN IP>:4014`) and changes the stack's own addresses in its pages
+to this computer's; the real sandbox needs neither.
+
 ### Firewall
 
-The phone must reach two TCP ports on this computer: **8081** (Metro) and **3100** (the test stack). With
+The phone must reach two TCP ports on this computer: **8081** (Metro) and **3100** (the test stack), and
+**4014** to pay on the PayFast mock. With
 `ufw` (Ubuntu), allow them from the home network only (adjust `192.168.1.0/24` to yours; `npm run lan`
 shows the address):
 
 ```bash
 sudo ufw allow from 192.168.1.0/24 to any port 8081 proto tcp
 sudo ufw allow from 192.168.1.0/24 to any port 3100 proto tcp
+sudo ufw allow from 192.168.1.0/24 to any port 4014 proto tcp   # only to pay on the PayFast mock
 ```
 
 With `firewalld`: `sudo firewall-cmd --add-port=8081/tcp --add-port=3100/tcp` (add `--permanent` to keep
@@ -272,6 +294,17 @@ Known gaps in M4:
   covers it) and the FAQ answers (worded by the website with its own address): Help > FAQ opens them.
 - The forced update needs `APP_ANDROID_STORE_URL` / `APP_IOS_STORE_URL` on the server for its Update
   button; without them the button is off.
+
+**Online payment (PayFast)** is done in the app, and off until the shop switches it on
+(`docs/plans/payfast.md`; the website's PR #49):
+
+- **Checkout** offers card or bank account, Easypaisa and JazzCash only while `flags.onlinePayments` and the
+  settings both say so; cash on delivery stays the default.
+- **PayFast's own page** opens in the in-app browser, through a link from the website. No card, bank or wallet
+  detail passes through the app.
+- **The Payment screen** (`/payment/<id>`) shows only what the server says: received, processing, not
+  completed, expired, failed or cancelled. It never believes the browser. A payment under way when the app was
+  closed is looked up when it opens again.
 
 **M5 Push notifications** is done in the app (branch `milestone/m5-push`; the website's M0d push is
 live, and sends once `EXPO_ACCESS_TOKEN` is set):
@@ -533,7 +566,7 @@ the store steps and their commands are in [docs/release/RELEASE_PLAN.md](docs/re
 
 | Gate item                                                                                                   | Where it stands                                                                                                                                                                                                    | What is left                                                                                                                                                                                                                                                                                                                     |
 | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| All **F** flows pass on the emulator and simulator matrix; the **S** subset passes on the physical devices  | Covered by Jest and React Native Testing Library; Maestro has the smoke flow and 9 main journeys, checked by Jest, not run                                                                                         | Write the flows ([End-to-end checks to add later](#end-to-end-checks-to-add-later)), then run them (Wireless debugging, or EAS Workflows)                                                                                                                                                                                        |
+| All **F** flows pass on the emulator and simulator matrix; the **S** subset passes on the physical devices  | Covered by Jest and React Native Testing Library; Maestro has the smoke flow and 10 main journeys, checked by Jest, not run                                                                                        | Write the flows ([End-to-end checks to add later](#end-to-end-checks-to-add-later)), then run them (Wireless debugging, or EAS Workflows)                                                                                                                                                                                        |
 | Contract tests against the test stack and CI, parity included (176 match, 125 expected, 0 diff, 16 skipped) | This repo's CI: lint, formatting, types, Jest (with the accessibility audit) and the API types. `npm run e2e:api` (every answer checked against the contract) and `npm run push:check` pass against the test stack | Parity runs in the website repo's CI: check that it is green on the commit that goes live                                                                                                                                                                                                                                        |
 | Crash-free sessions ≥ 99.5% in internal testing for 3 days                                                  | Sentry is wired, scrubbed, and tagged with the update id                                                                                                                                                           | Internal testing, then Sentry → Releases                                                                                                                                                                                                                                                                                         |
 | Manual VoiceOver and TalkBack                                                                               | The audit checks names, roles and targets in every test                                                                                                                                                            | The checklist below, on one iPhone and one Android phone                                                                                                                                                                                                                                                                         |
@@ -548,7 +581,7 @@ Also before the first store build:
 - [ ] The test backend, then `EXPO_PUBLIC_API_BASE_URL` in the preview EAS environment.
 - [ ] Sentry, Firebase (`GOOGLE_SERVICES_JSON`) and the APNs key in EAS.
 - [ ] The store listing and the privacy forms filled in from [docs/release](docs/release).
-- [ ] The website's privacy policy updated with crash reports.
+- [x] The website's privacy policy covers crash reports and online payment (30 December 2026).
 - [ ] The demo account in App Store Connect and Play Console only.
 - [ ] Android cache cap confirmed on a phone ([Check M6](#check-m6-on-the-phone), step 3).
 - [ ] The device targets measured (below).
@@ -665,7 +698,7 @@ Anything native needs a new store build ([RELEASE_PLAN.md](docs/release/RELEASE_
 | `npm run start:tunnel`         | Metro through a tunnel (when the router isolates devices; Metro only)                                         |
 | `npm run lan`                  | Print this computer's LAN IP and the phone's addresses; check the ports                                       |
 | `npm run lan:env`              | Also write `EXPO_PUBLIC_API_BASE_URL=http://<LAN IP>:3100` into `.env.local`                                  |
-| `npm run api:lan`              | Forward `http://<LAN IP>:3100` to the test stack on `127.0.0.1:3100`                                          |
+| `npm run api:lan`              | Forward `http://<LAN IP>:3100` to the test stack on `127.0.0.1:3100`, and its PayFast mock on 4014            |
 | `npm run lint`                 | ESLint                                                                                                        |
 | `npm run format:check`         | Prettier (the website's settings)                                                                             |
 | `npm run typecheck`            | TypeScript                                                                                                    |
@@ -773,19 +806,20 @@ covers:
 
 The first run on a phone may still find timing or layout problems the check can't see.
 
-| Flow                             | Tags                  | What it checks                                                                                              |
-| -------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `maestro/smoke.yaml`             | smoke                 | The app shell, without a server: Home and every tab (the EAS workflow runs it)                              |
-| `maestro/smoke-dev.yaml`         | smoke-dev             | The same on a development build (`npm run e2e:smoke:dev`)                                                   |
-| `maestro/browse.yaml`            | stack                 | Categories, Stationery's list, Blue Ball Pen's screen, Search's suggestions and results                     |
-| `maestro/guest-checkout.yaml`    | stack, writes         | A guest's pickup order: the website's messages for missing details, then the confirmation and Copy link     |
-| `maestro/checkout-delivery.yaml` | stack, writes, cities | A guest's delivery: a city, the server's charge (₨250, set by the runner), the address, COD, the order      |
-| `maestro/account.yaml`           | stack, writes         | Create account, Log out, a wrong password refused, Log in, an order, My orders, Log out                     |
-| `maestro/cart-count.yaml`        | stack                 | Add to cart and + on a card: the Cart tab says 2 items, also after the app is stopped and opened again      |
-| `maestro/wishlist.yaml`          | stack                 | A card's heart, the header's count, the wishlist, Remove                                                    |
-| `maestro/deep-links.yaml`        | stack                 | `bdh://` links: a product, one that doesn't exist, a category, Reset password; a cold start (release build) |
-| `maestro/offline-browse.yaml`    | stack, offline        | Airplane mode: the banner, the saved list and product, a list not saved, Add to cart (Android)              |
-| `maestro/offline-checkout.yaml`  | stack, offline        | Airplane mode: Proceed to checkout and Place order off with the same words, back on when online (Android)   |
+| Flow                             | Tags                  | What it checks                                                                                                     |
+| -------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `maestro/smoke.yaml`             | smoke                 | The app shell, without a server: Home and every tab (the EAS workflow runs it)                                     |
+| `maestro/smoke-dev.yaml`         | smoke-dev             | The same on a development build (`npm run e2e:smoke:dev`)                                                          |
+| `maestro/browse.yaml`            | stack                 | Categories, Stationery's list, Blue Ball Pen's screen, Search's suggestions and results                            |
+| `maestro/guest-checkout.yaml`    | stack, writes         | A guest's pickup order: the website's messages for missing details, then the confirmation and Copy link            |
+| `maestro/payfast.yaml`           | stack, writes         | Online payment on the PayFast mock: declined, paid at the second try; the app closed meanwhile, the order given up |
+| `maestro/checkout-delivery.yaml` | stack, writes, cities | A guest's delivery: a city, the server's charge (₨250, set by the runner), the address, COD, the order             |
+| `maestro/account.yaml`           | stack, writes         | Create account, Log out, a wrong password refused, Log in, an order, My orders, Log out                            |
+| `maestro/cart-count.yaml`        | stack                 | Add to cart and + on a card: the Cart tab says 2 items, also after the app is stopped and opened again             |
+| `maestro/wishlist.yaml`          | stack                 | A card's heart, the header's count, the wishlist, Remove                                                           |
+| `maestro/deep-links.yaml`        | stack                 | `bdh://` links: a product, one that doesn't exist, a category, Reset password; a cold start (release build)        |
+| `maestro/offline-browse.yaml`    | stack, offline        | Airplane mode: the banner, the saved list and product, a list not saved, Add to cart (Android)                     |
+| `maestro/offline-checkout.yaml`  | stack, offline        | Airplane mode: Proceed to checkout and Place order off with the same words, back on when online (Android)          |
 
 **Tags:**
 

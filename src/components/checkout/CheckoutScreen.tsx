@@ -1,7 +1,8 @@
 // Checkout (/checkout; SCREENS_AND_FLOWS "Checkout"; the website's app/checkout/client.tsx since courier
 // delivery; designs 13, 14, 14b, 19, 50, 50c, 53 for the look): Your details, Delivery or pickup
 // (Delivery by courier to a city of the list and the address, or Pickup from shop, free), Payment
-// method (cash on delivery), Order instructions, Order summary, and a bar with the total and Place
+// method (cash on delivery, or PayFast's ways while the shop offers them: the order is placed unpaid, then
+// the Payment screen opens PayFast's page), Order instructions, Order summary, and a bar with the total and Place
 // order. A guest needs no account; a logged-in customer's details and saved addresses fill in. Every
 // number is the server's (the quote, asked again before ordering). One Place order tap is one order: its
 // Idempotency-Key goes with every retry (src/checkout/placeOrder.ts). Online only: offline, Place order
@@ -17,13 +18,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { joinSpoken } from '@/a11y/announce';
 import { fetchQuote, removeAddress, saveAddress, setAddressCity, type CartQuote, type OrderBody, type SavedAddress } from '@/api/checkout';
 import { errorList, serverMessage, userMessage } from '@/api/errors';
-import { useOrdering, useSettings } from '@/api/queries';
+import { queryKeys, useOrdering, useSettings } from '@/api/queries';
 import { loginHref } from '@/auth/redirect';
 import { saveGuestToken } from '@/auth/session';
 import { syncPush } from '@/push/register';
 import { markExplainerDue } from '@/push/settings';
 import { useSessionStatus } from '@/auth/useSession';
-import { clearCart, lineTitle, orderItem, useCartLines } from '@/cart/cart';
+import { clearCart, lineTitle, orderItem, useCartLines, type CartLine } from '@/cart/cart';
 import { forgetGuestDetails, readGuestDetails, saveGuestDetails, type GuestDetails } from '@/checkout/guestDetails';
 import { checkoutKeys, useAddresses, useCartQuote, useCities, useMe } from '@/checkout/hooks';
 import { newAttempt, sendAttempt, UNCONFIRMED_MESSAGE, type OrderAttempt } from '@/checkout/placeOrder';
@@ -46,14 +47,20 @@ import { GUEST_MESSAGES, validateCustomerContact, validateGuestContact } from '@
 import { minimumOrderHint, minimumOrderMessage, minimumOrderShortfall } from '@/lib/minimum-order';
 import { lineTotal } from '@/lib/money';
 import { instructionsLength, MAX_ORDER_INSTRUCTIONS, ORDER_INSTRUCTIONS_MESSAGES, parseOrderInstructions } from '@/lib/order-instructions';
+import { COD, DEFAULT_PAYMENT_TIMEOUT_MINUTES, isOnlineMethod, type OnlineMethodValue } from '@/lib/payments';
 import { openExternal, openSitePage, SITE_PAGES } from '@/navigation/links';
 import { STORE_CONTACT } from '@/lib/store-contact';
 import { useOnline } from '@/offline/network';
 import { orderKeys } from '@/orders/hooks';
+import { useOnlineMethods } from '@/payments/methods';
+import { rememberPayment } from '@/payments/pending';
+import { requestStart } from '@/payments/start';
 import { font } from '@/theme/fonts';
 import { colors, shadowCard } from '@/theme/tokens';
 import { type } from '@/theme/type';
 import { useUpdateState } from '@/update/appConfig';
+
+type PaymentChoice = typeof COD | OnlineMethodValue;
 
 const PLACE_ORDER = { action: 'place your order' };
 const PLACE_GUEST_ORDER = {
@@ -108,6 +115,7 @@ export function CheckoutScreen() {
   const [savedCity, setSavedCity] = useState<string | null>(null);
   const [saveThis, setSaveThis] = useState(false);
   const [label, setLabel] = useState('Home');
+  const [chosenPayment, setChosenPayment] = useState<PaymentChoice>(COD);
   const [instructions, setInstructions] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
@@ -154,6 +162,8 @@ export function CheckoutScreen() {
   // What a guest's order remembers once it is placed: the form as it was sent, address and city kept for a
   // pickup too (as the website), not the order body.
   const attemptDetails = useRef<GuestDetails | null>(null);
+  // The cart an online order was placed with, given back if the order isn't paid.
+  const attemptLines = useRef<CartLine[]>([]);
 
   // An empty cart has nothing to check out (after an order, the confirmation replaces this screen).
   useEffect(() => {
@@ -191,6 +201,10 @@ export function CheckoutScreen() {
   const total = quote ? (quote.total ?? quote.subtotal) : 0;
   const deliveryPrice =
     !pickup && quote && quote.deliveryCharges !== null ? (quote.deliveryCharges === 0 ? 'Free' : formatCurrency(quote.deliveryCharges)) : null;
+  // The online ways the shop offers now; a choice no longer offered falls back to cash on delivery.
+  const onlineMethods = useOnlineMethods();
+  const paymentMethod: PaymentChoice = onlineMethods.some((entry) => entry.value === chosenPayment) ? chosenPayment : COD;
+  const payingOnline = isOnlineMethod(paymentMethod);
   const instructionsCount = instructionsLength(instructions);
   const tooLong = instructionsCount > MAX_ORDER_INSTRUCTIONS;
 
@@ -253,10 +267,16 @@ export function CheckoutScreen() {
         }
       }
       if (!current.customer && attemptDetails.current) await saveGuestDetails(attemptDetails.current);
+      // To be paid online: the Payment screen starts the payment; the order is remembered until it is settled.
+      const payOnline = isOnlineMethod(current.body.paymentMethod);
+      if (payOnline) {
+        rememberPayment({ orderId: result.orderId, guest: !current.customer, lines: attemptLines.current });
+        requestStart(result.orderId);
+      }
       clearCart();
       setAttempt(null);
       setSubmitting(false);
-      router.replace(`/order-confirmation/${result.orderId}`);
+      router.replace(payOnline ? `/payment/${result.orderId}` : `/order-confirmation/${result.orderId}`);
       return;
     }
     setSubmitting(false);
@@ -280,6 +300,11 @@ export function CheckoutScreen() {
     if (list.length > 1) showTop('Your order could not be placed:', list);
     else showTop(userMessage(failure, current.customer ? PLACE_ORDER : PLACE_GUEST_ORDER));
     setLoginRequired(failure.status === 401);
+    // The shop may have switched online payment off meanwhile: what it offers now is asked again.
+    if (isOnlineMethod(current.body.paymentMethod)) {
+      void queryClient.invalidateQueries({ queryKey: ['app-config'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.settings() });
+    }
     void quoteQuery.refetch();
   };
 
@@ -337,7 +362,7 @@ export function CheckoutScreen() {
           phone: contact.phone,
           ...(!pickup && { address: contact.address ?? form.address.trim(), city: contact.city ?? city }),
         },
-        paymentMethod: 'cod',
+        paymentMethod,
         deliveryType,
         ...(note.instructions && { instructions: note.instructions }),
         subtotal: latest.subtotal,
@@ -346,6 +371,7 @@ export function CheckoutScreen() {
       };
       const next = newAttempt(body, customer);
       attemptDetails.current = customer ? null : { name: form.name, phone: form.phone, email: form.email, address: form.address, city: city || form.city };
+      attemptLines.current = lines;
       setAttempt(next);
       await send(next);
     } catch (failure) {
@@ -426,9 +452,24 @@ export function CheckoutScreen() {
           <RadioRow
             label={pickup ? 'Cash at pickup' : 'Cash on delivery (COD)'}
             hint={pickup ? 'Pay when you collect your order' : 'Pay when your order is delivered'}
-            selected
-            onPress={() => {}}
+            selected={paymentMethod === COD}
+            onPress={() => setChosenPayment(COD)}
           />
+          {onlineMethods.map((entry) => (
+            <RadioRow
+              key={entry.value}
+              label={entry.label}
+              hint={entry.hint}
+              selected={paymentMethod === entry.value}
+              onPress={() => setChosenPayment(entry.value)}
+              testID={`payment-method-${entry.value}`}
+            />
+          ))}
+          {payingOnline ? (
+            <Notice tone="info" announce>
+              {`After you place the order you go to PayFast to pay ${quote && !plusDelivery ? formatCurrency(total) : 'the total'}. Your card, bank or wallet details are entered there, never in this app. The order is held for you for ${settings?.onlinePayments?.timeoutMinutes ?? DEFAULT_PAYMENT_TIMEOUT_MINUTES} minutes while you pay.${settings?.onlinePayments?.mode === 'sandbox' ? ' (Test mode: no real money is taken.)' : ''}`}
+            </Notice>
+          ) : null}
         </View>
         <View style={styles.card}>
           <TextField
@@ -562,7 +603,7 @@ export function CheckoutScreen() {
               <Text style={type.total}>{quote ? totalText(total, plusDelivery) : '…'}</Text>
             </View>
             <Button
-              label={submitting ? 'Placing order...' : 'Place order'}
+              label={submitting ? 'Placing order...' : payingOnline ? 'Place order and pay' : 'Place order'}
               size="xl"
               block
               busy={submitting}

@@ -88,30 +88,30 @@ Decided by the owner:
 
 Full shapes are in [openapi.yaml](openapi.yaml). "Limit" is the rate limit in `lib/server/rate-limit.ts`.
 
-| Group                | Method and path                                                                                     | Auth                     | Notes                                                                                                                                         |
-| -------------------- | --------------------------------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Catalog              | `GET /api/products`                                                                                 | none                     | Filters AND together: `category` (name), `brand` (slug), `search`, `sort`, `minPrice`, `maxPrice`, `featured`, `ids` (≤ 100), `include_sizes` |
-| Catalog              | `GET /api/products/search?q=&limit=&category=&brand=`                                               | none                     | Suggestions; `limit` 1–20 (8 by default)                                                                                                      |
-| Catalog              | `GET /api/products/by-slug/{slug}?include_sizes=true`                                               | none                     | The product screen: `image` is the cover; `images` lists every picture, cover first, when there are 2 or more ([pictures](#product-pictures)) |
-| Catalog              | `GET /api/products/{id}`                                                                            | none                     | By id (deep links with an id); `images` as by slug. Its 404 body is the route handler's own `{ "error": "Product not found" }`                |
-| Catalog              | `GET /api/products/{id}/related`                                                                    | none                     | `{ success, data: Product[] }`, up to 12                                                                                                      |
-| Catalog              | `GET /api/categories`, `GET /api/categories/{id}`                                                   | none                     | Live categories only                                                                                                                          |
-| Catalog              | `GET /api/brands[?category=][&search=]`, `GET /api/brands/{slug}`                                   | none                     | Customers get active brands only; show those with `productCount > 0`                                                                          |
-| Store                | `GET /api/settings`                                                                                 | none                     | Free-delivery amount, minimum order, hours, the pickup outlet and **flags**: `onlinePayments`, `whatsappConfirmation`                         |
-| Store                | `GET /api/ordering`                                                                                 | none                     | Open today and the closure message (shop clock); its slots are for staff only                                                                 |
-| Store                | `GET /api/store-hours`, `GET /api/health`                                                           | none                     |                                                                                                                                               |
-| Cart                 | `POST /api/cart/quote`                                                                              | none                     | `deliveryType` and `city`; not rate-limited                                                                                                   |
-| Orders               | `POST /api/orders`                                                                                  | bearer, or `guest: true` | Limits: 30 / h / IP, 20 / h / session; guests 10 / h / IP and 5 placed / day / phone                                                          |
-| Orders               | `GET /api/orders`, `GET /api/orders/{id}`                                                           | bearer                   | The customer's own only                                                                                                                       |
-| Orders               | `POST /api/orders/{id}/guest` `{ token }`                                                           | guest token              | Any other order or token: the same 404                                                                                                        |
-| Auth                 | `POST /api/auth/user-login`                                                                         | none                     | Limits: 30 / 15 min / IP; 10 failures / 15 min / account                                                                                      |
-| Auth                 | `POST /api/auth/user-register`                                                                      | none                     | Limit 10 / h / IP; answers 201 and logs in                                                                                                    |
-| Auth                 | `POST /api/auth/refresh`, `POST /api/auth/logout`                                                   | refresh token / bearer   |                                                                                                                                               |
-| Auth                 | `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/change-password` | none / none / bearer     | Limits: reset email 5 / h / IP and 3 / h / email; password 10 / h / IP                                                                        |
-| Account              | `GET`, `POST /api/addresses`, `PATCH`, `DELETE /api/addresses/{id}`                                 | bearer                   | Max 5; limit 60 / h / IP                                                                                                                      |
-| Checkout             | `GET /api/cities`                                                                                   | none                     | The courier's cities; empty: pickup only (cached 5 min)                                                                                       |
-| Account              | `POST /api/contact`                                                                                 | none                     | Limit 5 / h / IP                                                                                                                              |
-| Payments (**later**) | `POST /api/payments/start` / `return` / `status`                                                    | bearer or `guestToken`   | Only while `onlinePayments.enabled`; 120 / h / IP                                                                                             |
+| Group    | Method and path                                                                                     | Auth                     | Notes                                                                                                                                         |
+| -------- | --------------------------------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Catalog  | `GET /api/products`                                                                                 | none                     | Filters AND together: `category` (name), `brand` (slug), `search`, `sort`, `minPrice`, `maxPrice`, `featured`, `ids` (≤ 100), `include_sizes` |
+| Catalog  | `GET /api/products/search?q=&limit=&category=&brand=`                                               | none                     | Suggestions; `limit` 1–20 (8 by default)                                                                                                      |
+| Catalog  | `GET /api/products/by-slug/{slug}?include_sizes=true`                                               | none                     | The product screen: `image` is the cover; `images` lists every picture, cover first, when there are 2 or more ([pictures](#product-pictures)) |
+| Catalog  | `GET /api/products/{id}`                                                                            | none                     | By id (deep links with an id); `images` as by slug. Its 404 body is the route handler's own `{ "error": "Product not found" }`                |
+| Catalog  | `GET /api/products/{id}/related`                                                                    | none                     | `{ success, data: Product[] }`, up to 12                                                                                                      |
+| Catalog  | `GET /api/categories`, `GET /api/categories/{id}`                                                   | none                     | Live categories only                                                                                                                          |
+| Catalog  | `GET /api/brands[?category=][&search=]`, `GET /api/brands/{slug}`                                   | none                     | Customers get active brands only; show those with `productCount > 0`                                                                          |
+| Store    | `GET /api/settings`                                                                                 | none                     | Free-delivery amount, minimum order, hours, the pickup outlet and **flags**: `onlinePayments`, `whatsappConfirmation`                         |
+| Store    | `GET /api/ordering`                                                                                 | none                     | Open today and the closure message (shop clock); its slots are for staff only                                                                 |
+| Store    | `GET /api/store-hours`, `GET /api/health`                                                           | none                     |                                                                                                                                               |
+| Cart     | `POST /api/cart/quote`                                                                              | none                     | `deliveryType` and `city`; not rate-limited                                                                                                   |
+| Orders   | `POST /api/orders`                                                                                  | bearer, or `guest: true` | Limits: 30 / h / IP, 20 / h / session; guests 10 / h / IP and 5 placed / day / phone                                                          |
+| Orders   | `GET /api/orders`, `GET /api/orders/{id}`                                                           | bearer                   | The customer's own only                                                                                                                       |
+| Orders   | `POST /api/orders/{id}/guest` `{ token }`                                                           | guest token              | Any other order or token: the same 404                                                                                                        |
+| Auth     | `POST /api/auth/user-login`                                                                         | none                     | Limits: 30 / 15 min / IP; 10 failures / 15 min / account                                                                                      |
+| Auth     | `POST /api/auth/user-register`                                                                      | none                     | Limit 10 / h / IP; answers 201 and logs in                                                                                                    |
+| Auth     | `POST /api/auth/refresh`, `POST /api/auth/logout`                                                   | refresh token / bearer   |                                                                                                                                               |
+| Auth     | `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/change-password` | none / none / bearer     | Limits: reset email 5 / h / IP and 3 / h / email; password 10 / h / IP                                                                        |
+| Account  | `GET`, `POST /api/addresses`, `PATCH`, `DELETE /api/addresses/{id}`                                 | bearer                   | Max 5; limit 60 / h / IP                                                                                                                      |
+| Checkout | `GET /api/cities`                                                                                   | none                     | The courier's cities; empty: pickup only (cached 5 min)                                                                                       |
+| Account  | `POST /api/contact`                                                                                 | none                     | Limit 5 / h / IP                                                                                                                              |
+| Payments | `POST /api/payments/start` / `status` / `cancel`                                                    | bearer or `guestToken`   | Only while `onlinePayments.enabled` ([§ 12](#12-payfast-in-the-app)); 120 / h / IP for the three together                                     |
 
 ### Product pictures
 
@@ -183,7 +183,7 @@ These handlers exist but the customer app must never call them:
 - `/api/cron/*` (Vercel Cron with `CRON_SECRET`)
 - `/api/whatsapp/webhook` (Meta)
 - `/api/payments/payfast/notify` (PayFast)
-- `/api/payments/cancel`: it exists for the website's PayFast flow (later), but the app offers no cancel (decided). An unpaid online order is released when its payment time runs out.
+- `/api/payments/return`: the website's own result page (`/payment/<result>`) sends PayFast's fields there. The app's customers come back to `/payment/app/<result>`, a page that checks them itself ([§ 12](#12-payfast-in-the-app)).
 
 [openapi.yaml](openapi.yaml) leaves them out, so the generated client has no function for them. A CI check in `bdh-app` should fail if any `/api/admin` path appears in its code.
 
@@ -352,13 +352,24 @@ Done in M0e (website PR #33; `lib/server/whatsapp.ts`, `docs/WHATSAPP.md`). The 
 - A **Cancel** tap on a message sent with the older template is ignored: no reply, the order stays Pending for staff to call. Older orders may still show `whatsapp.status: declined` (admin only); the app never reads it.
 - The app sends nothing on WhatsApp. It shows the website's note while `GET /api/settings` says `whatsappConfirmation: true`.
 
-### 12. Later: PayFast and Leopards in the app
+### 12. PayFast in the app
 
-- **PayFast:**
-  - `POST /api/payments/start` returns a form (`action`, `fields`). The app posts it inside a WebView.
-  - It watches for the website's `/payment/<result>` return addresses, then sends their query fields to `POST /api/payments/return` and closes the WebView.
-  - Nothing is trusted from the WebView itself: the server verifies with PayFast as it does for the website (`docs/PAYMENTS.md`).
-- **Leopards:** the app only reads `shipment` in the order JSON. There is no app work beyond the "Your parcel" block.
+Built in December 2026, after M6 (this repository's `lib/server/payments/app.ts`; `docs/PAYMENTS.md`, "The mobile app"). It stays off until the shop switches online payment on (`PAYFAST_ENABLED`; `flags.onlinePayments`). Leopards needs nothing here: the app reads `shipment` in the order JSON ("Your parcel").
+
+PayFast's hosted page opens from a form the browser posts, and an in-app browser can only open an address. So the server gives the app a link, and nothing about the payment passes through the app:
+
+1. **Place the order:** `POST /api/orders` with the chosen `paymentMethod` (`payfast_card`, `payfast_easypaisa` or `payfast_jazzcash`) and an `Idempotency-Key`, like a cash order. It is held unpaid for `onlinePayments.timeoutMinutes` (30).
+2. **Start an attempt:** `POST /api/payments/start` with an `Idempotency-Key` of its own answers `{ reference, redirectUrl }`. `redirectUrl` (`/payment/open?s=…` on the website) works for 10 minutes and opens PayFast's page. What the link carries (the customer's email and phone, PayFast's one-time token) is encrypted.
+3. **The customer pays** on PayFast's own page, in the in-app browser (`expo-web-browser`: Chrome Custom Tabs, Safari). The app sees no card, bank or wallet detail, and no field of PayFast's.
+4. **Back to the app:** PayFast sends the customer to `/payment/app/success` or `/payment/app/failed`. That page checks PayFast's signed fields on the server, as PayFast's own notice is checked, then opens `bdh://payment/<orderId>`, with a button for browsers that ask for a tap first. So the order is paid even when the notice is lost, or the app was closed meanwhile.
+5. **The answer:** `POST /api/payments/status`, always. The link back and the browser closing are never believed. With `check: true` the server asks PayFast about an attempt that is still open.
+   - `paymentStatus` `paid`: paid, the order is Approved.
+   - `pending_payment` with `processing: true`: the bank hasn't finished. The app offers no second payment.
+   - `pending_payment` otherwise: that attempt didn't go through. The app offers another while `canRetry`, and to cancel the order.
+   - `failed`, `cancelled`, `expired`: the order was released, nothing is owed.
+6. **Giving up:** `POST /api/payments/cancel` cancels an order still awaiting its payment and gives its stock back. Paid orders can't be cancelled.
+
+The app's orders send Meta no Purchase when they are paid, as when they are placed: `payment_events` records which orders came from the app. The two pages load no Meta Pixel.
 
 ## Server follow-ups (recommended website fixes)
 

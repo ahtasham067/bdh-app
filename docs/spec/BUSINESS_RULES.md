@@ -100,16 +100,16 @@ Sources: `lib/delivery-slots.ts`, `lib/server/backend/schedule.ts`.
 
 Sources: `lib/client/orders.ts`, `controllers/orders.ts`, `release_unpaid_order`.
 
-| Status                                  | Meaning                                                                                                                        | Set by                                                                                                                                                 |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pending`                               | Placed by a customer or guest                                                                                                  | `POST /orders`                                                                                                                                         |
-| `approved`                              | Confirmed                                                                                                                      | Staff; the customer's WhatsApp **Confirm**; a successful online payment. Staff's phone orders start here.                                              |
-| `on-the-way` (older rows: `on_the_way`) | Out for delivery                                                                                                               | Staff                                                                                                                                                  |
-| `delivered`                             | Delivered                                                                                                                      | Staff                                                                                                                                                  |
-| `cancelled` (API value)                 | Only an unpaid **online** order released after its payment time ran out (PayFast, **later**). Never used for cash on delivery. | `release_unpaid_order` (stock returned). Existing website code, live only once online payments are switched on. The app shows it as "Payment expired". |
+| Status                                  | Meaning                                                                                                                            | Set by                                                                                                                                                                                     |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pending`                               | Placed by a customer or guest                                                                                                      | `POST /orders`                                                                                                                                                                             |
+| `approved`                              | Confirmed                                                                                                                          | Staff; the customer's WhatsApp **Confirm**; a successful online payment. Staff's phone orders start here.                                                                                  |
+| `on-the-way` (older rows: `on_the_way`) | Out for delivery                                                                                                                   | Staff                                                                                                                                                                                      |
+| `delivered`                             | Delivered                                                                                                                          | Staff                                                                                                                                                                                      |
+| `cancelled` (API value)                 | Only an **online** order that was not paid: its payment time ran out, or the customer gave it up. Never used for cash on delivery. | `release_unpaid_order` (stock returned), only while online payments are switched on. The app shows the payment status instead: "Payment expired", "Payment failed" or "Payment cancelled". |
 
 - **The statuses staff use stay as they are:** Pending, Approved, On the way, Delivered (decided).
-- **Orders can't be cancelled** (decided): not by staff, not by customers, and not through WhatsApp.
+- **Orders can't be cancelled** (decided): not by staff, not by customers, and not through WhatsApp. The one exception is an online order that isn't paid yet: its customer can give it up instead of paying (the website's result page, and the app since PayFast was added to it).
 - **Delivered is final (decided):** once an order is `delivered`, nothing about it may change again: status, amounts, payment method, delivery slot or delivery charge.
   - **Enforced since M0b** in the API, the database (`supabase/migrations/20261123000001_delivered_final.sql`) and the admin pages. Before it, as the spec found it: `PATCH /orders/:id` (`controllers/orders.ts` `update`) changes the status, and even the amounts, of a delivered order, and the database has no guard. Only the delivery-charge route (`setDeliveryCharge`) and courier booking (`courier-rules.ts`) already refuse delivered orders.
   - **The server work as planned (M0, built):**
@@ -119,16 +119,18 @@ Sources: `lib/client/orders.ts`, `controllers/orders.ts`, `release_unpaid_order`
     - the admin's status select disables every option on a delivered order
     - the parity scenario `update.otherFields`, which today moves the seeded delivered order 2 back to pending, gets a recorded expected difference
 
-## Payment statuses (online payments: later, behind `onlinePayments`)
+## Payment statuses (online payments, behind `onlinePayments`)
 
 Sources: `lib/payments.ts`, `docs/PAYMENTS.md`.
 
 - **Methods:** `cod`, `payfast_card`, `payfast_easypaisa`, `payfast_jazzcash`. Only the ones in `onlinePayments.methods` are offered.
 - **`paymentStatus` (online orders only):**
-  - `pending_payment`, then `paid`, `failed` or `expired` (API values; the provider's own `cancelled` value is shown as "Payment not completed")
+  - `pending_payment`, then `paid`, `failed`, `cancelled` or `expired` (`lib/payments.ts`: "Awaiting payment", "Paid", "Payment failed", "Payment cancelled", "Payment expired")
+  - a declined attempt, or one cancelled on PayFast's page, leaves the order `pending_payment`: the customer can try again until its time runs out
+  - while the bank hasn't finished an attempt (`processing`), no second payment is offered
   - unpaid orders expire after `timeoutMinutes` (30 by default)
   - there are at most 5 attempts per order
-- **Paid** only when the server has verified PayFast's notice, then the order turns `approved`. The app's WebView return is only a hint.
+- **Paid** only when the server has verified it with PayFast's status API, then the order turns `approved`. In the app, neither the return from PayFast's page nor the closed browser says anything: it shows what `POST /api/payments/status` answers.
 - An order whose delivery charge is to be confirmed can't be paid online: "Online payment isn't available while the delivery charge is to be confirmed. Please choose cash on delivery."
 - No WhatsApp confirmation and no "placed" push until an online order is paid.
 

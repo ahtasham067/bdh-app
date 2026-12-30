@@ -167,7 +167,9 @@ async function main() {
     console.log('');
   }
   console.log('These checks run on this computer, so they pass even if the firewall blocks the phone. From the phone,');
-  console.log(`open ${metroUrl}/status and ${apiUrl}/api/health in its browser: both must answer (the firewall must allow 8081 and 3100).`);
+  console.log(
+    `open ${metroUrl}/status and ${apiUrl}/api/health in its browser: both must answer (the firewall must allow 8081 and 3100, and 4014 to pay on the PayFast mock).`,
+  );
 
   if (process.argv.includes('--write')) {
     const file = writeEnvLocal(root, apiUrl);

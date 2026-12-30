@@ -214,6 +214,8 @@ export interface StoreSettings {
   storeHours?: StoreHours;
   pickup?: PickupOutlet;
   whatsappConfirmation?: boolean;
+  /** Online payment (PayFast): the ways offered, whether it is a test (`sandbox`), and how long an unpaid order is held. */
+  onlinePayments?: { enabled?: boolean; provider?: string; mode?: string; methods?: string[]; timeoutMinutes?: number };
 }
 
 export async function fetchSettings({ signal }: Options = {}): Promise<StoreSettings> {

@@ -1,0 +1,6 @@
+# The website's return page opens the app by itself, or after its button is tapped.
+appId: pk.bdh.app
+---
+- tapOn:
+    text: Back to the BDH app
+    optional: true

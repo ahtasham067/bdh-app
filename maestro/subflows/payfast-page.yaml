@@ -1,0 +1,9 @@
+# The mock's page of PayFast, in the phone's browser. Chrome's first run asks its own questions.
+appId: pk.bdh.app
+---
+- tapOn:
+    text: Use without an account
+    optional: true
+- extendedWaitUntil:
+    visible: PayFast sandbox \(mock\)
+    timeout: 60000

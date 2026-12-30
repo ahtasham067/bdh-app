@@ -11,7 +11,7 @@ Every feature in [FEATURES.md](../FEATURES.md) and every rule in [BUSINESS_RULES
 
 | Feature                             | PNG                                                                 | Note                                        |
 | ----------------------------------- | ------------------------------------------------------------------- | ------------------------------------------- |
-| `onlinePayments.enabled` (off / on) | `19-bill-rounding.png` (off: COD only), `20-payfast-later.png` (on) | On is LATER                                 |
+| `onlinePayments.enabled` (off / on) | `19-bill-rounding.png` (off: COD only), `20-payfast-later.png` (on) | Built; on once the shop switches PayFast on |
 | `onlinePayments.methods`            | `20-payfast-later.png`                                              | Card, Easypaisa, JazzCash                   |
 | `whatsappConfirmation`              | `21-order-confirmation.png`                                         | The WhatsApp note shows only when on        |
 | `placesEnabled`                     | `15-location.png`, `13-checkout-full.png`                           | Off: the same card without the search field |
@@ -105,7 +105,7 @@ Every feature in [FEATURES.md](../FEATURES.md) and every rule in [BUSINESS_RULES
 | Normal or urgent delivery with a time slot                                     | `18-urgent-slot.png`                                                          |
 | Order instructions (≤ 500)                                                     | `13-checkout-full.png`, `14b-checkout-errors.png`                             |
 | Payment: cash on delivery                                                      | `19-bill-rounding.png`                                                        |
-| Payment: card, Easypaisa, JazzCash (LATER)                                     | `20-payfast-later.png`                                                        |
+| Payment: card, Easypaisa, JazzCash (behind its flag)                           | `20-payfast-later.png`                                                        |
 | Place order: re-priced, never twice for one tap                                | `13-checkout.png`, `50c-unconfirmed-order.png`                                |
 | Disabled offline, with a message                                               | `50-offline-checkout.png`                                                     |
 
@@ -171,7 +171,7 @@ Every feature in [FEATURES.md](../FEATURES.md) and every rule in [BUSINESS_RULES
 | Slot no longer on offer (`slot_unavailable`)                                               | `50b-checkout-error.png`                                                                          |                                                          |
 | Order statuses (Pending, Approved, On the way, Delivered); no cancel                       | `22-orders.png`, `00b-design-system-components.png`                                               | No cancel control anywhere                               |
 | Delivered is final                                                                         | `22-orders.png`                                                                                   | Nothing on a delivered order can be changed; server rule |
-| Payment statuses (LATER)                                                                   | `20-payfast-later.png`                                                                            | "Payment expired" when shown later                       |
+| Payment statuses                                                                           | `20-payfast-later.png`                                                                            | The payment screen follows the website's result page     |
 | WhatsApp confirmation (Confirm only)                                                       | `21-order-confirmation.png`                                                                       |                                                          |
 | Push: order updates only, no quiet hours, no marketing                                     | `59-push-samples.png`, `31-notifications.png`                                                     |                                                          |
 | Customers register as on the website; staff never in the app                               | `25-register.png`                                                                                 |                                                          |

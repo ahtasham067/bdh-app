@@ -59,7 +59,7 @@ Status: TODO, IN PROGRESS, MERGED (pull request, merge commit), BLOCKED, SUPERSE
 | W8 the local stack's ports outside Linux's ephemeral range (the e2e port flake)      | website    | MERGED | #44 `061069b` (Deploy green)     |
 | A12 the run's final state; the owner's steps after W8                                | app        | MERGED | #21 (this pull request)          |
 
-The parity audit (2026-12-13, four independent reviews of the app against the website and `docs/APP`) produced A3 to A8 and W3. Intended differences it found: no PayFast in the app; a cancelled unpaid order reads "Payment expired"; tracking opens the website's `/track`; help pages open in the in-app browser; no recent searches and no deal cards; account deletion only when logged in; no saved-addresses screen; a tab bar instead of the website's header and footer.
+The parity audit (2026-12-13, four independent reviews of the app against the website and `docs/APP`) produced A3 to A8 and W3. Intended differences it found: no PayFast in the app (no longer: since 30 December 2026 the app offers online payment behind the same switch as the website, [docs/plans/payfast.md](plans/payfast.md)); a cancelled unpaid order read "Payment expired" (now "Payment expired", "Payment failed" or "Payment cancelled", by its payment status); tracking opens the website's `/track`; help pages open in the in-app browser; no recent searches and no deal cards; account deletion only when logged in; no saved-addresses screen; a tab bar instead of the website's header and footer.
 
 ## Owner's steps
 

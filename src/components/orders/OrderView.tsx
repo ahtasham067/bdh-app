@@ -10,6 +10,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import CircleCheck from 'lucide-react-native/icons/circle-check';
+import CircleX from 'lucide-react-native/icons/circle-x';
+import Clock from 'lucide-react-native/icons/clock';
 import Copy from 'lucide-react-native/icons/copy';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -30,7 +32,8 @@ import { lineTotal } from '@/lib/money';
 import type { StoreHours } from '@/lib/store-hours';
 import { trackHref } from '@/lib/tracking-stages';
 import { openSitePage, siteUrl } from '@/navigation/links';
-import { formatOrderDay, formatOrderTime, paymentMethodLabel, statusPill } from '@/orders/format';
+import { formatOrderDay, formatOrderTime, paymentMethodLabel, paymentPill, statusPill, wasReleased } from '@/orders/format';
+import { requestStart } from '@/payments/start';
 import { font } from '@/theme/fonts';
 import { colors, shadowCard } from '@/theme/tokens';
 import { type } from '@/theme/type';
@@ -40,13 +43,20 @@ export const KEEP_LINK = 'Keep this page’s link to check your order later.';
 export const TRACKING_COPIED = 'Consignment number copied';
 export const LINK_COPIED = 'Link copied';
 
-/** The four steps after an order (the guest's first one is about the link). */
-export function nextSteps(guest: boolean, method: string): string[] {
+/** The four steps after an order (the website's lib/order-next-steps.ts; the guest's first one is about the link). */
+export function nextSteps(order: { guest?: boolean; deliveryType?: string; paymentMethod?: string; paymentStatus?: string | null }): string[] {
+  const pickup = order.deliveryType === 'pickup';
   return [
-    guest ? 'Keep this page’s link: it is how you can see your order again' : 'You will receive a confirmation email shortly',
-    'Our team will prepare your order for delivery',
-    'You’ll receive delivery updates via SMS or email',
-    `Pay via ${paymentMethodLabel(method || 'cod').toLowerCase()} when your order arrives`,
+    order.guest ? 'Keep this page’s link: it is how you can see your order again' : 'You will receive a confirmation email shortly',
+    pickup ? 'Our team will prepare your order for pickup' : 'Our team will prepare your order for delivery',
+    pickup ? 'We will call you when it is ready to collect from the shop' : 'You’ll receive delivery updates via SMS or email',
+    order.paymentStatus === 'paid'
+      ? `Your payment was received online: nothing to pay ${pickup ? 'when you collect it' : 'on delivery'}`
+      : order.paymentStatus
+        ? 'Pay online to confirm the order'
+        : pickup
+          ? 'Pay at the shop when you collect your order'
+          : `Pay via ${paymentMethodLabel(order.paymentMethod || 'cod').toLowerCase()} when your order arrives`,
   ];
 }
 
@@ -130,7 +140,11 @@ export function OrderView({
     ? ''
     : `${address?.address ?? ''}${address?.city ? `, ${address.city}` : ''}${address?.zipCode ? ` ${address.zipCode}` : ''}`.replace(/^, /, '');
   const phone = order.guest ? address?.phone : order.userPhoneNumber;
-  const pill = statusPill(order.status);
+  const pill = statusPill(order.status, order.paymentStatus);
+  const payment = paymentPill(order.paymentStatus);
+  const unpaid = order.paymentStatus === 'pending_payment';
+  const released = wasReleased(order.paymentStatus);
+  const heading = released ? 'Order cancelled' : unpaid ? 'Order awaiting payment' : mode === 'details' ? 'Thank you for your order' : 'Order confirmed!';
   const statusName = `Order status: ${pill.label}`;
 
   const copyLink = async () => {
@@ -144,28 +158,47 @@ export function OrderView({
   return (
     <>
       <View style={styles.head}>
-        <Ring size={56} background={colors.tintGreen}>
-          <CircleCheck size={30} color={colors.tintGreenInk} strokeWidth={2} />
-        </Ring>
-        {mode === 'details' ? (
-          <>
-            <Text style={type.hero} accessibilityRole="header">
-              Thank you for your order
-            </Text>
-            <Text style={[type.body, styles.soft]}>
-              {[`Order #${order.id}`, order.createdAt ? formatOrderDay(order.createdAt) : null].filter(Boolean).join(' · ')}
-            </Text>
-            <Pill label={pill.label} tone={pill.tone} name={statusName} style={styles.pill} />
-          </>
+        {released ? (
+          <Ring size={56} background={colors.tintRose}>
+            <CircleX size={30} color={colors.sale} strokeWidth={2} />
+          </Ring>
+        ) : unpaid ? (
+          <Ring size={56} background={colors.tintAmber}>
+            <Clock size={30} color={colors.tintAmberInk} strokeWidth={2} />
+          </Ring>
         ) : (
-          <>
-            <Text style={type.hero} accessibilityRole="header">
-              Order confirmed!
-            </Text>
-            <Text style={[type.body, styles.soft]}>Thank you for your order · Order #{order.id}</Text>
-            <Pill label={pill.label} tone={pill.tone} name={statusName} style={styles.pill} />
-          </>
+          <Ring size={56} background={colors.tintGreen}>
+            <CircleCheck size={30} color={colors.tintGreenInk} strokeWidth={2} />
+          </Ring>
         )}
+        <Text style={type.hero} accessibilityRole="header">
+          {heading}
+        </Text>
+        <Text style={[type.body, styles.soft]}>
+          {mode === 'details' || released || unpaid
+            ? [`Order #${order.id}`, order.createdAt ? formatOrderDay(order.createdAt) : null].filter(Boolean).join(' · ')
+            : `Thank you for your order · Order #${order.id}`}
+        </Text>
+        <View style={styles.pills}>
+          <Pill label={pill.label} tone={pill.tone} name={statusName} />
+          {payment ? <Pill label={payment.label} tone={payment.tone} name={`Payment: ${payment.label}`} /> : null}
+        </View>
+        {released ? <Text style={[type.body, styles.soft]}>It was not paid online in time, so nothing was charged.</Text> : null}
+        {unpaid ? (
+          <>
+            <Text style={[type.body, styles.soft]}>Pay online to confirm it: the order is held for you for a short while.</Text>
+            <Button
+              label={`Pay ${formatCurrency(order.total ?? order.subtotal)} now`}
+              size="lg"
+              block
+              onPress={() => {
+                requestStart(order.id);
+                router.push(`/payment/${order.id}`);
+              }}
+              testID="pay-now"
+            />
+          </>
+        ) : null}
       </View>
       {mode === 'confirmation' && whatsapp && order.status === 'pending' && !order.paymentStatus ? (
         <Notice tone="info">
@@ -268,26 +301,28 @@ export function OrderView({
         <Button label="Continue shopping" tone={guest ? 'solid' : 'outline'} size="lg" block onPress={() => router.navigate('/products')} />
         {pickup ? null : <Button label="Track your order" tone="outline" size="lg" block onPress={() => openTracking(order.shipment?.trackingNumber)} />}
       </View>
-      <View style={styles.card}>
-        <Text style={type.cardTitle} accessibilityRole="header">
-          What happens next?
-        </Text>
-        {nextSteps(guest, order.paymentMethod).map((step, index) => (
-          <View key={step} style={styles.step}>
-            <View style={styles.number}>
-              <Text style={styles.numberText}>{index + 1}</Text>
+      {released ? null : (
+        <View style={styles.card}>
+          <Text style={type.cardTitle} accessibilityRole="header">
+            What happens next?
+          </Text>
+          {nextSteps({ ...order, guest }).map((step, index) => (
+            <View key={step} style={styles.step}>
+              <View style={styles.number}>
+                <Text style={styles.numberText}>{index + 1}</Text>
+              </View>
+              <Text style={[type.body, styles.soft, styles.grow]}>{step}</Text>
             </View>
-            <Text style={[type.body, styles.soft, styles.grow]}>{step}</Text>
-          </View>
-        ))}
-      </View>
+          ))}
+        </View>
+      )}
     </>
   );
 }
 
 const styles = StyleSheet.create({
   head: { gap: 6 },
-  pill: { marginTop: 6 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
   card: { gap: 10, padding: 16, borderRadius: 24, backgroundColor: colors.surface, ...shadowCard },
   cardTitle: { ...type.cardTitle, ...font(900) },
   soft: { color: colors.inkSoft },

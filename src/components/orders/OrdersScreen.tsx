@@ -1,6 +1,6 @@
 // My orders (/orders; design 22, 41-empty-orders; the website's /orders): the logged-in customer's
 // orders, newest first, 10 at a time with "Show more orders". Each card: its number and status pill
-// (and "Pickup"), the day, item count, payment and phone, "+ delivery, to be confirmed by the shop"
+// (an online order's payment beside it: "Awaiting payment" or "Paid"; and "Pickup"), the day, item count, payment and phone, "+ delivery, to be confirmed by the shop"
 // when the shop still sets it, the courier parcel with Track, the total and View details. Logged out:
 // Log in, then back here. Offline: the last list loaded (saved 3 days), with when it was saved.
 import { router } from 'expo-router';
@@ -23,7 +23,7 @@ import { Pill } from '@/components/ui/Tag';
 import { formatCurrency } from '@/lib/currency';
 import { useOnline } from '@/offline/network';
 import { usePullToRefresh } from '@/offline/pullToRefresh';
-import { formatOrderDay, paymentMethodLabel, parcelLine, statusPill } from '@/orders/format';
+import { formatOrderDay, paymentMethodLabel, paymentPill, parcelLine, statusPill } from '@/orders/format';
 import { useMyOrders } from '@/orders/hooks';
 import { font } from '@/theme/fonts';
 import { colors, shadowCard } from '@/theme/tokens';
@@ -40,7 +40,8 @@ export function orderMeta(order: OrderDetails): string {
 }
 
 export function OrderCard({ order }: { order: OrderDetails }) {
-  const pill = statusPill(order.status);
+  const pill = statusPill(order.status, order.paymentStatus);
+  const payment = paymentPill(order.paymentStatus);
   return (
     <View style={styles.card} testID={`order-${order.id}`}>
       <View style={styles.between}>
@@ -49,6 +50,7 @@ export function OrderCard({ order }: { order: OrderDetails }) {
         </Text>
         <View style={styles.pills}>
           <Pill label={pill.label} tone={pill.tone} name={`Order status: ${pill.label}`} />
+          {payment ? <Pill label={payment.label} tone={payment.tone} name={`Payment: ${payment.label}`} /> : null}
           {order.deliveryType === 'pickup' ? <Pill label="Pickup" tone="violet" /> : null}
         </View>
       </View>

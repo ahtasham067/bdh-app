@@ -5,9 +5,9 @@ This folder is a read-only copy of the app specification. Do not edit it here: c
 | What               | Value                                                                    |
 | ------------------ | ------------------------------------------------------------------------ |
 | Source             | The website repository `bdh` (`../bdh`), `docs/APP` on `main`            |
-| Source commit      | `e10af93` (W7, PR #43: the app's parity decisions written into `docs/APP`)        |
-| Taken on           | 28 December 2026                                                         |
-| How                | `git archive e10af93 docs/APP`, then the files below removed; nothing else edited |
+| Source commit      | `a0fbd53` (PR #49: online payment in the app)                            |
+| Taken on           | 30 December 2026                                                         |
+| How                | `git archive a0fbd53 docs/APP`, then the files below removed; nothing else edited |
 | Website (baseline) | `bdh` `origin/main`: `d0cd952` (M2), `e455423` and `faebcba` (M3, courier delivery) and `0edb15e` (W4; `faq`, `order-tutorial` and `return-policy` vendored there in A3) for the vendored code in `src/shared/` (each file names its commit); `fe0db65` (M0d push, M0e WhatsApp) for M5 |
 
 Until 28 December 2026 this snapshot was taken from the design worktree `bdh-app-design` (branch
@@ -33,5 +33,5 @@ rsync -a --delete --exclude SOURCE.md /tmp/spec/docs/APP/ docs/spec/
 ```
 
 The API contract is pinned separately: `openapi/openapi.yaml` and `openapi/PINNED_COMMIT` (`npm run api:sync -- <commit>`,
-from the same website repository). It is pinned at `0edb15e` (W4), whose `docs/APP/openapi.yaml` is byte-identical to this
-snapshot's.
+from the same website repository). It is pinned at `a0fbd53`, the commit of this snapshot, whose
+`docs/APP/openapi.yaml` is byte-identical to it.

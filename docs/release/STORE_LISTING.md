@@ -6,16 +6,16 @@ Only facts the app and the shop really have are written here. Change any of them
 
 ## Names and identifiers
 
-| Field                  | Value                                                                         | Limit        |
-| ---------------------- | ----------------------------------------------------------------------------- | ------------ |
-| Store name (both)      | Bharawan Di Hatti                                                             | 30 (17 used) |
-| Home-screen name       | BDH (`app.config.ts` `name`)                                                  |              |
-| iOS subtitle           | Kids, Toys & Stationery                                                       | 30 (23 used) |
-| Play short description | Toys, stationery and school supplies from Sahiwal, delivered across Pakistan. | 80 (77 used) |
-| Bundle ID / package    | `pk.bdh.app` (permanent once published)                                       |              |
-| Category               | Shopping (both stores)                                                        |              |
-| Content rating         | Everyone / 4+: no user-generated content shown, no ads, no gambling           |              |
-| Price                  | Free; no in-app purchases (orders are paid on delivery, outside the stores)   |              |
+| Field                  | Value                                                                                                              | Limit        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------ |
+| Store name (both)      | Bharawan Di Hatti                                                                                                  | 30 (17 used) |
+| Home-screen name       | BDH (`app.config.ts` `name`)                                                                                       |              |
+| iOS subtitle           | Kids, Toys & Stationery                                                                                            | 30 (23 used) |
+| Play short description | Toys, stationery and school supplies from Sahiwal, delivered across Pakistan.                                      | 80 (77 used) |
+| Bundle ID / package    | `pk.bdh.app` (permanent once published)                                                                            |              |
+| Category               | Shopping (both stores)                                                                                             |              |
+| Content rating         | Everyone / 4+: no user-generated content shown, no ads, no gambling                                                |              |
+| Price                  | Free; no in-app purchases (orders are for physical goods, paid on delivery or through PayFast, outside the stores) |              |
 
 ## iOS promotional text (170, editable without a review)
 
@@ -52,7 +52,7 @@ Only facts the app and the shop really have are written here. Change any of them
 Before pasting:
 
 - "No tracking" holds: since 28 December 2026 the website sends Meta nothing for orders placed in the app ([PRIVACY_ANSWERS.md](PRIVACY_ANSWERS.md#meta-and-app-orders-decided-and-done)).
-- Say "online payment" only once the app offers it. Today the app offers cash on delivery only (`src/api/checkout.ts` `paymentMethod: 'cod'`).
+- Say "online payment" only once the shop has switched it on (`PAYFAST_ENABLED` on the website, `flags.onlinePayments` in `GET /api/app/config`). The app can take it, but it is off, so the text above names cash on delivery only. Once it is on, add after that line: "• Or pay online by card, bank account, Easypaisa or JazzCash, on PayFast's secure page."
 
 ## iOS keywords (100 characters, commas, no spaces after them)
 

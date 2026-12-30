@@ -1,0 +1,30 @@
+# A guest's pickup order for Blue Ball Pen, to be paid with Easypaisa.
+appId: pk.bdh.app
+---
+- runFlow: cart-blue-ball-pen.yaml
+- tapOn:
+    id: proceed-to-checkout
+- extendedWaitUntil:
+    visible:
+      id: place-order
+      enabled: true
+    timeout: 30000
+- tapOn:
+    id: checkout-name
+- eraseText
+- inputText: Maestro Payer
+- tapOn:
+    id: checkout-phone
+- eraseText
+- inputText: ${'0300' + output.stamp}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: payment-method-payfast_easypaisa
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: payment-method-payfast_easypaisa
+- assertVisible: Place order and pay
+- tapOn:
+    id: place-order

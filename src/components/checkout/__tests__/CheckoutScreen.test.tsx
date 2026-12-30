@@ -4,12 +4,15 @@ import { act, screen, userEvent, waitFor, within } from '@testing-library/react-
 import * as SecureStore from 'expo-secure-store';
 
 import { clearSession, getGuestToken, loadSession, saveSession, __resetSessionForTests } from '@/auth/session';
-import { addToCart, readCart, type CartItem } from '@/cart/cart';
+import { addToCart, clearCart, readCart, type CartItem } from '@/cart/cart';
 import { GUEST_DETAILS_KEY } from '@/checkout/guestDetails';
 import { UNCONFIRMED_MESSAGE } from '@/checkout/placeOrder';
 import { matchCities } from '@/components/checkout/CityPicker';
 import { CheckoutScreen } from '@/components/checkout/CheckoutScreen';
+import { PENDING_KEY, pendingPayments } from '@/payments/pending';
+import { startRequested, __resetStartsForTests } from '@/payments/start';
 import { appStore } from '@/storage/kv';
+import { requestErrors } from '@/test/contract';
 import { settleAnnouncements, watchAnnouncements } from '@/test/announce';
 import { networkDown, renderWithProviders, reply, serveApi, servedRequests, type Served } from '@/test/render';
 
@@ -628,5 +631,93 @@ describe('what VoiceOver and TalkBack are told', () => {
     await userEvent.press(screen.getByRole('checkbox', { name: 'Save this address to my account' }));
     await settleAnnouncements();
     expect(said()).toEqual(['You can save at most 5 addresses. Remove one first.']);
+  });
+});
+
+describe('paying online', () => {
+  const ALL = ['payfast_card', 'payfast_easypaisa', 'payfast_jazzcash'];
+  const offered = (methods = ALL, enabled = true) => ({
+    ...settings,
+    onlinePayments: { enabled, provider: 'payfast', mode: 'sandbox', methods, timeoutMinutes: 30 },
+  });
+  const config = (onlinePayments: boolean) => ({ flags: { push: false, onlinePayments, courierTracking: true } });
+  const online = (extra: Record<string, unknown> = {}) => stack({ '/api/settings': offered(), '/api/app/config': config(true), ...extra });
+  const EASYPAISA = /^Easypaisa, /;
+
+  beforeEach(() => {
+    appStore.remove(PENDING_KEY);
+    __resetStartsForTests();
+  });
+
+  test.each([
+    ['the app’s switch is off', { '/api/settings': offered(), '/api/app/config': config(false) }],
+    ['the shop’s switch is off', { '/api/settings': offered(ALL, false), '/api/app/config': config(true) }],
+    ['the app’s switch isn’t known', { '/api/settings': offered(), '/api/app/config': reply(500, {}) }],
+  ])('%s: cash on delivery only', async (_when, routes) => {
+    stack(routes);
+    await renderWithProviders(<CheckoutScreen />);
+    await screen.findByLabelText('Delivery charges, Choose your city');
+    await waitFor(() => expect(servedRequests().some((entry) => entry.url.pathname === '/api/app/config')).toBe(true));
+    expect(screen.queryByRole('radio', { name: EASYPAISA })).toBeNull();
+    expect(screen.getByRole('radio', { name: /^Cash on delivery/ })).toBeChecked();
+  });
+
+  test('only the ways the shop lists; cash stays chosen until another is picked', async () => {
+    online({ '/api/settings': offered(['payfast_easypaisa']) });
+    await renderWithProviders(<CheckoutScreen />);
+    expect(await screen.findByRole('radio', { name: EASYPAISA })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: /^Cash on delivery/ })).toBeChecked();
+    expect(screen.queryByRole('radio', { name: /^JazzCash/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Place order' })).toBeOnTheScreen();
+  });
+
+  test('placed unpaid, remembered with its cart, then the Payment screen starts the payment', async () => {
+    // The price as the catalog's lines hold it (a number, as the contract asks).
+    clearCart();
+    addToCart({ ...notebook, price: 120 }, 5);
+    online({ 'POST /api/orders': reply(201, { orderId: '128', guestToken: 'g'.repeat(43) }) });
+    await renderWithProviders(<CheckoutScreen />);
+    await fillDetails();
+    await chooseCity('Lahore');
+    await userEvent.type(screen.getByLabelText('Address, required'), 'House 12, Street 4, Model Town');
+    await screen.findByLabelText('Delivery charges, ₨240.12');
+    await userEvent.press(await screen.findByRole('radio', { name: EASYPAISA }));
+    expect(
+      screen.getByText(
+        'After you place the order you go to PayFast to pay ₨840. Your card, bank or wallet details are entered there, never in this app. The order is held for you for 30 minutes while you pay. (Test mode: no real money is taken.)',
+      ),
+    ).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: 'Place order and pay' }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/payment/128'));
+    const [request, ...more] = orderRequests();
+    expect(more).toEqual([]);
+    expect(request.body).toMatchObject({ guest: true, paymentMethod: 'payfast_easypaisa', total: 840 });
+    expect(requestErrors('/api/orders', 'POST', request.body)).toEqual([]);
+    expect(startRequested('128')).toBe(true);
+    expect(pendingPayments()).toMatchObject([{ orderId: '128', guest: true, lines: [{ id: 7, quantity: 5 }] }]);
+    expect(readCart()).toEqual([]);
+    expect(await getGuestToken('128')).toBe('g'.repeat(43));
+  });
+
+  test('switched off meanwhile: the server’s words, the offer asked again, cash on delivery chosen', async () => {
+    let on = true;
+    online({
+      '/api/app/config': () => config(on),
+      'POST /api/orders': () => {
+        on = false;
+        return reply(422, { error: 'Online payment is not available right now. Please choose cash on delivery.' });
+      },
+    });
+    await renderWithProviders(<CheckoutScreen />);
+    await fillDetails();
+    await userEvent.press(screen.getByRole('radio', { name: /^Pickup from shop/ }));
+    await userEvent.press(await screen.findByRole('radio', { name: EASYPAISA }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Place order and pay' })).toBeEnabled());
+    await userEvent.press(screen.getByRole('button', { name: 'Place order and pay' }));
+    expect(await screen.findByText('Online payment is not available right now. Please choose cash on delivery.')).toBeOnTheScreen();
+    await waitFor(() => expect(screen.queryByRole('radio', { name: EASYPAISA })).toBeNull());
+    expect(screen.getByRole('radio', { name: /^Cash at pickup/ })).toBeChecked();
+    expect(pendingPayments()).toEqual([]);
+    expect(readCart()).toHaveLength(1);
   });
 });

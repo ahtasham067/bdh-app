@@ -17,9 +17,14 @@
 // - The save is awaited for at most LINK_SAVE_WAIT_MS, so a slow keystore never holds up the first screen.
 //   When it lands, `subscribeToGuestLinks` listeners hear of it (an open confirmation reads it again).
 // - It never throws: the Expo docs warn that a throw here can crash the app.
+//
+// The website's payment return page opens `bdh://payment/<id>` (docs/plans/payfast.md), or `bdh://payment`
+// when it couldn't tell the order: the Payment screen, which asks the server and starts nothing. With that
+// screen open already (the usual case: the customer paid from it) nothing opens; it checks by itself.
 // Native only (`+native-intent` isn't used on the web). https links reach it once app links are set up
 // (APP_LINKS_HOST); in a development build, test with direct `bdh://order-confirmation/<id>#t=…` links.
 import { getGuestToken, guestOrderPlacedHere, saveGuestToken } from '@/auth/session';
+import { paymentShown, pendingPayments } from '@/payments/pending';
 
 export const LINK_SAVE_WAIT_MS = 1500;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -73,8 +78,23 @@ async function keepToken(id: string, token: string): Promise<void> {
   }
 }
 
-export async function redirectSystemPath({ path }: { path: string; initial: boolean }): Promise<string | null> {
+/** `bdh://payment/<id>`, or `bdh://payment` (and anything else after it) with no order; undefined: not a payment link. */
+function paymentLink(path: string): { orderId: string | null } | undefined {
+  const match = /^bdh:\/\/payment(?=[/?#]|$)\/?([^?#]*)/i.exec(path);
+  if (!match) return undefined;
+  const id = match[1].replace(/\/$/, '');
+  return { orderId: ORDER_ID.test(id) ? id : null };
+}
+
+export async function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): Promise<string | null> {
   try {
+    const payment = paymentLink(path);
+    if (payment) {
+      const shown = initial ? null : paymentShown();
+      if (shown && (payment.orderId === null || payment.orderId === shown)) return null;
+      const id = payment.orderId ?? pendingPayments()[0]?.orderId;
+      return id ? `/payment/${id}` : '/orders';
+    }
     const hash = path.indexOf('#');
     if (hash === -1) return path;
     const base = path.slice(0, hash);

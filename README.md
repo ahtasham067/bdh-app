@@ -361,7 +361,7 @@ stores and your accounts can finish is in the [release checklist](#release-check
   - Contrast: a test checks the WCAG ratios of the token pairs in use (text ≥ 4.5, icons and borders
     ≥ 3).
 - **Performance:**
-  - Android's picture cache is capped at 150 MB: `patches/expo-image+58.0.18.patch` (patch-package,
+  - Android's picture cache is capped at 150 MB: `patches/expo-image+58.0.19.patch` (patch-package,
     run at `npm install`) sizes Glide's disk cache. A test fails if expo-image changes without the
     patch.
   - The gallery doesn't prefetch the next picture on an expensive connection. NetInfo's
@@ -585,10 +585,12 @@ Also before the first store build:
 - [ ] The demo account in App Store Connect and Play Console only.
 - [ ] Android cache cap confirmed on a phone ([Check M6](#check-m6-on-the-phone), step 3).
 - [ ] The device targets measured (below).
-- [ ] SDK 58 patch updates taken: `npx expo install --check`. On 13 Dec 2026 `npx expo-doctor` listed 11,
-      among them `react-native` 0.88.2 and `expo-image` 58.0.19. A new expo-image needs its patch
+- [x] SDK 58 updates taken on 30 December 2026: `npx expo-doctor` passes 20 of 20. Run
+      `npx expo install --check` again before the first store build. A new expo-image needs its patch
       re-made: edit `ExpoImageAppGlideModule.kt` again, then `npx patch-package expo-image`. The
       picture-cache test fails until that is done.
+- [ ] A new development build for your phone: these updates change native code
+      (`npx eas-cli@latest build --profile development --platform android`).
 
 ### VoiceOver and TalkBack
 

@@ -10,6 +10,7 @@ const ROOT = path.resolve(__dirname, '../../..');
 
 type AppConfigModule = {
   default: (context: { config: Partial<ExpoConfig> }) => ExpoConfig;
+  BADGE_PERMISSIONS: string[];
   APP_LINK_PATHS: { path?: string; pathPrefix?: string }[];
   PRIVACY_ACCESSED_APIS: { NSPrivacyAccessedAPIType: string; NSPrivacyAccessedAPITypeReasons: string[] }[];
 };
@@ -33,12 +34,15 @@ const release = (appEnv: string, extra: Record<string, string | undefined> = {})
   load({ EXPO_PUBLIC_APP_ENV: appEnv, EXPO_PUBLIC_API_BASE_URL: 'https://www.example.com', APP_LINKS_HOST: undefined, ...extra }).expo;
 
 describe('Android permissions', () => {
-  test('shared storage and biometrics are blocked in every build; drawing over apps outside development', () => {
+  test('what the app never uses is blocked in every build; drawing over apps outside development', () => {
     const always = [
       'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.WRITE_EXTERNAL_STORAGE',
       'android.permission.USE_BIOMETRIC',
       'android.permission.USE_FINGERPRINT',
+      'android.permission.ACCESS_WIFI_STATE',
+      'android.permission.RECEIVE_BOOT_COMPLETED',
+      ...load().module.BADGE_PERMISSIONS,
     ];
     expect(release('production').android?.blockedPermissions).toEqual([...always, 'android.permission.SYSTEM_ALERT_WINDOW']);
     expect(release('preview').android?.blockedPermissions).toEqual([...always, 'android.permission.SYSTEM_ALERT_WINDOW']);
@@ -47,6 +51,27 @@ describe('Android permissions', () => {
 
   test('no permission is asked for on top of what the libraries need', () => {
     expect(release('production').android?.permissions).toBeUndefined();
+  });
+
+  // The manifests the build merges: a library that starts asking for something new fails here, so that it
+  // is blocked, or explained in docs/release/PLAY_CONSOLE.md and the privacy text.
+  test('the installed packages leave only the permissions Play Console is told about', () => {
+    const asked = new Set<string>();
+    const read = (dir: string) => {
+      const manifest = path.join(dir, 'android/src/main/AndroidManifest.xml');
+      if (!existsSync(manifest)) return;
+      for (const [, name] of readFileSync(manifest, 'utf8').matchAll(/<uses-permission[^>]*android:name="([^"]+)"/g)) asked.add(name);
+    };
+    const modules = path.join(ROOT, 'node_modules');
+    for (const name of readdirSync(modules)) {
+      if (name.startsWith('@')) for (const scoped of readdirSync(path.join(modules, name))) read(path.join(modules, name, scoped));
+      else read(path.join(modules, name));
+    }
+    const blocked = release('production').android?.blockedPermissions ?? [];
+    const left = [...asked].filter((name) => !blocked.includes(name)).sort();
+    expect(left).toEqual(['android.permission.ACCESS_NETWORK_STATE', 'android.permission.INTERNET', 'android.permission.POST_NOTIFICATIONS']);
+    const told = readFileSync(path.join(ROOT, 'docs/release/PLAY_CONSOLE.md'), 'utf8');
+    for (const name of left) expect(told).toContain(name.replace('android.permission.', ''));
   });
 });
 

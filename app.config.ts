@@ -49,10 +49,37 @@ export const APP_LINK_PATHS: { path?: string; pathPrefix?: string }[] = [
   { path: '/contact' },
 ];
 
+/** What expo-notifications' ShortcutBadger 1.1.22 asks the phone makers' launchers for. The app sets no badge. */
+export const BADGE_PERMISSIONS = [
+  'com.android.launcher.permission.READ_SETTINGS',
+  'com.android.launcher.permission.WRITE_SETTINGS',
+  'com.android.launcher.permission.INSTALL_SHORTCUT',
+  'com.android.launcher.permission.UNINSTALL_SHORTCUT',
+  'com.sec.android.provider.badge.permission.READ',
+  'com.sec.android.provider.badge.permission.WRITE',
+  'com.htc.launcher.permission.READ_SETTINGS',
+  'com.htc.launcher.permission.UPDATE_SHORTCUT',
+  'com.sonyericsson.home.permission.BROADCAST_BADGE',
+  'com.sonymobile.home.permission.PROVIDER_INSERT_BADGE',
+  'com.anddoes.launcher.permission.UPDATE_COUNT',
+  'com.majeur.launcher.permission.UPDATE_BADGE',
+  'com.huawei.android.launcher.permission.CHANGE_BADGE',
+  'com.huawei.android.launcher.permission.READ_SETTINGS',
+  'com.huawei.android.launcher.permission.WRITE_SETTINGS',
+  'android.permission.READ_APP_BADGE',
+  'com.oppo.launcher.permission.READ_SETTINGS',
+  'com.oppo.launcher.permission.WRITE_SETTINGS',
+  'me.everything.badger.permission.BADGE_COUNT_READ',
+  'me.everything.badger.permission.BADGE_COUNT_WRITE',
+];
+
 /**
  * Permissions the app never uses, removed from what libraries and the template add: no files in shared
- * storage, no biometrics (NON_FUNCTIONAL: later, if ever), and outside development no drawing over
- * other apps (the developer menu's overlay).
+ * storage, no biometrics (NON_FUNCTIONAL: later, if ever), no Wi-Fi details (NetInfo asks for them only
+ * when granted; whether there is a connection needs ACCESS_NETWORK_STATE alone), no start after a reboot
+ * (expo-notifications' own scheduled notifications; the app has none, only pushes), no number on the icon
+ * (ShortcutBadger, below), and outside development no drawing over other apps (the developer menu's overlay).
+ * What is left, with the reason for each: docs/release/PLAY_CONSOLE.md "Permissions".
  */
 function blockedPermissions(env: AppEnv): string[] {
   return [
@@ -60,6 +87,9 @@ function blockedPermissions(env: AppEnv): string[] {
     'android.permission.WRITE_EXTERNAL_STORAGE',
     'android.permission.USE_BIOMETRIC',
     'android.permission.USE_FINGERPRINT',
+    'android.permission.ACCESS_WIFI_STATE',
+    'android.permission.RECEIVE_BOOT_COMPLETED',
+    ...BADGE_PERMISSIONS,
     ...(env === 'development' ? [] : ['android.permission.SYSTEM_ALERT_WINDOW']),
   ];
 }

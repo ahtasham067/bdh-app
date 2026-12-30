@@ -38,6 +38,7 @@ Every step below is yours to run: builds, submissions, updates and store console
      It changes native config, so it needs a new store build.
 
 6. **Store listings and forms**:
+   - [PLAY_CONSOLE.md](PLAY_CONSOLE.md): every Play Console question with its answer;
    - [STORE_LISTING.md](STORE_LISTING.md) and [SCREENSHOTS.md](SCREENSHOTS.md);
    - [PRIVACY_ANSWERS.md](PRIVACY_ANSWERS.md);
    - the demo account and notes in [APP_REVIEW.md](APP_REVIEW.md).

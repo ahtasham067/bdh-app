@@ -64,6 +64,7 @@
     "postinstall": "patch-package",
     "start": "expo start --dev-client",
     "start:tunnel": "expo start --dev-client --tunnel",
+    "phone": "node scripts/phone.mjs",
     "lan": "node scripts/lan.mjs",
     "lan:env": "node scripts/lan.mjs --write",
     "api:lan": "node scripts/lan-proxy.mjs",

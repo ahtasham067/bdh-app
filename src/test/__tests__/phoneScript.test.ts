@@ -198,8 +198,11 @@ describe('stopping everything', () => {
     const orphan = Number(line);
     if (service.child.exitCode === null) await new Promise((resolve) => service.child.once('exit', resolve));
     expect(alive(orphan)).toBe(true);
+    expect(lib.markedProcesses(id)).toEqual([orphan]);
     expect(await lib.stopAll([service], id, { graceMs: 200 })).toEqual([]);
-    expect(lib.markedProcesses(id)).toEqual([]);
+    // Killed; whoever adopted it may take a moment to collect it.
+    for (let tries = 0; alive(orphan) && tries < 50; tries += 1) await lib.sleep(50);
+    expect(alive(orphan)).toBe(false);
   });
 
   test('has nothing to do for services that ended or never started', async () => {

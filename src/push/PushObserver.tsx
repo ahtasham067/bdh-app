@@ -10,6 +10,7 @@ import * as Notifications from 'expo-notifications';
 import { router, useRootNavigationState, type Href } from 'expo-router';
 import { useEffect } from 'react';
 
+import { refreshOrders } from '@/orders/hooks';
 import { orderIdOf, routeOfResponse } from '@/push/routing';
 
 /** Foreground pushes: shown as a banner and in the list, with the sound, without a badge. */
@@ -23,9 +24,8 @@ export function showPushesInForeground(): void {
 export function refreshOrder(client: QueryClient, data: unknown): void {
   const id = orderIdOf(data);
   if (!id) return;
-  void client.invalidateQueries({ queryKey: ['my-order', id] });
-  void client.invalidateQueries({ queryKey: ['order', id] });
-  void client.invalidateQueries({ queryKey: ['orders'] });
+  refreshOrders(client, id);
+  void client.invalidateQueries({ queryKey: ['payment', id] });
 }
 
 const opened = new Set<string>();

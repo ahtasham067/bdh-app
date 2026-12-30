@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: |
     The website's `/api/*` route handlers that the customer app calls. They run the same server logic
-    (lib/server/backend) on the same Supabase database. Admin, cron, webhook and PayFast-notify routes are
+    (lib/server/backend) on the same Supabase database. Admin, cron, webhook and PayFast-return routes are
     left out on purpose (docs/APP/API_CONTRACT.md lists them).
 
     - Send `Accept: application/json` (exactly; a list with `*/*` makes some errors come back with an
@@ -31,7 +31,7 @@ tags:
   - name: Auth
   - name: Account
   - name: Checkout helpers
-  - name: Payments (later)
+  - name: Payments
   - name: Push
   - name: App
 security: []
@@ -719,9 +719,17 @@ paths:
         '500': { $ref: '#/components/responses/ServerError' }
   /api/payments/start:
     post:
-      tags: [Payments (later)]
+      tags: [Payments]
       summary: Start a PayFast attempt for an unpaid online order (only while onlinePayments.enabled)
-      description: The app posts `fields` to `action` as a form inside a WebView. 120 calls an hour per IP for all payment calls.
+      description: |
+        The app opens `redirectUrl` in the in-app browser (expo-web-browser), so the customer pays on PayFast's own
+        page. PayFast sends them back to `/payment/app/<result>` on the website, which opens the app again at
+        `bdh://payment/<orderId>`. Neither that link nor closing the browser says anything about the payment: ask
+        `POST /api/payments/status`.
+        The answer depends on the `X-App-Platform` header, which the app sends on every call: without it (the
+        website's browser) the form for PayFast's page comes back instead of a link.
+        A new `Idempotency-Key` for each tap; every retry of that tap sends the same one. At most 5 attempts per
+        order. 120 calls an hour per IP for all payment calls together.
       security: [{}, { bearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -732,17 +740,22 @@ paths:
             schema: { $ref: '#/components/schemas/PayerRef' }
       responses:
         '200':
-          description: The hosted form (or the first answer replayed for the same Idempotency-Key and body)
+          description: The link to PayFast's page (or the first answer replayed for the same Idempotency-Key and body)
           headers:
             Idempotent-Replayed: { $ref: '#/components/headers/IdempotentReplayed' }
           content:
             application/json:
               schema:
                 type: object
+                required: [reference, redirectUrl]
                 properties:
-                  action: { type: string, format: uri }
-                  fields: { type: object, additionalProperties: { type: string } }
-                  reference: { type: string }
+                  reference: { type: string, description: PayFast's basket ID for this attempt, example: BDH-123-0A1B2C3D4E }
+                  redirectUrl:
+                    type: string
+                    format: uri
+                    description: |
+                      `/payment/open?s=…` on the website: opens PayFast's page. Works for 10 minutes; an older one
+                      says it has expired. Open it at once, and never store or log it.
         '400':
           description: idempotency_key_invalid (the Idempotency-Key header is not a UUID v4)
           content:
@@ -761,47 +774,45 @@ paths:
               schema: { $ref: '#/components/schemas/OrderRefused' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '502':
-          description: provider_unavailable
+          description: provider_unavailable (PayFast could not be reached; that attempt is closed, and counts)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CodedError' }
-  /api/payments/return:
+  /api/payments/status:
     post:
-      tags: [Payments (later)]
-      summary: Verify PayFast's return fields (from the WebView's return URL) and get the order's payment status
+      tags: [Payments]
+      summary: Where an order's online payment stands (releases the order when its time ran out)
+      description: |
+        The only answer the app believes about a payment. With `check: true` the server first asks PayFast about the
+        last attempt while it is open, so the answer doesn't wait for PayFast's notice: send it after the in-app
+        browser closed, when the app is opened again with a payment under way, and for "Check again". Plain calls
+        are for waiting a little on the notice. 404 for a cash on delivery order, and for anyone else's.
       security: [{}, { bearerAuth: [] }]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [params]
-              properties:
-                params: { type: object, additionalProperties: { type: string } }
-                guestToken: { type: string }
+              allOf:
+                - { $ref: '#/components/schemas/PayerRef' }
+                - type: object
+                  properties:
+                    check: { type: boolean, description: Ask PayFast first about an attempt that is still open }
       responses:
         '200':
-          description: Status plus the outcome of this return
+          description: Status
           content:
             application/json:
-              schema:
-                allOf:
-                  - { $ref: '#/components/schemas/PaymentStatus' }
-                  - type: object
-                    properties:
-                      outcome: { type: string }
+              schema: { $ref: '#/components/schemas/PaymentStatus' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409':
-          description: payments_off
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/CodedError' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
-  /api/payments/status:
+  /api/payments/cancel:
     post:
-      tags: [Payments (later)]
-      summary: An order's payment status (expires it when overdue)
+      tags: [Payments]
+      summary: The customer gives up an unpaid online order (its stock goes back)
+      description: |
+        Only an order still awaiting its payment is cancelled; for any other the answer is its status, unchanged (an
+        order paid meanwhile stays paid, so read `paymentStatus`).
       security: [{}, { bearerAuth: [] }]
       requestBody:
         required: true
@@ -810,7 +821,7 @@ paths:
             schema: { $ref: '#/components/schemas/PayerRef' }
       responses:
         '200':
-          description: Status
+          description: Status afterwards
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PaymentStatus' }
@@ -1405,7 +1416,13 @@ components:
                 type: string,
                 description: 'Delivery only: a city from GET /api/cities (stored as the list writes it); otherwise "Please choose your city from the list."',
               }
-        paymentMethod: { type: string, enum: [cod, payfast_card, payfast_easypaisa, payfast_jazzcash] }
+        paymentMethod:
+          type: string
+          enum: [cod, payfast_card, payfast_easypaisa, payfast_jazzcash]
+          description: |
+            Cash on delivery, or a way in `onlinePayments.methods` of GET /api/settings while it is enabled (otherwise 422).
+            An online order is placed first, held unpaid for `onlinePayments.timeoutMinutes`, then paid with
+            POST /api/payments/start.
         instructions: { type: string, maxLength: 500 }
         subtotal: { type: number }
         deliveryCharges:
@@ -1452,11 +1469,14 @@ components:
         createdAt: { type: string, format: date-time }
         status:
           type: string
-          description: 'pending, approved, on-the-way (older: on_the_way), delivered (final: never changes again). The API value cancelled appears only for an unpaid online order released after its payment time ran out (PayFast, later); the app shows it as Payment expired. Show an unknown value neutrally.'
+          description: 'pending, approved, on-the-way (older: on_the_way), delivered (final: never changes again). The API value cancelled appears only for an online order that was not paid: its time ran out, or the customer gave it up; the app shows its paymentStatus instead (Payment expired, Payment failed or Payment cancelled). Show an unknown value neutrally.'
         guest: { type: boolean, const: true }
         instructions: { type: string }
         roundingAdjustment: { type: number, description: Only when not 0 }
-        paymentStatus: { type: string, enum: [pending_payment, paid, failed, cancelled, expired] }
+        paymentStatus:
+          type: string
+          enum: [pending_payment, paid, failed, cancelled, expired]
+          description: Online orders only; cash on delivery orders leave it out. See PaymentStatus.
         deliveryChargePending: { type: boolean, const: true, description: Older distance-priced orders only }
         shipment:
           type: object
@@ -1513,19 +1533,38 @@ components:
         guestToken: { type: string, description: Guests only }
     PaymentStatus:
       type: object
+      required: [orderId, paymentMethod, paymentStatus, total, expiresAt, canRetry, lastAttempt, processing]
       properties:
         orderId: { type: string }
-        paymentMethod: { type: string }
-        paymentStatus: { type: string, enum: [pending_payment, paid, failed, cancelled, expired] }
+        paymentMethod: { type: string, enum: [payfast_card, payfast_easypaisa, payfast_jazzcash] }
+        paymentStatus:
+          type: string
+          enum: [pending_payment, paid, failed, cancelled, expired]
+          description: |
+            pending_payment: the order is held until `expiresAt`. paid: PayFast confirmed it, the order is Approved.
+            The others are final too, the order is cancelled and nothing is owed: failed (its time ran out after a
+            failed attempt), cancelled (by the customer), expired (its time ran out).
         total: { type: number }
-        expiresAt: { type: [string, 'null'], format: date-time }
-        canRetry: { type: boolean }
+        expiresAt: { type: [string, 'null'], format: date-time, description: Until when the order is held; only while pending_payment }
+        canRetry: { type: boolean, description: Another attempt may be started (pending_payment, and fewer than 5 attempts) }
         lastAttempt:
           oneOf:
             - type: 'null'
             - type: object
+              required: [status]
               properties:
-                status: { type: string }
+                status:
+                  type: string
+                  enum: [initiated, paid, failed, cancelled, expired, paid_duplicate, paid_late]
+                  description: "initiated: nothing final was heard of it yet. failed: declined, or cancelled on PayFast's page."
+        processing:
+          type: boolean
+          description: PayFast's last word on the last attempt was that the bank hasn't finished it. Offer no second payment while it is true.
+        outcome:
+          type: string
+          description: |
+            Only with `check: true`, and only when PayFast was asked: paid, open (not finished), unpaid (PayFast knows no
+            such payment, or it failed) or error (PayFast could not be asked: the payment may or may not have gone through).
     AppConfig:
       type: object
       description: |

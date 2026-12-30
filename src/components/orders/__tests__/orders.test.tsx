@@ -6,6 +6,8 @@ import { saveSession, __resetSessionForTests } from '@/auth/session';
 import { OrderDetailsScreen } from '@/components/orders/OrderDetailsScreen';
 import { orderMeta, OrdersScreen } from '@/components/orders/OrdersScreen';
 import { orderOf } from '@/api/checkout';
+import { nextSteps } from '@/components/orders/OrderView';
+import { startRequested, __resetStartsForTests } from '@/payments/start';
 import { settleAnnouncements, watchAnnouncements } from '@/test/announce';
 import { renderWithProviders, reply, serveApi, servedRequests } from '@/test/render';
 
@@ -328,5 +330,74 @@ describe('what VoiceOver and TalkBack are told', () => {
     await copy();
     await waitFor(() => expect(said()).toEqual(['Consignment number copied', 'Consignment number copied']));
     expect(screen.root!.queryAll((node) => typeof node.type === 'string' && node.props.accessibilityLiveRegion != null)).toEqual([]);
+  });
+});
+
+describe('orders paid online', () => {
+  const paidWith = (paymentStatus: string, overrides: Record<string, unknown> = {}) =>
+    order(128, { paymentMethod: 'payfast_easypaisa', paymentStatus, ...overrides });
+  beforeEach(() => __resetStartsForTests());
+
+  test('My orders: the payment beside the status; an order that wasn’t paid says what became of it', async () => {
+    serveApi({
+      '/api/orders': list([
+        paidWith('pending_payment', { id: 1 }),
+        paidWith('paid', { id: 2, status: 'approved' }),
+        paidWith('expired', { id: 3, status: 'cancelled' }),
+        paidWith('failed', { id: 4, status: 'cancelled' }),
+        paidWith('cancelled', { id: 5, status: 'cancelled' }),
+        order(6),
+      ]),
+    });
+    await renderWithProviders(<OrdersScreen />);
+    const pills = async (id: number) =>
+      within(await screen.findByTestId(`order-${id}`))
+        .getAllByLabelText(/^(Order status|Payment): /)
+        .map((pill) => pill.props.accessibilityLabel as string);
+    expect(await pills(1)).toEqual(['Order status: Pending', 'Payment: Awaiting payment']);
+    expect(await pills(2)).toEqual(['Order status: Approved', 'Payment: Paid']);
+    expect(await pills(3)).toEqual(['Order status: Payment expired']);
+    expect(await pills(4)).toEqual(['Order status: Payment failed']);
+    expect(await pills(5)).toEqual(['Order status: Payment cancelled']);
+    expect(await pills(6)).toEqual(['Order status: Pending']);
+    expect(within(screen.getByTestId('order-2')).getByText(/Easypaisa \(PayFast\)/)).toBeOnTheScreen();
+  });
+
+  test('Order details: awaiting payment, Pay now opens the Payment screen and asks it to start', async () => {
+    mockParams = { id: '128' };
+    serveApi({ '/api/orders/128': paidWith('pending_payment') });
+    await renderWithProviders(<OrderDetailsScreen />);
+    expect(await screen.findByText('Order awaiting payment')).toBeOnTheScreen();
+    expect(screen.getByText('Pay online to confirm it: the order is held for you for a short while.')).toBeOnTheScreen();
+    expect(screen.getByText('Pay online to confirm the order')).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: 'Pay ₨670 now' }));
+    expect(router.push).toHaveBeenCalledWith('/payment/128');
+    expect(startRequested('128')).toBe(true);
+  });
+
+  test('Order details: released, nothing to pay and nothing next; paid, nothing to pay on delivery', async () => {
+    mockParams = { id: '128' };
+    serveApi({ '/api/orders/128': paidWith('expired', { status: 'cancelled' }) });
+    const { unmount } = await renderWithProviders(<OrderDetailsScreen />);
+    expect(await screen.findByText('Order cancelled')).toBeOnTheScreen();
+    expect(screen.getByText('It was not paid online in time, so nothing was charged.')).toBeOnTheScreen();
+    expect(screen.queryByText('What happens next?')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Pay / })).toBeNull();
+    await unmount();
+    serveApi({ '/api/orders/128': paidWith('paid', { status: 'approved' }) });
+    await renderWithProviders(<OrderDetailsScreen />);
+    expect(await screen.findByText('Your payment was received online: nothing to pay on delivery')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Payment: Paid')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Pay / })).toBeNull();
+  });
+
+  test('what happens next for a pickup order', () => {
+    const pickup = { deliveryType: 'pickup', paymentMethod: 'cod' };
+    expect(nextSteps(pickup).slice(1)).toEqual([
+      'Our team will prepare your order for pickup',
+      'We will call you when it is ready to collect from the shop',
+      'Pay at the shop when you collect your order',
+    ]);
+    expect(nextSteps({ ...pickup, paymentStatus: 'paid' }).at(-1)).toBe('Your payment was received online: nothing to pay when you collect it');
   });
 });

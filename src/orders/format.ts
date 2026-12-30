@@ -2,8 +2,10 @@
 // imports the browser's session for the admin's status change, so it can't be vendored as it is; keep
 // these in step with it), and the status pills (the website's components/ink/pill.tsx and the app's
 // design 22): Pending amber, Approved violet, On the way blue, Delivered green; cancelled is an unpaid
-// online order whose time ran out, "Payment expired" (SCREENS_AND_FLOWS "My orders").
+// online order, shown as what became of its payment: "Payment expired", "Payment failed" or "Payment
+// cancelled" (SCREENS_AND_FLOWS "My orders").
 import type { PillTone } from '@/components/ui/Tag';
+import { paymentStatusLabel, RELEASED_PAYMENT_STATUSES, type PaymentStatus } from '@/lib/payments';
 
 /** A stored status as the website knows it (older rows say `on_the_way`). */
 export function normalizeOrderStatus(status: string | null | undefined): string {
@@ -48,8 +50,17 @@ export function formatOrderDay(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : ORDER_DAY.format(date);
 }
 
+/** An online order that was not paid: released, so nothing is owed or delivered. */
+export const wasReleased = (paymentStatus: string | null | undefined): boolean => RELEASED_PAYMENT_STATUSES.includes(paymentStatus as PaymentStatus);
+
+/** "Awaiting payment" or "Paid", beside the status of an online order; null for cash on delivery and a released order. */
+export function paymentPill(paymentStatus: string | null | undefined): { label: string; tone: PillTone } | null {
+  if (paymentStatus !== 'pending_payment' && paymentStatus !== 'paid') return null;
+  return { label: paymentStatusLabel(paymentStatus)!, tone: paymentStatus === 'paid' ? 'green' : 'amber' };
+}
+
 /** The status pill: its words and colour; an unknown status shows as it is, with no colour of its own. */
-export function statusPill(status: string | null | undefined): { label: string; tone: PillTone } {
+export function statusPill(status: string | null | undefined, paymentStatus?: string | null): { label: string; tone: PillTone } {
   switch (normalizeOrderStatus(status)) {
     case 'pending':
       return { label: 'Pending', tone: 'amber' };
@@ -60,7 +71,7 @@ export function statusPill(status: string | null | undefined): { label: string; 
     case 'delivered':
       return { label: 'Delivered', tone: 'green' };
     case 'cancelled':
-      return { label: 'Payment expired', tone: 'rose' };
+      return { label: (wasReleased(paymentStatus) && paymentStatusLabel(paymentStatus)) || 'Payment expired', tone: 'rose' };
     default:
       return { label: String(status), tone: 'neutral' };
   }

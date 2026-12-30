@@ -152,6 +152,18 @@ export function clearCart(): void {
   writeCart([]);
 }
 
+/**
+ * Gives back lines taken out of the cart: the cart as it was before checkout, after an online order was
+ * given up or its payment time ran out. Lines already back in the cart meanwhile are left alone.
+ */
+export function restoreCart(lines: unknown[]): void {
+  const restored = lines
+    .filter((line): line is CartLine => Boolean(line) && typeof line === 'object' && typeof (line as CartLine).quantity === 'number')
+    .map(normalize);
+  const current = readCart();
+  writeCart([...current, ...restored.filter((line) => !current.some((entry) => isSameLine(entry, line)))]);
+}
+
 /** The choices of a line, for display: "Small", "Pack of 10", "Blue". */
 export function lineDetails(line: CartLine): string[] {
   const details: string[] = [];

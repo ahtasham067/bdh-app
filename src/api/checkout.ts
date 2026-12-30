@@ -8,6 +8,7 @@ import { api, authApi, call } from '@/api/client';
 import type { CartLine } from '@/cart/cart';
 import { orderItem } from '@/cart/cart';
 import type { DeliveryType } from '@/lib/delivery-type';
+import type { COD, OnlineMethodValue } from '@/lib/payments';
 
 type Options = { signal?: AbortSignal };
 
@@ -142,12 +143,12 @@ export interface ShippingAddress {
   city?: string;
 }
 
-/** POST /api/orders's body (openapi OrderRequest), cash on delivery. */
+/** POST /api/orders's body (openapi OrderRequest): cash on delivery, or an online way (paid after it is placed). */
 export interface OrderBody {
   guest?: true;
   items: ReturnType<typeof orderItem>[];
   shippingAddress: ShippingAddress;
-  paymentMethod: 'cod';
+  paymentMethod: typeof COD | OnlineMethodValue;
   deliveryType: DeliveryType;
   instructions?: string;
   /** The quote's numbers: they only let the server notice a change; it prices the order again. */
@@ -210,7 +211,8 @@ export interface OrderDetails {
   guest?: boolean;
   instructions?: string;
   roundingAdjustment?: number;
-  paymentStatus?: string;
+  /** An online order's payment (src/shared/payments.ts); absent for cash on delivery. */
+  paymentStatus?: string | null;
   deliveryChargePending?: boolean;
   createdAt?: string;
   /** Only once the parcel is booked. */

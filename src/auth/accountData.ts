@@ -6,11 +6,13 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { fetchMe } from '@/api/checkout';
 import { sessionStatus, subscribeSession } from '@/auth/session';
+import { forgetCustomerPayments } from '@/payments/pending';
 
 /** The query families that hold the customer's own data. */
-export const ACCOUNT_FAMILIES = ['me', 'addresses', 'orders', 'my-order', 'order'] as const;
+export const ACCOUNT_FAMILIES = ['me', 'addresses', 'orders', 'my-order', 'order', 'payment'] as const;
 
 export function forgetAccountData(client: QueryClient): void {
+  forgetCustomerPayments();
   for (const family of ACCOUNT_FAMILIES) client.removeQueries({ queryKey: [family] });
 }
 

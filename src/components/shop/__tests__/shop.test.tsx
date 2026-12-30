@@ -95,13 +95,20 @@ describe('Contact us', () => {
     expect(screen.getAllByText('Open in Google Maps')).toHaveLength(STORE_OUTLETS.length + 1);
   });
 
-  // The server's settings as it sends them: onlinePayments is an object, which the answers must not see.
+  // The server's settings as it sends them: onlinePayments is an object, which the answers never read as it is.
   const SETTINGS = {
     freeDeliveryThreshold: 4000,
     minimumOrderAmount: 0,
     storeHours: DEFAULT_STORE_HOURS,
     onlinePayments: { enabled: false, provider: 'payfast', mode: 'sandbox', methods: [], timeoutMinutes: 30 },
   };
+
+  test('how to pay follows the switches: online payment named only while checkout offers it', async () => {
+    const onlinePayments = { ...SETTINGS.onlinePayments, enabled: true, methods: ['payfast_card'] };
+    serveApi({ '/api/settings': { ...SETTINGS, onlinePayments }, '/api/app/config': { flags: { onlinePayments: true } } });
+    await renderWithProviders(<ContactScreen />);
+    expect(await screen.findByText(/pay online at checkout/)).toBeOnTheScreen();
+  });
 
   test('the website’s contact page: the lead, the hours with their note, the email, the addresses, its four questions', async () => {
     serveApi({ '/api/settings': SETTINGS });
@@ -119,7 +126,7 @@ describe('Contact us', () => {
       expect(screen.getByText(faqText(entry))).toBeOnTheScreen();
     }
     expect(screen.getAllByTestId(/^faq-/).map((card) => card.props.testID)).toEqual(expected.map((entry) => `faq-${entry.id}`));
-    // No online payments in the app: cash on delivery, whatever the server's object says.
+    // Online payment off: cash on delivery.
     expect(screen.getByText(/Online orders are cash on delivery/)).toBeOnTheScreen();
     expect(screen.queryByText(/pay online at checkout/)).toBeNull();
     // The site's name from EXPO_PUBLIC_SITE_URL (https://www.example.com in the tests).

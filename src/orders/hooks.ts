@@ -1,6 +1,6 @@
 // My orders and one order's details, saved on the phone while logged in (cachePolicy: `orders`, the
 // last 20; `my-order`, 20 newest) and forgotten on logout (src/auth/accountData.ts).
-import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 
 import { fetchCustomerOrder, type OrderDetails } from '@/api/checkout';
 import { fetchOrders, type OrdersPage } from '@/api/orders';
@@ -10,6 +10,13 @@ export const orderKeys = {
   list: () => ['orders'] as const,
   one: (id: string) => ['my-order', id] as const,
 };
+
+/** An order changed (a push, its payment): asked again wherever it is shown. */
+export function refreshOrders(client: QueryClient, id: string): void {
+  void client.invalidateQueries({ queryKey: orderKeys.one(id) });
+  void client.invalidateQueries({ queryKey: ['order', id] });
+  void client.invalidateQueries({ queryKey: orderKeys.list() });
+}
 
 export function useMyOrders(enabled: boolean) {
   return useInfiniteQuery({

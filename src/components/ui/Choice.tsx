@@ -56,13 +56,26 @@ export function RadioCard({
   );
 }
 
-export function RadioRow({ label, hint, selected, onPress }: { label: string; hint?: string; selected: boolean; onPress: () => void }) {
+export function RadioRow({
+  label,
+  hint,
+  selected,
+  onPress,
+  testID,
+}: {
+  label: string;
+  hint?: string;
+  selected: boolean;
+  onPress: () => void;
+  testID?: string;
+}) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
       accessibilityLabel={[label, hint].filter(Boolean).join(', ')}
+      testID={testID}
       style={styles.radioRow}
     >
       <View style={styles.radioTop}>

@@ -14,7 +14,7 @@ Apple's reviewers need a login with content. Google Play asks for one too if any
 
 ## Review notes (paste in App Store Connect → App Review Information → Notes)
 
-> Bharawan Di Hatti is a toy and stationery shop in Sahiwal, Pakistan. The app is our storefront: customers browse products, order with cash on delivery (no in-app payment), and follow their orders.
+> Bharawan Di Hatti is a toy and stationery shop in Sahiwal, Pakistan. The app is our storefront: customers browse products, order physical goods, and follow their orders. Orders are paid in cash on delivery. If online payment is offered at checkout, it is taken on our payment provider PayFast's own page in the browser; the app sells no digital content.
 >
 > • No login is needed to browse or to order as a guest. The demo account shows the logged-in screens: Account, My orders, Wishlist and saved addresses at checkout.
 > • Placing an order creates a real order in our shop. Please stop at the checkout screen, or note "App Review" in the address so our staff can recognise it.

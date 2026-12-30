@@ -17,7 +17,7 @@ Tabs
 ├── Cart                      /cart
 │   └── Checkout              /checkout
 │       ├── City picker       (sheet: the courier's cities, searchable)
-│       ├── Payment           (later: PayFast; needs an app change, not only onlinePayments)
+│       ├── Payment           /payment/<id> (an online order's payment; the address is the app's own)
 │       └── Order confirmation /order-confirmation/<id>
 └── Account                   /orders, /login, …
     ├── Log in / Register / Forgot password / Reset password (deep link)
@@ -274,14 +274,36 @@ Checkout is online only. If the connection drops on this screen, **Place order**
 4. **Instructions:** optional, at most 500 characters, with a counter.
 5. **Payment:**
    - "Cash on delivery (COD)", "Pay when your order is delivered" (pickup: "Cash at pickup", "Pay when you collect your order").
-   - Card, Easypaisa or JazzCash appear only when `onlinePayments.enabled` (**later**). As built, the app offers cash only and never reads the flag: online payment needs an app change and a release.
+   - "Bank card or bank account", "Easypaisa" and "JazzCash" (`lib/payments.ts`; those in `onlinePayments.methods`), each "…, on PayFast’s secure page.", appear only while `flags.onlinePayments` (`GET /api/app/config`) and `onlinePayments.enabled` (`GET /api/settings`) both say so. Cash on delivery stays chosen until the customer picks another.
+   - With one of them chosen: the website's notice "After you place the order you go to PayFast to pay ₨1,171. Your card, bank or wallet details are entered there, never in this app. The order is held for you for 30 minutes while you pay." ("(Test mode: no real money is taken.)" in the sandbox), and the button reads **Place order and pay**.
 6. **Place order:**
    - Asks `GET /api/ordering` (a day off stops it with the closure message) and the quote again first.
    - Sends `POST /api/orders` with `deliveryType`, the city and address for a delivery (none for pickup), the latest quote's `deliveryCharges`, and an `Idempotency-Key`; disables the button while it waits.
    - On a timeout or network error the app retries with the **same** key.
-   - **201:** the confirmation screen.
+   - **201:** the confirmation screen. An online order: the Payment screen, which opens PayFast's page.
    - **422:** the server's messages appear at the top (for example "The delivery charge to Lahore is now ₨240.12. Please check your order and place it again."). With `code: store_closed` the closure is shown.
    - **429:** the server's message, with "Call or WhatsApp us".
+
+### Payment (online orders)
+
+The website's result page (`app/payment/[result]/client.tsx`), as an app screen. `/payment/<id>` is the app's own address: no page of the website has it, and no web link opens it.
+
+- **Opening PayFast's page:** `POST /api/payments/start`, then its `redirectUrl` in the in-app browser. One tap is one attempt: the buttons wait while it starts, and a lost answer is asked for again with the same `Idempotency-Key`.
+- **Back in the app**, however the browser closed: "Checking your payment…", and `POST /api/payments/status` with `check: true`. The browser's own result is never believed. With nothing heard of the attempt, the app asks once more 3 seconds later before it says "Payment not completed". While a payment is processing or can't be confirmed, it asks again by itself, less and less often (after 5, 10, 20 and 40 seconds, then every 2 minutes while the screen is in view).
+- **What it shows**, for the order's number and total:
+
+  | Payment                                   | Icon  | Title                                                    | Buttons                                                        |
+  | ----------------------------------------- | ----- | -------------------------------------------------------- | -------------------------------------------------------------- |
+  | paid                                      | tick  | Payment received                                         | View your order, Continue shopping                             |
+  | the bank hasn't finished (`processing`)   | clock | Payment still processing                                 | Check again (no second payment is offered), View your order    |
+  | PayFast couldn't be asked                 | clock | We couldn't confirm your payment yet                     | Check again (no second payment is offered), View your order    |
+  | not completed (declined, cancelled, left) | cross | Payment not completed                                    | Try paying again (at most 5 attempts), Cancel the order        |
+  | cancelled by the customer                 | cross | Order cancelled                                          | Go to your cart (as it was before checkout), Continue shopping |
+  | its time ran out                          | cross | Payment expired (after a failed attempt: Payment failed) | Go to your cart, Continue shopping                             |
+
+- **Cancel the order** asks first; the order's items go back into the cart, as on the website.
+- **The app closed or killed meanwhile:** the order's number is kept on the phone until its payment is settled (never the payment's state). Opened again, the app asks where that payment stands and shows this screen. `bdh://payment/<id>`, the link on the page PayFast returns to, opens it too.
+- **Offline:** "You're offline", and the payment is checked once the connection is back.
 
 ### Order confirmation
 
@@ -297,10 +319,10 @@ Checkout is online only. If the connection drops on this screen, **Place order**
 - **Data:**
   - Logged in: `GET /api/orders?page=&perPage=10`, newest first. Guest orders are not listed (the website has no such list).
 - **Pictures:** the list shows **no product pictures**, as on the website (decided). Order details show one small image per item, an **app-only presentation addition**: the item's `image` from the order answer (the cover when the order was placed), or the placeholder when it is null or the file is gone. No extra API call.
-- **Each order:** number, date, item count, total (or "₨X + delivery"), and a status pill: Pending, Approved, On the way or Delivered (the status follows the courier's parcel once it is booked). An unpaid online order whose payment time ran out (PayFast, later) shows "Payment expired". A pickup order has a "Pickup" pill. A booked parcel adds a line "Leopards Courier · CN 123 · In transit · **Track**", as on the website.
+- **Each order:** number, date, item count, total (or "₨X + delivery"), and a status pill: Pending, Approved, On the way or Delivered (the status follows the courier's parcel once it is booked). An online order adds its payment's pill, as on the website: "Awaiting payment" or "Paid". One that was not paid shows "Payment expired", "Payment failed" or "Payment cancelled" instead of its status. A pickup order has a "Pickup" pill. A booked parcel adds a line "Leopards Courier · CN 123 · In transit · **Track**", as on the website.
 - **Details** (the website's order page, `/order-confirmation/<id>`, as design 23 draws it):
   - items, bill, address (or "Pickup from shop" with the outlet), delivery, payment method, instructions
-  - payment status (later)
+  - payment status (online orders); while it awaits its payment, "Pay online to confirm it: the order is held for you for a short while." and **Pay ₨X now**, which opens the Payment screen
   - "Your parcel", once booked: "Sent with Leopards Courier. Consignment number 123." (the number with **Copy**), the courier's events oldest first, and **Track your parcel**
   - **Track your order** on every delivery order (not pickup)
   - **Track**, **Track your parcel** and **Track your order** open the website's public tracking page (`/track?cn=<number>`, or `/track`) in the in-app browser: the app has no tracking screen of its own

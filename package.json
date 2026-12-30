@@ -65,6 +65,7 @@
     "start": "expo start --dev-client",
     "start:tunnel": "expo start --dev-client --tunnel",
     "phone": "node scripts/phone.mjs",
+    "phone:cities": "node --experimental-transform-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/phone-cities.mjs",
     "lan": "node scripts/lan.mjs",
     "lan:env": "node scripts/lan.mjs --write",
     "api:lan": "node scripts/lan-proxy.mjs",

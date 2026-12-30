@@ -93,6 +93,11 @@ with the phone's camera. Or open BDH, choose **Enter URL manually** and type the
 
 - **It resets the local database.** Starting the test stack puts the website's local Supabase back to its
   seed data: orders and accounts made there before are gone.
+- **Delivery works at checkout** because each start then loads the real Leopards cities (the read-only
+  `getAllCities`, with the key in the website's `.env.local`: `LEOPARDS_API_KEY`, `LEOPARDS_API_PASSWORD`,
+  `LEOPARDS_ENV`). If that fails, the start goes on and a `[cities]` line says why and how to fix it;
+  `npm run phone:cities` then loads them without a restart. The test stack itself never gets the key, so it
+  can't book a parcel.
 - Supabase stays running at the end; `npm run phone -- --stop-supabase` stops it too (its data stays).
 - What already runs (Supabase, the test stack, the forwarder) is used, and then left running.
 - It refuses to start when the app's `.env.local` names an API that isn't on this computer or the home network.
@@ -736,6 +741,7 @@ Anything native needs a new store build ([RELEASE_PLAN.md](docs/release/RELEASE_
 | `npm start`                    | Metro for the development build (Wi-Fi, prints the QR code)                                                   |
 | `npm run start:tunnel`         | Metro through a tunnel (when the router isolates devices; Metro only)                                         |
 | `npm run phone`                | Everything for a phone over Wi-Fi, in one command ([Test on my phone](#test-on-my-phone))                     |
+| `npm run phone:cities`         | Load the real Leopards cities into the running test stack again (`npm run phone` does it at each start)       |
 | `npm run lan`                  | Print this computer's LAN IP and the phone's addresses; check the ports                                       |
 | `npm run lan:env`              | Also write `EXPO_PUBLIC_API_BASE_URL=http://<LAN IP>:3100` into `.env.local`                                  |
 | `npm run api:lan`              | Forward `http://<LAN IP>:3100` to the test stack on `127.0.0.1:3100`, and its PayFast mock on 4014            |

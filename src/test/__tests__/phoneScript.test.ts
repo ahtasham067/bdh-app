@@ -1,8 +1,8 @@
 /** @jest-environment node */
 // The pure parts of `npm run phone` (scripts/phone.mjs): the address it picks, the settings it refuses,
 // waiting for a service, and stopping every process it started.
-import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -207,5 +207,132 @@ describe('stopping everything', () => {
 
   test('has nothing to do for services that ended or never started', async () => {
     expect(await lib.stopAll([{ child: { pid: undefined, exitCode: null, signalCode: null }, group: true }], id)).toEqual([]);
+  });
+});
+
+describe('what it says about the Leopards cities', () => {
+  const ENV_FILE = '/shop/.env.local';
+
+  test('how many were loaded', () => {
+    expect(lib.citiesMessage({ ok: true, count: 3 }, ENV_FILE)).toBe('3 real Leopards cities loaded: Delivery works at checkout');
+  });
+
+  test.each([
+    ['missing', 'LEOPARDS_API_KEY, LEOPARDS_API_PASSWORD and LEOPARDS_ENV in "/shop/.env.local"'],
+    ['environment', 'LEOPARDS_ENV=production'],
+    ['auth', 'Copy the key and password again'],
+    ['timeout', 'internet connection'],
+    ['unavailable', 'internet connection'],
+    ['refused', 'npm run phone:cities'],
+  ])('%s: one line with why and the fix', (kind, fix) => {
+    const line = lib.citiesMessage({ ok: false, kind, message: 'It is in .env.local. Then redeploy.' }, ENV_FILE);
+    expect(line).toMatch(/^Delivery will show as unavailable at checkout\. Why: It is in \.env\.local\. Fix: /);
+    expect(line).toContain(fix);
+    expect(line).not.toMatch(/\n|redeploy/);
+  });
+
+  test('cities loaded before still work when a refresh fails', () => {
+    expect(lib.citiesMessage({ ok: false, kind: 'timeout', message: 'Late.', saved: 3 }, ENV_FILE)).toMatch(
+      /^The 3 cities loaded before are kept, not refreshed\./,
+    );
+  });
+});
+
+// The real script against a stand-in website folder: its Leopards adapter is a stub, so nothing here can
+// reach Leopards, and its `supabase` command only prints a local address.
+describe('loading the Leopards cities (scripts/phone-cities.mjs)', () => {
+  const KEY = 'stub-key-1';
+  const PASSWORD = 'stub-password-1';
+  const CREDENTIALS = `LEOPARDS_API_KEY=${KEY}\nLEOPARDS_API_PASSWORD=${PASSWORD}\n`;
+  let dir: string;
+
+  const write = (file: string, text: string) => {
+    mkdirSync(join(dir, file, '..'), { recursive: true });
+    writeFileSync(join(dir, file), text);
+  };
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'bdh-cities-'));
+    write(
+      'lib/server/courier/leopards.ts',
+      `import 'server-only';
+       export function leopardsSetup(env: Record<string, string | undefined>) {
+         if (!env.LEOPARDS_API_KEY) return { ok: false, kind: 'missing', message: 'Missing credentials.' };
+         if (!env.LEOPARDS_ENV) return { ok: false, kind: 'environment', message: 'Wrong environment: LEOPARDS_ENV is not set.' };
+         return { ok: true, config: { apiKey: env.LEOPARDS_API_KEY, apiPassword: env.LEOPARDS_API_PASSWORD, env: env.LEOPARDS_ENV } };
+       }
+       export class LeopardsProvider {
+         constructor(readonly config: { apiKey: string; env: string }) {}
+         async cities() {
+           if (this.config.env === 'staging') throw Object.assign(new Error('Refused: ' + this.config.apiKey), { kind: 'auth' });
+           return [{ id: '1', name: 'Alpha' }, { id: '2', name: 'Bravo' }];
+         }
+       }`,
+    );
+    write(
+      'lib/store.ts',
+      `import { writeFileSync } from 'node:fs';\nexport const save = (value: unknown) => writeFileSync(${JSON.stringify(join(dir, 'saved.json'))}, JSON.stringify(value));`,
+    );
+    write(
+      'lib/server/backend/courier-cities.ts',
+      `import { save } from '@/lib/store';
+       export async function syncCourierCities(provider: { name: string; cities(): Promise<unknown[]> }) {
+         try {
+           const cities = await provider.cities();
+           save({ provider: provider.name, members: Object.keys(provider), url: process.env.SUPABASE_URL, cities });
+           return { ok: true, count: cities.length };
+         } catch (error) {
+           return { ok: false, error: (error as Error).message };
+         }
+       }`,
+    );
+    supabaseAt('http://127.0.0.1:26421');
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const supabaseAt = (url: string) => {
+    write('bin/supabase', `#!/bin/sh\necho '${JSON.stringify({ API_URL: url, SECRET_KEY: 'stub' })}'\n`);
+    chmodSync(join(dir, 'bin/supabase'), 0o755);
+  };
+
+  function sync(envLocal: string, shell: Record<string, string> = {}) {
+    write('.env.local', envLocal);
+    const { command, args } = lib.scriptCommand(ROOT, 'phone:cities');
+    const env = { ...process.env, BDH_WEBSITE_DIR: dir, PATH: `${join(dir, 'bin')}:${process.env.PATH}`, ...shell };
+    const { status, stdout, stderr } = spawnSync(command, [...args, '--json'], { cwd: ROOT, env, encoding: 'utf8' });
+    const output = stdout + stderr;
+    expect(output).not.toContain(KEY);
+    expect(output).not.toContain(PASSWORD);
+    return { status, result: JSON.parse(stdout.trim().split('\n').at(-1)!) };
+  }
+
+  test("saves Leopards' answer, unchanged, where the test stack reads its cities, through a courier that can't book", () => {
+    expect(sync(`${CREDENTIALS}LEOPARDS_ENV=production`)).toEqual({ status: 0, result: { ok: true, count: 2 } });
+    expect(JSON.parse(readFileSync(join(dir, 'saved.json'), 'utf8'))).toEqual({
+      provider: 'mock',
+      members: ['name', 'cities'],
+      url: 'http://127.0.0.1:26421',
+      cities: [
+        { id: '1', name: 'Alpha' },
+        { id: '2', name: 'Bravo' },
+      ],
+    });
+  });
+
+  test('refuses without LEOPARDS_ENV or the key in the website .env.local, whatever the shell holds', () => {
+    const shell = { LEOPARDS_ENV: 'production', LEOPARDS_API_KEY: 'x', LEOPARDS_API_PASSWORD: 'y' };
+    expect(sync(CREDENTIALS, shell)).toMatchObject({ status: 1, result: { ok: false, kind: 'environment' } });
+    expect(sync('', shell)).toMatchObject({ status: 1, result: { ok: false, kind: 'missing' } });
+    expect(existsSync(join(dir, 'saved.json'))).toBe(false);
+  });
+
+  test('a rejection keeps its kind, and the key is hidden even when the answer repeats it', () => {
+    expect(sync(`${CREDENTIALS}LEOPARDS_ENV=staging`)).toMatchObject({ status: 1, result: { ok: false, kind: 'auth', message: 'Refused: [hidden]' } });
+  });
+
+  test('refuses a Supabase that is not on this computer', () => {
+    supabaseAt('https://shop.supabase.co');
+    expect(sync(`${CREDENTIALS}LEOPARDS_ENV=production`)).toMatchObject({ status: 1, result: { ok: false, kind: 'supabase' } });
+    expect(existsSync(join(dir, 'saved.json'))).toBe(false);
   });
 });

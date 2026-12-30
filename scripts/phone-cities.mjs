@@ -41,7 +41,7 @@ registerHooks({
 const website = (file) => import(pathToFileURL(path.join(WEBSITE, file)).href);
 
 /** The local Supabase of the website, for its data code. Anything but this computer is refused. */
-function useLocalSupabase() {
+function setLocalSupabase() {
   const status = spawnSync('supabase', ['status', '-o', 'json'], { cwd: WEBSITE, encoding: 'utf8' });
   if (status.status !== 0) return false;
   const { API_URL, SECRET_KEY } = JSON.parse(status.stdout);
@@ -67,7 +67,7 @@ async function sync() {
   const { LeopardsProvider, leopardsSetup } = await website('lib/server/courier/leopards.ts');
   const setup = leopardsSetup(env);
   if (!setup.ok) return { ok: false, kind: setup.kind, message: setup.message };
-  if (!useLocalSupabase()) return { ok: false, kind: 'supabase', message: 'The local Supabase does not answer.' };
+  if (!setLocalSupabase()) return { ok: false, kind: 'supabase', message: 'The local Supabase does not answer.' };
 
   const leopards = new LeopardsProvider(setup.config);
   const { syncCourierCities } = await website('lib/server/backend/courier-cities.ts');

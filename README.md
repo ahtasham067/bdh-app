@@ -67,6 +67,43 @@ Known gaps:
 - For the local API: the website repo's test stack (`supabase start`, then `PARITY_NEXT_PORT=3100 npm run parity:serve`)
 - Optional: [Maestro](https://maestro.mobile.dev) for the flows in `maestro/`
 
+## Test on my phone
+
+One command starts everything the phone needs, over Wi-Fi (no cable, no `adb`): local Supabase, the
+website's test stack, the Wi-Fi forwarder and Metro.
+
+Once:
+
+1. Install the development build on the phone: `eas build --profile development --platform android`, then
+   open the build page's link or QR code on the phone. Again only after a native change.
+2. Have the website repo next to this one (`../bdh`), with `npm ci` run in both, Docker running, and the
+   `supabase` CLI and `psql` installed.
+3. If this computer has a firewall on, open ports 8081, 3100 and 4014 ([Firewall](#firewall)). The command
+   prints the exact lines for your network.
+
+Every time, with the phone on the same Wi-Fi as this computer:
+
+```bash
+npm run phone
+```
+
+Wait for `the app is built` (a few minutes: it builds the website, then the app), then scan the QR code
+with the phone's camera. Or open BDH, choose **Enter URL manually** and type the address it prints
+(`http://<LAN IP>:8081`). **Ctrl+C** stops everything it started.
+
+- **It resets the local database.** Starting the test stack puts the website's local Supabase back to its
+  seed data: orders and accounts made there before are gone.
+- Supabase stays running at the end; `npm run phone -- --stop-supabase` stops it too (its data stays).
+- What already runs (Supabase, the test stack, the forwarder) is used, and then left running.
+- It refuses to start when the app's `.env.local` names an API that isn't on this computer or the home network.
+- `BDH_WEBSITE_DIR="/path/to/bdh"` names another website folder; `LAN_IP=192.168.x.y` another address of
+  this computer (it picks the Wi-Fi one).
+- The services' own output is in `logs/` (git-ignored): `website.log`, `forwarder.log`, `supabase.log`.
+- The phone can't open it? Try `http://<LAN IP>:8081/status` and `http://<LAN IP>:3100/api/health` in the
+  phone's browser, then see [If the phone can't reach the computer](#if-the-phone-cant-reach-the-computer).
+
+The next section is the same by hand, step by step.
+
 ## Run on an Android phone over Wi-Fi
 
 1. Build and install the development app (once per native change). The APK installs from the build
@@ -698,6 +735,7 @@ Anything native needs a new store build ([RELEASE_PLAN.md](docs/release/RELEASE_
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `npm start`                    | Metro for the development build (Wi-Fi, prints the QR code)                                                   |
 | `npm run start:tunnel`         | Metro through a tunnel (when the router isolates devices; Metro only)                                         |
+| `npm run phone`                | Everything for a phone over Wi-Fi, in one command ([Test on my phone](#test-on-my-phone))                     |
 | `npm run lan`                  | Print this computer's LAN IP and the phone's addresses; check the ports                                       |
 | `npm run lan:env`              | Also write `EXPO_PUBLIC_API_BASE_URL=http://<LAN IP>:3100` into `.env.local`                                  |
 | `npm run api:lan`              | Forward `http://<LAN IP>:3100` to the test stack on `127.0.0.1:3100`, and its PayFast mock on 4014            |

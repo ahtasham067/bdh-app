@@ -11,24 +11,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { pickLanAddress } from './phone-lib.cjs';
+
 export const METRO_PORT = 8081;
 export const API_PORT = 3100;
 
-const PRIVATE = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
-const VIRTUAL = /^(docker|br-|veth|virbr|vmnet|vboxnet|tun|tap|lo)/;
-
 /** This computer's address on the Wi-Fi or Ethernet network, preferring Wi-Fi. */
 export function lanAddress() {
-  if (process.env.LAN_IP) return { address: process.env.LAN_IP, name: 'LAN_IP' };
-  const candidates = Object.entries(os.networkInterfaces())
-    .filter(([name]) => !VIRTUAL.test(name))
-    .flatMap(([name, addresses]) =>
-      (addresses ?? [])
-        .filter((item) => item.family === 'IPv4' && !item.internal && PRIVATE.test(item.address))
-        .map((item) => ({ name, address: item.address })),
-    );
-  candidates.sort((a, b) => Number(/^w/.test(b.name)) - Number(/^w/.test(a.name)));
-  return candidates[0] ?? null;
+  return pickLanAddress(os.networkInterfaces(), process.env.LAN_IP);
 }
 
 /** Whether something accepts TCP connections at host:port (within 1 s). */
@@ -81,7 +71,8 @@ function productCount(body) {
   }
 }
 
-function writeEnvLocal(root, apiUrl) {
+/** Sets EXPO_PUBLIC_API_BASE_URL in .env.local (made from .env.example when missing), nothing else. */
+export function writeEnvLocal(root, apiUrl) {
   const file = path.join(root, '.env.local');
   const source = existsSync(file) ? file : path.join(root, '.env.example');
   const lines = readFileSync(source, 'utf8').split('\n');

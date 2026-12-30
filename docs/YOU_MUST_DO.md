@@ -127,6 +127,11 @@ Optional: the live end-to-end runs (`npm run e2e:api`, README "Live end-to-end r
 
 ## 6. Real phones
 
+- **Test the app on your Android phone** (README "Test on my phone"). Once: install the development build
+  (`eas build --profile development --platform android`, then open its link on the phone), and, if this
+  computer's firewall is on, run the `sudo ufw allow …` lines the command prints (ports 8081, 3100 and 4014).
+  Then, every time: `npm run phone`, wait for `the app is built`, and scan the QR code with the phone on the
+  same Wi-Fi. Ctrl+C stops everything. Each start puts the website's local database back to its seed data.
 - The checks in README "Check M2" to "Check M6 on the phone" on your Android phone (over Wi-Fi, no cable) and an iPhone.
 - The Maestro flows in `maestro/`, never run here (no phone or emulator). On an Android 11+ phone over Wi-Fi, in order (README "Maestro flows"):
   1. install Maestro and `adb` on your computer;

@@ -4,7 +4,8 @@
 //   npm run phone -- --stop-supabase       also stop the local Supabase at the end (its data stays)
 // BDH_WEBSITE_DIR=<folder> names the website repo (default ../bdh); LAN_IP=192.168.x.y this computer's address.
 // The test stack puts the local database back to its seed data each time it starts (the website's
-// parity:serve does). What already runs is reused, and then not stopped at the end.
+// parity:serve does); the real Leopards cities are then loaded again (scripts/phone-cities.mjs), so that
+// Delivery works at checkout. What already runs is reused, and then not stopped at the end.
 // The services' own output goes to logs/ (git-ignored), without the local keys.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -15,6 +16,7 @@ import { createInterface } from 'node:readline';
 
 import { API_PORT, httpGet, lanAddress, listening, METRO_PORT, writeEnvLocal } from './lan.mjs';
 import {
+  citiesMessage,
   envValue,
   firewallAdvice,
   markedProcesses,
@@ -217,6 +219,25 @@ async function startStack() {
   say('website', `ready on http://127.0.0.1:${API_PORT}`);
 }
 
+/**
+ * The real Leopards cities, which the reset to seed data removes: without them checkout offers Pickup only.
+ * Never stops the start: a failure is one line with its fix.
+ */
+async function loadCities() {
+  if (stopping) return;
+  say('cities', 'asking Leopards for its city list (read-only)');
+  const { command, args } = scriptCommand(ROOT, 'phone:cities');
+  const { output } = await run(command, [...args, '--json'], { cwd: ROOT, timeoutMs: 60_000 });
+  if (stopping) return;
+  let result = { ok: false, kind: 'timeout', message: 'The city list did not come in time.' };
+  try {
+    result = JSON.parse(output.trim().split('\n').at(-1));
+  } catch {
+    // Killed after its time, or never run: the message above.
+  }
+  say('cities', citiesMessage(result, path.join(WEBSITE, '.env.local')));
+}
+
 async function startForwarder(lan, apiUrl) {
   writeEnvLocal(ROOT, apiUrl);
   say('wifi', `EXPO_PUBLIC_API_BASE_URL=${apiUrl} written to .env.local`);
@@ -370,6 +391,7 @@ async function main() {
   say('check', `this computer on the network: ${lan.address} (${lan.name})`);
   await startSupabase();
   await startStack();
+  await loadCities();
   await startForwarder(lan, apiUrl);
   await showLanChecks(lan);
   await showPorts(lan);

@@ -119,6 +119,31 @@ function firewallAdvice({ kind, state, subnet, ports, blocked = [] }) {
   };
 }
 
+const CITIES_AGAIN = 'then run npm run phone:cities (no restart needed)';
+
+/**
+ * What the Leopards city sync (scripts/phone-cities.mjs) means for checkout, in one line: how many cities,
+ * or that Delivery is unavailable (unless `saved` cities are still there), why, and the fix. `envFile` is the
+ * website's .env.local.
+ */
+function citiesMessage(result, envFile) {
+  if (result.ok) return `${result.count} real Leopards cities loaded: Delivery works at checkout`;
+  // The website's first sentence says what is wrong; the rest is about Vercel.
+  const why = /^.*?\.(?=\s|$)/.exec(result.message)?.[0] ?? result.message;
+  const fix =
+    {
+      missing: `Set LEOPARDS_API_KEY, LEOPARDS_API_PASSWORD and LEOPARDS_ENV in "${envFile}", ${CITIES_AGAIN}`,
+      environment: `Set LEOPARDS_ENV=production (a live key) or LEOPARDS_ENV=staging (a test key) in "${envFile}", ${CITIES_AGAIN}`,
+      auth: `Copy the key and password again from Leopards' portal (API management) into "${envFile}", check that LEOPARDS_ENV matches the key, ${CITIES_AGAIN}`,
+      timeout: `Check the internet connection, or wait for Leopards, ${CITIES_AGAIN}`,
+      unavailable: `Check the internet connection, or wait for Leopards, ${CITIES_AGAIN}`,
+      supabase: `Run supabase start in the website's folder, ${CITIES_AGAIN}`,
+      code: 'Update both repos (git pull, npm ci), then run npm run phone again',
+    }[result.kind] ?? `Wait a little, ${CITIES_AGAIN}`;
+  const effect = result.saved > 0 ? `The ${result.saved} cities loaded before are kept, not refreshed` : 'Delivery will show as unavailable at checkout';
+  return `${effect}. Why: ${why} Fix: ${fix}`;
+}
+
 /** The variable every process of one run carries, so that all of them can be found again (Linux). */
 const RUN_MARK = 'BDH_PHONE_RUN';
 
@@ -174,6 +199,7 @@ async function stopAll(services, id, { graceMs = 20_000, killMs = 3000 } = {}) {
 
 module.exports = {
   RUN_MARK,
+  citiesMessage,
   envValue,
   firewallAdvice,
   markedProcesses,

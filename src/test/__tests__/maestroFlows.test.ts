@@ -26,6 +26,9 @@ const SERVER_WORDS = apiWords(readFileSync(join(ROOT, 'openapi', 'openapi.yaml')
   errorMessage(400, { error: words }, { action: 'continue' }),
 );
 
+/** Pages outside the app the payment flow passes: the PayFast mock's, the website's way back, Chrome's first run. */
+const OTHER_PAGES = ['PayFast sandbox (mock)', 'Pay', 'Decline', 'Back to the BDH app', 'Use without an account'];
+
 const appSource = readAppSource([join(ROOT, 'app'), join(ROOT, 'src')], {
   skip: [join(ROOT, 'src', 'test')],
   tabBar: join(ROOT, 'src', 'components', 'TabBar.tsx'),
@@ -43,6 +46,7 @@ function realCheck(): FlowCheck {
       // The flat charge npm run e2e:flows sets for the flows tagged cities (POST /delivery/flat).
       formatCurrency(stack.deliveryCharge),
       ...SERVER_WORDS,
+      ...OTHER_PAGES,
     ],
     online: join(MAESTRO, 'subflows', 'online.yaml'),
   };

@@ -1,0 +1,53 @@
+# Online payment (docs/plans/payfast.md) on the stack's PayFast mock, a page with buttons for each
+# outcome: a guest's pickup order to pay with Easypaisa, declined, tried again and paid; then a second
+# order given up, its item back in the cart. Never the real PayFast.
+# The mock's page opens in the phone's browser, so its address has to reach the phone: npm run api:lan
+# forwards it over Wi-Fi (README "Paying online on the phone").
+appId: pk.bdh.app
+name: Online payment (PayFast mock)
+tags:
+  - stack
+  - writes
+---
+- runFlow: subflows/start.yaml
+- evalScript: ${output.stamp = String(Date.now()).slice(-7)}
+- runFlow: subflows/place-online-order.yaml
+- runFlow: subflows/payfast-page.yaml
+- tapOn: Decline
+- runFlow: subflows/back-from-payfast.yaml
+- extendedWaitUntil:
+    visible: Payment not completed
+    timeout: 60000
+- tapOn:
+    id: payment-pay
+- runFlow: subflows/payfast-page.yaml
+- tapOn: Pay
+- runFlow: subflows/back-from-payfast.yaml
+- extendedWaitUntil:
+    visible: Payment received
+    timeout: 60000
+- assertNotVisible:
+    id: payment-pay
+- tapOn: View your order
+- extendedWaitUntil:
+    visible: Order confirmed!
+    timeout: 30000
+- runFlow: subflows/dialogs.yaml
+- assertVisible: 'Payment: Paid'
+
+# The app closed on PayFast's page and opened again: the Payment screen is there, and the order given up.
+- runFlow: subflows/place-online-order.yaml
+- runFlow: subflows/payfast-page.yaml
+- runFlow: subflows/relaunch-payment.yaml
+- extendedWaitUntil:
+    visible: Payment not completed
+    timeout: 60000
+- tapOn:
+    id: payment-cancel
+- tapOn: Yes, cancel the order
+- extendedWaitUntil:
+    visible: Order cancelled
+    timeout: 30000
+- tapOn: Go to your cart
+- assertVisible:
+    id: cart-line-0

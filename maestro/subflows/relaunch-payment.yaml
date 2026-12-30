@@ -1,0 +1,10 @@
+# The app killed on PayFast's page and opened again: it goes to the Payment screen by itself.
+appId: pk.bdh.app
+---
+- launchApp:
+    stopApp: true
+- runFlow: metro.yaml
+- extendedWaitUntil:
+    visible:
+      id: screen-payment
+    timeout: 120000

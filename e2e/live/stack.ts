@@ -119,3 +119,71 @@ export async function eventually<T>(read: () => Promise<T>, ready: (value: T) =>
 
 /** Waits long enough for anything sent after an answer to have arrived (to check that nothing more did). */
 export const settle = () => pause(2_000);
+
+// --- The PayFast mock ----------------------------------------------------------------------------
+
+export const PAYFAST_MOCK = 'http://127.0.0.1:4014';
+
+/** Node's own fetch (e2e/live/environment.js), for pages, which aren't the API's answers. Local only. */
+const browse = async (url: string, init?: RequestInit): Promise<Response> => {
+  if (!LOOPBACK.includes(new URL(url).hostname)) throw new Error(`Live runs reach this computer only, not ${url}`);
+  return (globalThis as unknown as { __nodeFetch: { fetch: typeof fetch } }).__nodeFetch.fetch(url, init);
+};
+const form = (fields: Record<string, string>): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  body: new URLSearchParams(fields).toString(),
+  redirect: 'manual',
+});
+const unescape = (html: string) =>
+  html
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+
+/**
+ * What the phone's browser does with a payment's link: opens the website's page, posts its form to
+ * PayFast's (the mock) and, unless `outcome` is null (closed there), presses a button. With `closed`, the
+ * browser never comes back to the website. Returns the app link of the return page, if it got there.
+ */
+export async function atPayFast(link: string, outcome: 'paid' | 'pending' | 'declined' | 'cancelled' | null, { closed = false } = {}): Promise<string | null> {
+  const { pathname, search } = new URL(link);
+  const opening = await browse(`${env.apiBaseUrl}${pathname}${search}`);
+  const html = await opening.text();
+  if (opening.status !== 200) throw new Error(`${pathname}: HTTP ${opening.status}`);
+  const action = unescape(/<form method="post" action="([^"]+)"/.exec(html)?.[1] ?? '');
+  const fields = Object.fromEntries(
+    [...html.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].map(([, name, value]) => [name, unescape(value)]),
+  );
+  const hosted = await browse(action, form(fields));
+  if (hosted.status !== 200) throw new Error(`PayFast's page: HTTP ${hosted.status}`);
+  if (!outcome) return null;
+  const decided = await browse(`${PAYFAST_MOCK}/mock/decide`, form({ basket: fields.BASKET_ID, outcome }));
+  if (closed) return null;
+  const back = await (await browse(decided.headers.get('location') ?? '')).text();
+  return /href="(bdh:\/\/[^"]+)"/.exec(back)?.[1] ?? null;
+}
+
+const mock = (path: string, body: unknown) => browse(`${PAYFAST_MOCK}${path}`, { method: 'POST', body: JSON.stringify(body) });
+/** PayFast's notices to the website lost (or not). */
+export const loseNotices = (skipNotice: boolean) => mock('/mock/options', { skipNotice });
+/** A pending payment finishes at the bank: paid, or refused with a code. */
+export const settlePayment = (basket: string, code?: string) => mock('/mock/settle', { basket, ...(code && { code }) });
+/** The order's 30 minutes are over. */
+export const timeIsUp = (orderId: string) => control('/payments/overdue', { orderId: Number(orderId) });
+
+/** The order as the shop's admin sees it (the seed's owner account): its status, payment and attempts. */
+export async function adminOrder(orderId: string): Promise<{ status: string; payment: { status: string; attempts: { reference: string; status: string }[] } }> {
+  const headers = { 'Content-Type': 'application/json' };
+  const login = await browse(`${env.apiBaseUrl}/api/admin/login`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ username: 'owner', password: 'owner12345' }),
+  });
+  const { token } = (await login.json()) as { token?: string };
+  const answer = await browse(`${env.apiBaseUrl}/api/admin/orders/${orderId}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!answer.ok) throw new Error(`admin order ${orderId}: login ${login.status}, order ${answer.status}`);
+  return (await answer.json()) as Awaited<ReturnType<typeof adminOrder>>;
+}

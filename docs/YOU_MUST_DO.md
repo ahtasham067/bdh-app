@@ -37,6 +37,29 @@ again; the website's Deploy for `9323926` passed.
     check, `checks`. In both, also the other rules of that section 3.12 (a pull request before merging, no
     force pushes, no deletions). A free plan enforces rulesets on a public repository.
 
+## Now, in order (30 December 2026)
+
+Online payment is built on the website and in the app, and is off. The app is ready for Google Play except for what only you can do.
+
+**Google Play**
+
+1. Google Play Console: finish the identity, Android device and phone verifications.
+2. Create the app `pk.bdh.app` and fill in its forms from [release/PLAY_CONSOLE.md](release/PLAY_CONSOLE.md).
+3. Firebase: `GOOGLE_SERVICES_JSON` and the FCM v1 key (§ 1).
+4. Sentry: its privacy settings first, then the DSN (§ 1).
+5. The addresses in the EAS environments (§ 2). The live site must answer first: see Vercel below.
+6. The upload keystore: `npx eas-cli@latest credentials --platform android`; let EAS make it and keep it.
+7. The preview build and internal testing, the closed test (12 testers, 14 days in a row), then production: [release/RELEASE_PLAN.md](release/RELEASE_PLAN.md).
+
+**Online payment**
+
+1. Ask PayFast why their sandbox `ipguat.apps.net.pk` answers HTTP 523 (Cloudflare: "origin is unreachable"), last seen on 30 December 2026, and whether its address has changed.
+2. Unblock the Vercel account: until then no merge to the website's `main` goes live, PR #49 included.
+3. Set the PayFast **sandbox** variables in Vercel's **Preview** environment only (the website's `docs/PAYFAST.md`), with a test database: never production's.
+4. Make one sandbox payment on a public Preview address (PayFast's notice to the server can't reach your computer). Note its basket ID, `BDH-<order>-…`.
+5. Enter that basket ID in PayFast's form as the "Test Order ID".
+6. Going live is a later step of its own (`docs/PAYFAST.md`). Before it, try the app on a phone (README "Paying online on the phone"), then add the online-payment line to the store text ([release/STORE_LISTING.md](release/STORE_LISTING.md)).
+
 ## 1. Accounts and keys
 
 1. Apple Developer Program (the Team ID), then an APNs key uploaded to EAS (`npx eas-cli@latest credentials`).

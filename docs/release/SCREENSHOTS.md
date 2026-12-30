@@ -40,6 +40,8 @@ How to get them:
 
 ## Feature graphic (Play)
 
+Drawn: [graphics/play-feature-1024x500.png](graphics/play-feature-1024x500.png), and the 512 × 512 icon [graphics/play-icon-512.png](graphics/play-icon-512.png). Look at both before uploading. How the feature graphic is made:
+
 - **Background:** sky `#DCEBF7` (the splash colour).
 - **Content:** the BDH logo tile (navy `#1E2A78`, white BDH mark, `lib/logo-mark.ts`) on the left, and "Kids, Toys & Stationery" in Nunito, navy, on the right.
 - **Layout:** no screenshot inside it; keep everything important inside the middle 80%, since Play may crop the edges.

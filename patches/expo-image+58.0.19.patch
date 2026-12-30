@@ -1,12 +1,12 @@
 diff --git a/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageAppGlideModule.kt b/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageAppGlideModule.kt
-index 39de154..44309cb 100644
+index 39de154..4eb2c01 100644
 --- a/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageAppGlideModule.kt
 +++ b/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageAppGlideModule.kt
 @@ -23,8 +23,11 @@ class ExpoImageAppGlideModule : AppGlideModule() {
    override fun applyOptions(context: Context, builder: GlideBuilder) {
      super.applyOptions(context, builder)
  
-+    // bdh-app (patches/expo-image+58.0.18.patch): the picture cache is capped at 150 MB, as on iOS
++    // bdh-app (patches/expo-image+58.0.19.patch): the picture cache is capped at 150 MB, as on iOS
 +    // (NON_FUNCTIONAL "Images"; src/offline/pictureCache.ts PICTURE_CACHE_MAX_BYTES). Glide's own
 +    // default is 250 MB, and expo-image offers no setting for it on Android.
      builder.setDiskCache(

@@ -299,7 +299,7 @@ describe('a typed quantity (the website’s “Quantity of …” field)', () =>
     stocked();
     await renderWithProviders(<CartScreen />);
     const style = StyleSheet.flatten(field('Geometry Box').props.style);
-    expect(style.width).toBeGreaterThanOrEqual(48);
+    expect(style.minWidth).toBeGreaterThanOrEqual(48);
     expect(style.minHeight).toBeGreaterThanOrEqual(48);
     const link = screen.getByRole('link', { name: 'Geometry Box' });
     const linkStyle = StyleSheet.flatten(link.props.style);

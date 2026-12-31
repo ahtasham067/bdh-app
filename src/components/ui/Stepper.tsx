@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     flexShrink: 0,
   },
-  value: { ...font(700), fontSize: 15, width: 34, textAlign: 'center', color: colors.navy },
+  value: { ...font(700), fontSize: 15, minWidth: 34, textAlign: 'center', color: colors.navy },
   // The typed field: a 48 × 48 target of its own (the audit checks only pressables).
-  input: { width: 48, minHeight: 48, padding: 0 },
+  input: { minWidth: 48, minHeight: 48, padding: 0 },
 });

@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, t
 
 import { targetSlop } from '@/components/ui/target';
 import { font } from '@/theme/fonts';
-import { colors } from '@/theme/tokens';
+import { colors, space } from '@/theme/tokens';
 
 export type ButtonTone = 'solid' | 'navy' | 'outline' | 'control' | 'text' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'xl';
@@ -85,10 +85,7 @@ export function Button({
       ]}
     >
       {busy ? <ActivityIndicator color={look.fg} /> : icon ? <View>{icon}</View> : null}
-      <Text
-        style={[styles.label, { fontSize: FONT[size], color: look.fg }, tone === 'control' && font(700), tone === 'text' && styles.underline]}
-        numberOfLines={2}
-      >
+      <Text style={[styles.label, { fontSize: FONT[size], color: look.fg }, tone === 'control' && font(700), tone === 'text' && styles.underline]}>
         {label}
       </Text>
       {iconAfter ? <View>{iconAfter}</View> : null}
@@ -97,7 +94,15 @@ export function Button({
 }
 
 const styles = StyleSheet.create({
-  base: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 999, alignSelf: 'flex-start' },
+  base: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    borderRadius: 999,
+    alignSelf: 'flex-start',
+    paddingVertical: space.sm,
+  },
   block: { alignSelf: 'stretch' },
   disabled: { opacity: 0.5 },
   fade: { opacity: 0.85 },

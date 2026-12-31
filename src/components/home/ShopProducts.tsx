@@ -20,7 +20,7 @@ import { parseSearchTerm } from '@/lib/listing-query';
 import { useOnline } from '@/offline/network';
 import { useProductView } from '@/storage/prefs';
 import { type } from '@/theme/type';
-import { colors } from '@/theme/tokens';
+import { colors, space } from '@/theme/tokens';
 
 const LOAD_PRODUCTS = { action: 'load the products' };
 
@@ -42,7 +42,7 @@ export function ShopProducts({ categories, quiet = false }: { categories: Catego
     <View style={styles.section} testID="shop-products">
       <SectionHead title="Shop our products" />
       <View style={styles.tools}>
-        <Text style={[type.small, styles.muted]}>
+        <Text style={[type.small, styles.muted, styles.cell]}>
           {list.data && !list.isPlaceholderData && products.length > 0 ? `Showing ${products.length} of ${total} product${total !== 1 ? 's' : ''}` : ''}
         </Text>
         <ViewToggle view={view} onChange={setView} />
@@ -89,7 +89,7 @@ export function ShopProducts({ categories, quiet = false }: { categories: Catego
 
 const styles = StyleSheet.create({
   section: { gap: 12 },
-  tools: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  tools: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   muted: { color: colors.inkMuted },
   chipsScroll: { marginHorizontal: -16 },
   chips: { gap: 8, paddingHorizontal: 16 },

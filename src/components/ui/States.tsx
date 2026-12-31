@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   },
   center: { textAlign: 'center' },
   soft: { color: colors.inkSoft },
-  actions: { gap: 10, alignItems: 'center', marginTop: 6, alignSelf: 'stretch' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 6, alignSelf: 'stretch' },
   error: { gap: 12 },
   cached: {
     flexDirection: 'row',

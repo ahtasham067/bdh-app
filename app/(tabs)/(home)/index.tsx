@@ -21,6 +21,7 @@ import { Screen } from '@/components/Screen';
 import { Notice } from '@/components/ui/Notice';
 import { SectionHead } from '@/components/ui/SectionHead';
 import { SavedBadge } from '@/components/ui/States';
+import { lineStyles } from '@/components/ui/line';
 import { storedStoreHours } from '@/lib/store-hours';
 import { useOnline } from '@/offline/network';
 import { type } from '@/theme/type';
@@ -74,7 +75,7 @@ export default function HomeScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.navy} colors={[colors.navy]} />}
       >
         {!online && savedAt > 0 ? (
-          <View style={styles.saved}>
+          <View style={lineStyles.row}>
             <Text style={[type.small, styles.soft]}>Showing what you saw last</Text>
             <SavedBadge updatedAt={savedAt} />
           </View>
@@ -114,8 +115,8 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingTop: 12, paddingBottom: 24, gap: 16 },
-  saved: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  // The footer ends the page: nothing under it, and it stays at the bottom of a short page.
+  content: { flexGrow: 1, padding: 16, paddingTop: 12, paddingBottom: 0, gap: 16 },
   soft: { color: colors.inkSoft },
   visit: { gap: 10 },
 });

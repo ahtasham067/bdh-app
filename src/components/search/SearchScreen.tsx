@@ -9,7 +9,7 @@ import Store from 'lucide-react-native/icons/store';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import type { SuggestionProduct, Suggestions } from '@/api/catalog';
+import { categoryKey, type SuggestionProduct, type Suggestions } from '@/api/catalog';
 import { useBrands, useCategories, useSuggestions } from '@/api/queries';
 import { ScreenHeader } from '@/components/AppHeader';
 import { ArrowRightIcon, ChevronDownIcon } from '@/components/ink/icons';
@@ -21,14 +21,16 @@ import { Chip } from '@/components/ui/Chip';
 import { SearchField, type SearchFieldRef } from '@/components/ui/SearchField';
 import { Sheet, type SheetHandle } from '@/components/ui/Sheet';
 import { Ring } from '@/components/ui/States';
+import { lineStyles } from '@/components/ui/line';
 import { targetSlop } from '@/components/ui/target';
 import { brandCategoryPath, brandPath } from '@/lib/brands';
 import type { ProductJson } from '@/lib/client/purchase';
 import { parseSearchTerm, scopedSearchHref, type SearchScope } from '@/lib/listing-query';
 import { useOnline } from '@/offline/network';
 import { font } from '@/theme/fonts';
+import { useTextScale } from '@/theme/textScale';
 import { type } from '@/theme/type';
-import { colors } from '@/theme/tokens';
+import { colors, radius, space } from '@/theme/tokens';
 
 /** A suggestion's price, as the website's header search words it. */
 export function suggestionPrice(suggestion: SuggestionProduct): string {
@@ -46,6 +48,7 @@ function SectionLabel({ children }: { children: string }) {
 }
 
 function SuggestionList({ data, term, scope }: { data: Suggestions; term: string; scope: SearchScope }) {
+  const { nameLines } = useTextScale();
   return (
     <View style={styles.list} testID="search-suggestions">
       {data.brands.length > 0 ? (
@@ -98,7 +101,7 @@ function SuggestionList({ data, term, scope }: { data: Suggestions; term: string
               onPress={() => router.push(productHref(product))}
               accessibilityRole="link"
               accessibilityLabel={`${product.name}, ${suggestionPrice(product)}`}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              style={({ pressed }) => [lineStyles.row, styles.row, pressed && styles.pressed]}
             >
               <ProductImage
                 name={product.name}
@@ -109,13 +112,13 @@ function SuggestionList({ data, term, scope }: { data: Suggestions; term: string
                 iconSize={20}
                 style={styles.cover}
               />
-              <View style={styles.grow}>
-                <Text style={type.name} numberOfLines={2}>
+              <View style={lineStyles.words}>
+                <Text style={type.name} numberOfLines={nameLines}>
                   {product.name}
                 </Text>
                 {product.category ? <Text style={[type.small, styles.muted]}>{product.category}</Text> : null}
               </View>
-              <Text style={styles.price}>{suggestionPrice(product)}</Text>
+              <Text style={[styles.price, lineStyles.end]}>{suggestionPrice(product)}</Text>
             </Pressable>
           ))}
         </>
@@ -193,9 +196,7 @@ export function SearchScreen() {
                   hitSlop={targetSlop(40)}
                   style={styles.scopeChip}
                 >
-                  <Text style={styles.scopeText} numberOfLines={1}>
-                    {scopeLabel}
-                  </Text>
+                  <Text style={styles.scopeText}>{scopeLabel}</Text>
                   <ChevronDownIcon size={16} color={colors.navy} />
                 </Pressable>
               </View>
@@ -215,7 +216,7 @@ export function SearchScreen() {
       <Sheet ref={sheet} title="Search in" testID="search-in-sheet">
         {option('all', 'All products', null)}
         {(categories.data ?? []).length > 0 ? <Text style={[styles.label, styles.sheetLabel]}>Categories</Text> : null}
-        {(categories.data ?? []).map((entry) => option(`c${entry.id}`, entry.name, { kind: 'category', name: entry.name }))}
+        {(categories.data ?? []).map((entry) => option(categoryKey(entry), entry.name, { kind: 'category', name: entry.name }))}
         {(brands.data ?? []).length > 0 ? <Text style={[styles.label, styles.sheetLabel]}>Brands</Text> : null}
         {(brands.data ?? []).map((entry) => option(`b${entry.id}`, entry.name, { kind: 'brand', slug: entry.slug }))}
       </Sheet>
@@ -225,15 +226,17 @@ export function SearchScreen() {
 
 const styles = StyleSheet.create({
   below: { gap: 10 },
-  scopeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  scopeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   soft: { color: colors.inkSoft },
   scopeChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     minHeight: 40,
+    maxWidth: '100%',
     paddingHorizontal: 14,
-    borderRadius: 999,
+    paddingVertical: space.xs,
+    borderRadius: radius.card,
     backgroundColor: colors.surface,
     borderWidth: 1.5,
     borderColor: colors.inkMuted,
@@ -269,5 +272,5 @@ const styles = StyleSheet.create({
   radio: { width: 22, height: 22, borderRadius: 999, borderWidth: 2, borderColor: colors.inkMuted, alignItems: 'center', justifyContent: 'center' },
   radioOn: { borderColor: colors.navy },
   radioDot: { width: 10, height: 10, borderRadius: 999, backgroundColor: colors.navy },
-  optionText: { ...font(700), fontSize: 16, color: colors.navy },
+  optionText: { ...font(700), fontSize: 16, color: colors.navy, flexShrink: 1 },
 });

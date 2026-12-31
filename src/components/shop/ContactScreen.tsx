@@ -20,6 +20,7 @@ import { CallCard, FindUsCard, HoursCard, OutletsCard } from '@/components/home/
 import { PhoneIcon, WhatsAppIcon } from '@/components/ink/icons';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
+import { ButtonRow } from '@/components/ui/ButtonRow';
 import { Notice } from '@/components/ui/Notice';
 import { TextField } from '@/components/ui/TextField';
 import { OfflineFormNote } from '@/components/ui/States';
@@ -84,17 +85,10 @@ export function ContactScreen() {
     <Screen header={<ScreenHeader title="Contact us" back />} testID="screen-contact">
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <Text style={[type.body, styles.soft]}>{LEAD}</Text>
-        <View style={styles.row}>
-          <Button
-            label="Call"
-            tone="outline"
-            size="lg"
-            style={styles.grow}
-            onPress={() => openExternal(STORE_CONTACT.phoneHref)}
-            icon={<PhoneIcon size={20} />}
-          />
-          <Button label="WhatsApp" size="lg" style={styles.grow} onPress={() => openExternal(STORE_CONTACT.whatsappUrl)} icon={<WhatsAppIcon size={20} />} />
-        </View>
+        <ButtonRow>
+          <Button label="Call" tone="outline" size="lg" block onPress={() => openExternal(STORE_CONTACT.phoneHref)} icon={<PhoneIcon size={20} />} />
+          <Button label="WhatsApp" size="lg" block onPress={() => openExternal(STORE_CONTACT.whatsappUrl)} icon={<WhatsAppIcon size={20} />} />
+        </ButtonRow>
         <OutletsCard />
         <HoursCard hours={settings?.storeHours ? storedStoreHours(settings.storeHours) : undefined} showNote />
         <CallCard buttons={false} />
@@ -177,8 +171,6 @@ export function ContactScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingTop: 12, paddingBottom: 32, gap: 12 },
-  row: { flexDirection: 'row', gap: 10 },
-  grow: { flex: 1 },
   card: { gap: 14, padding: 16, borderRadius: 24, backgroundColor: colors.surface, ...shadowCard },
   cardTitle: { ...type.cardTitle, ...font(900) },
   question: { ...font(900), fontSize: 17, lineHeight: 21, color: colors.navy },

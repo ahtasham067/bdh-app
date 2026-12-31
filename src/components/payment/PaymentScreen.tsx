@@ -30,7 +30,7 @@ import { cartGivenBack, showPayment } from '@/payments/pending';
 import { heldUntil, paymentView, type PaymentView } from '@/payments/state';
 import { CHECK, usePayer, usePayment, type PaymentPhase } from '@/payments/usePayment';
 import { colors, shadowCard } from '@/theme/tokens';
-import { type } from '@/theme/type';
+import { HEADING_SCALE, type } from '@/theme/type';
 
 type Look = 'tick' | 'clock' | 'cross' | 'card';
 
@@ -159,7 +159,7 @@ function Payment({ id, payer }: { id: string; payer: ReturnType<typeof usePayer>
         <Ring size={56} background={icon.background}>
           {icon.icon}
         </Ring>
-        <Text style={type.hero} accessibilityRole="header">
+        <Text style={type.hero} accessibilityRole="header" maxFontSizeMultiplier={HEADING_SCALE}>
           {shown.title}
         </Text>
         <Text style={[type.body, styles.soft]}>{[`Order #${id}`, amount].filter(Boolean).join(' · ')}</Text>

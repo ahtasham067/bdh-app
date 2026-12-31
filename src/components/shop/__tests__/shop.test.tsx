@@ -115,7 +115,7 @@ describe('Contact us', () => {
     await renderWithProviders(<ContactScreen />);
     expect(screen.getByText(/Reach out to our store for inquiries, orders, or any questions about our products\./)).toBeOnTheScreen();
     expect(await screen.findByText(hoursNote(DEFAULT_STORE_HOURS))).toBeOnTheScreen();
-    expect(screen.getByText(STORE_CONTACT.email)).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: STORE_CONTACT.email })).toBeOnTheScreen();
     for (const outlet of STORE_OUTLETS) expect(screen.getByText(outletAddress(outlet))).toBeOnTheScreen();
 
     const expected = faqEntries({ settings: faqSettingsOf(SETTINGS) }).filter((entry) => CONTACT_FAQ_IDS.includes(entry.id));

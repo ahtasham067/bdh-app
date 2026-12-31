@@ -29,11 +29,12 @@ import { ScreenHeader } from '@/components/AppHeader';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { LoadError, OFFLINE_NOTHING } from '@/components/ui/States';
+import { LoadError, OFFLINE_NOTHING, Ring } from '@/components/ui/States';
 import { STORE_CONTACT } from '@/lib/store-contact';
 import { openExternal } from '@/navigation/links';
 import { useOnline } from '@/offline/network';
 import { font } from '@/theme/fonts';
+import { useTextScale } from '@/theme/textScale';
 import { colors, shadowCard } from '@/theme/tokens';
 import { type } from '@/theme/type';
 import { usePushOffered } from '@/update/appConfig';
@@ -121,6 +122,7 @@ const LOAD_DETAILS = {
 /** The customer's initial, name, and "email · phone" (GET /api/me). */
 function Profile() {
   const me = useMe(true);
+  const { scale, columns } = useTextScale();
   const online = useOnline();
   if (!me.data) {
     const retry = () => void me.refetch();
@@ -141,9 +143,14 @@ function Profile() {
   const contact = [email, phone].filter(Boolean).join(' · ');
   return (
     <View style={[styles.card, styles.profile]} testID="profile">
-      <View style={styles.initial} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Text style={styles.initialText}>{initial}</Text>
-      </View>
+      {/* In large text on a narrow phone the initial gives its room to the name, as the menu's rings do. */}
+      {columns === 1 ? null : (
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Ring size={Math.max(52, 30 * scale)} background={colors.butter}>
+            <Text style={styles.initialText}>{initial}</Text>
+          </Ring>
+        </View>
+      )}
       <View style={styles.grow}>
         {name ? <Text style={styles.cardTitle}>{name}</Text> : null}
         {contact ? <Text style={[type.small, styles.muted]}>{contact}</Text> : null}
@@ -158,7 +165,6 @@ const styles = StyleSheet.create({
   loggedOut: { gap: 12 },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   grow: { flex: 1, gap: 4 },
-  initial: { width: 52, height: 52, borderRadius: 999, backgroundColor: colors.butter, alignItems: 'center', justifyContent: 'center' },
   initialText: { ...font(900), fontSize: 20, color: colors.navy },
   cardTitle: { ...type.cardTitle, ...font(900) },
   muted: { color: colors.inkMuted },

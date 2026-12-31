@@ -13,7 +13,7 @@ import { isPlaceholderImage } from '@/lib/images';
 import { STORE_CONTACT } from '@/lib/store-contact';
 import { openExternal, openSitePage, SITE_PAGES } from '@/navigation/links';
 import { font } from '@/theme/fonts';
-import { type } from '@/theme/type';
+import { HEADING_SCALE, type } from '@/theme/type';
 import { colors, shadowCard } from '@/theme/tokens';
 
 /** The collage: featured products with photos first, then the first page's (app/page-client.tsx). */
@@ -48,7 +48,7 @@ export function HeroBanner({ showcase, onShopProducts }: { showcase: CatalogProd
         <Rect width="100%" height="100%" fill="url(#banner)" />
       </Svg>
       <Text style={styles.pill}>{STORE_CONTACT.shortAddress}</Text>
-      <Text style={[type.hero, styles.title]} accessibilityRole="header">
+      <Text style={[type.hero, styles.title]} accessibilityRole="header" maxFontSizeMultiplier={HEADING_SCALE}>
         Your stationery shop <Text style={styles.highlight}>in Sahiwal</Text>
       </Text>
       <Text style={[type.body, styles.soft]}>{HERO_TEXT}</Text>

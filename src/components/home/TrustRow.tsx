@@ -8,6 +8,7 @@ import { Ring } from '@/components/ui/States';
 import { formatCurrency } from '@/lib/currency';
 import { STORE_CONTACT } from '@/lib/store-contact';
 import { font } from '@/theme/fonts';
+import { useTextScale } from '@/theme/textScale';
 import { colors } from '@/theme/tokens';
 
 export function trustItems(settings: StoreSettings | undefined) {
@@ -24,9 +25,11 @@ export function trustItems(settings: StoreSettings | undefined) {
 
 export function TrustRow({ settings }: { settings: StoreSettings | undefined }) {
   const items = trustItems(settings);
+  const { columns } = useTextScale();
+  const rows = columns === 2 ? [items.slice(0, 2), items.slice(2, 4)] : items.map((item) => [item]);
   return (
     <View style={styles.box}>
-      {[items.slice(0, 2), items.slice(2, 4)].map((row, r) => (
+      {rows.map((row, r) => (
         <View key={r} style={styles.row}>
           {row.map(({ icon: Icon, title, text }) => (
             <View key={title} style={styles.item}>

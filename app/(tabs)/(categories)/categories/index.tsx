@@ -17,11 +17,13 @@ import { LoadError, OfflineNothing } from '@/components/ui/States';
 import { categoryPath } from '@/lib/categories';
 import { useOnline } from '@/offline/network';
 import { font } from '@/theme/fonts';
+import { useTextScale } from '@/theme/textScale';
 import { type } from '@/theme/type';
 import { colors } from '@/theme/tokens';
 
 export default function CategoriesScreen() {
   const online = useOnline();
+  const { columns, nameLines } = useTextScale();
   const categories = useCategories();
   const list = categories.data ?? [];
   return (
@@ -64,10 +66,13 @@ export default function CategoriesScreen() {
                       style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
                     >
                       <View style={styles.name}>
-                        <View style={[styles.thumb, { backgroundColor: kind.tint }]} testID={`category-kind-${item.name}`}>
-                          <kind.icon size={24} color={kind.ink} strokeWidth={1.4} />
-                        </View>
-                        <Text style={styles.label} numberOfLines={2}>
+                        {/* In large text on a narrow phone the drawing gives its room to the name. */}
+                        {columns === 1 ? null : (
+                          <View style={[styles.thumb, { backgroundColor: kind.tint }]} testID={`category-kind-${item.name}`}>
+                            <kind.icon size={24} color={kind.ink} strokeWidth={1.4} />
+                          </View>
+                        )}
+                        <Text style={styles.label} numberOfLines={nameLines}>
                           {item.name}
                         </Text>
                       </View>

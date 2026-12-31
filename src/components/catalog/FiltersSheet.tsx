@@ -16,7 +16,7 @@ import { BRANDS_PATH } from '@/lib/brands';
 import { LISTING_SORTS, parsePriceBound, type ListingSort, type PriceRange } from '@/lib/listing-filters';
 import { font } from '@/theme/fonts';
 import { type } from '@/theme/type';
-import { colors } from '@/theme/tokens';
+import { colors, space } from '@/theme/tokens';
 
 export const PRICE_HINT = 'Enter prices in rupees, like 50 or 120.50.';
 
@@ -170,6 +170,7 @@ export const FiltersSheet = forwardRef<SheetHandle, FiltersSheetProps>(function 
           accessibilityLabel="Lowest price"
           onSubmitEditing={apply}
           style={[styles.input, styles.priceInput, styles.inputText]}
+          testID="price-min"
         />
         <TextInput
           value={max}
@@ -180,8 +181,9 @@ export const FiltersSheet = forwardRef<SheetHandle, FiltersSheetProps>(function 
           accessibilityLabel="Highest price"
           onSubmitEditing={apply}
           style={[styles.input, styles.priceInput, styles.inputText]}
+          testID="price-max"
         />
-        <Button label="Apply" tone="navy" onPress={apply} />
+        <Button label="Apply" tone="navy" onPress={apply} style={styles.apply} />
       </View>
       <AlertText style={styles.problem} announceKey={refusals}>
         {problem}
@@ -203,7 +205,7 @@ export const FiltersSheet = forwardRef<SheetHandle, FiltersSheetProps>(function 
 
 const styles = StyleSheet.create({
   label: { ...font(800), fontSize: 14, color: colors.navy },
-  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  labelRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
   allBrandsTarget: { minHeight: 48, justifyContent: 'center' },
   allBrands: { ...font(800), fontSize: 15, lineHeight: 20, color: colors.cobalt, textDecorationLine: 'underline' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -219,13 +221,15 @@ const styles = StyleSheet.create({
     borderColor: colors.inkMuted,
     backgroundColor: colors.surface,
   },
-  inputText: { ...font(500), fontSize: 16, color: colors.navy },
+  inputText: { ...font(500), fontSize: 16, color: colors.navy, flexShrink: 1 },
   options: { borderRadius: 14, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
   option: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: colors.line },
   optionOn: { backgroundColor: colors.navy },
   optionOnText: { color: colors.surface },
-  priceRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  priceInput: { flex: 1, paddingVertical: 0 },
+  // Min, Max and Apply in one row while they fit; else Apply goes under them, as wide as both.
+  priceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
+  priceInput: { flexGrow: 1, flexShrink: 1, flexBasis: 104, paddingVertical: 0 },
+  apply: { flexGrow: 1 },
   muted: { color: colors.inkMuted },
   problem: { ...font(700), fontSize: 13, color: colors.sale },
 });

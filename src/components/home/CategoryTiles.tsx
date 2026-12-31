@@ -15,6 +15,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { LoadError, NOT_SAVED } from '@/components/ui/States';
 import { CATEGORIES_PATH, categoryPath } from '@/lib/categories';
 import { font } from '@/theme/fonts';
+import { useTextScale } from '@/theme/textScale';
 import { type } from '@/theme/type';
 import { colors } from '@/theme/tokens';
 
@@ -27,6 +28,7 @@ const TILE_HEIGHT = 100;
 /** A tile: the kind's drawing (picked by the category's name, or its place in the list) over the name. */
 export function CategoryTile({ name, place, onPress }: { name: string; place: number; onPress: () => void }) {
   const kind = kindFor(name, place);
+  const { nameLines } = useTextScale();
   return (
     <Pressable onPress={onPress} accessibilityRole="link" accessibilityLabel={name} style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
       <View style={styles.top}>
@@ -40,7 +42,7 @@ export function CategoryTile({ name, place, onPress }: { name: string; place: nu
         </View>
         <ChevronRightIcon size={20} color={colors.inkMuted} />
       </View>
-      <Text style={styles.name} numberOfLines={2}>
+      <Text style={styles.name} numberOfLines={nameLines}>
         {name}
       </Text>
     </Pressable>
@@ -60,11 +62,12 @@ interface CategoryTilesProps {
 }
 
 export function CategoryTiles({ categories, loading, notSaved = false, failure, quiet = false }: CategoryTilesProps) {
+  const { columns } = useTextScale();
   // None on sale: no section, as on the website (showCategories).
   if (!loading && !notSaved && !failure && !quiet && categories.length === 0) return null;
   const shown = categories.slice(0, PHONE_LIMIT);
   const rows: (Category | null)[][] = [];
-  for (let i = 0; i < shown.length; i += 2) rows.push([shown[i], shown[i + 1] ?? null]);
+  for (let i = 0; i < shown.length; i += columns) rows.push(columns === 2 ? [shown[i], shown[i + 1] ?? null] : [shown[i]]);
   return (
     <View style={styles.section} testID="home-categories">
       <SectionHead
@@ -93,7 +96,7 @@ export function CategoryTiles({ categories, loading, notSaved = false, failure, 
                 <View key={categoryKey(category)} style={styles.cell}>
                   <CategoryTile
                     name={category.name}
-                    place={rowIndex * 2 + index}
+                    place={rowIndex * columns + index}
                     onPress={() => router.push(categoryPath(category.name) as `/categories/${string}`)}
                   />
                 </View>

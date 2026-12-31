@@ -39,8 +39,9 @@ import { chosenBrand, CLEAR_FILTERS_HREF, parseBrandSlug, parseSearchTerm, produ
 import { useOnline } from '@/offline/network';
 import { useProductView } from '@/storage/prefs';
 import { font } from '@/theme/fonts';
+import { useTextScale } from '@/theme/textScale';
 import { type } from '@/theme/type';
-import { colors } from '@/theme/tokens';
+import { colors, radius, space } from '@/theme/tokens';
 
 export type ListPage = { kind: 'all' } | { kind: 'category'; category: Category } | { kind: 'brand'; brand: BrandDetail };
 
@@ -118,6 +119,7 @@ export function ProductList({ page }: { page: ListPage }) {
   const params = useLocalSearchParams<Params>();
   const online = useOnline();
   const [view, setView] = useProductView();
+  const textScale = useTextScale();
   const sheet = useRef<SheetHandle>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -319,19 +321,20 @@ export function ProductList({ page }: { page: ListPage }) {
           {filterCount > 0 ? <CountBadge count={filterCount} /> : null}
         </Pressable>
         <Pressable onPress={openFilters} accessibilityRole="button" accessibilityLabel={`Sort: ${sortLabel}`} hitSlop={targetSlop(44)} style={styles.control}>
-          <Text style={styles.controlText} numberOfLines={1}>
-            Sort: {sortLabel}
-          </Text>
+          <Text style={styles.controlText}>Sort: {sortLabel}</Text>
           <ChevronDownIcon size={16} color={colors.inkSoft} />
         </Pressable>
-        <View style={styles.grow} />
-        <ViewToggle view={view} onChange={setView} />
       </View>
       {missingCategory ? <Notice tone="info">{`The category “${missingCategory}” is no longer available. Showing all products.`}</Notice> : null}
       {/* The products shown so far, once this list's own answer is in (the website shows it when not loading). */}
-      {products.length > 0 && !list.isPlaceholderData ? (
-        <Text style={[type.small, styles.muted]}>{`Showing ${products.length} ${products.length === 1 ? 'product' : 'products'}`}</Text>
-      ) : null}
+      <View style={styles.countRow}>
+        <View style={styles.grow}>
+          {products.length > 0 && !list.isPlaceholderData ? (
+            <Text style={[type.small, styles.muted]}>{`Showing ${products.length} ${products.length === 1 ? 'product' : 'products'}`}</Text>
+          ) : null}
+        </View>
+        <ViewToggle view={view} onChange={setView} />
+      </View>
       {active.length > 0 ? (
         <View style={styles.chipRow} accessibilityLabel="Active filters">
           {active.map((filter) => (
@@ -415,7 +418,7 @@ export function ProductList({ page }: { page: ListPage }) {
     <Text style={[type.small, styles.muted, styles.footer, styles.center]}>More products need a connection</Text>
   ) : null;
 
-  const columns = view === 'grid' ? 2 : 1;
+  const columns = view === 'grid' ? textScale.columns : 1;
   return (
     <Screen
       header={
@@ -482,21 +485,26 @@ const styles = StyleSheet.create({
   soft: { color: colors.inkSoft },
   heading: { ...font(800), fontSize: 16, color: colors.navy },
   muted: { color: colors.inkMuted },
-  toolRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // Filters and Sort share the whole width, side by side while both fit, else one under the other.
+  toolRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  countRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   grow: { flex: 1 },
   control: {
+    flexGrow: 1,
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
+    gap: space.sm,
     minHeight: 44,
     paddingHorizontal: 14,
-    borderRadius: 999,
+    paddingVertical: space.sm,
+    borderRadius: radius.card,
     backgroundColor: colors.surface,
     borderWidth: 1.5,
     borderColor: colors.inkMuted,
-    flexShrink: 1,
   },
-  controlText: { ...font(700), fontSize: 14, color: colors.inkSoft, flexShrink: 1 },
+  controlText: { ...font(700), fontSize: 14, color: colors.inkSoft, textAlign: 'center', flexShrink: 1 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   named: { gap: 6, marginTop: 4 },
   namedText: { ...font(600), fontSize: 14, lineHeight: 20, color: colors.navy },

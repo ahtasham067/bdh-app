@@ -38,9 +38,18 @@ export function Pill({ label, tone, name, style }: { label: string; tone: PillTo
 const styles = StyleSheet.create({
   tag: { alignSelf: 'flex-start', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10, backgroundColor: colors.butter },
   navy: { backgroundColor: colors.navy },
-  tagText: { ...font(800), fontSize: 12, lineHeight: 16, color: colors.navy },
+  tagText: { ...font(800), fontSize: 12, lineHeight: 16, color: colors.navy, textAlign: 'center' },
   navyText: { color: colors.surface },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 999, paddingVertical: 5, paddingHorizontal: 11 },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    borderRadius: 999,
+    paddingVertical: 5,
+    paddingHorizontal: 11,
+  },
   dot: { width: 7, height: 7, borderRadius: 999 },
-  pillText: { ...font(700), fontSize: 13, lineHeight: 16, color: colors.navy },
+  pillText: { ...font(700), fontSize: 13, lineHeight: 16, color: colors.navy, flexShrink: 1 },
 });

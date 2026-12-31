@@ -26,6 +26,7 @@ import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
 import { SectionHead } from '@/components/ui/SectionHead';
 import { Skeleton, SkeletonCard } from '@/components/ui/Skeleton';
+import { ButtonRow } from '@/components/ui/ButtonRow';
 import { EmptyState, LoadError, OfflineNothing } from '@/components/ui/States';
 import { targetSlop } from '@/components/ui/target';
 import { BRAND } from '@/lib/brand';
@@ -38,7 +39,7 @@ import { STORE_CONTACT } from '@/lib/store-contact';
 import { openExternal, siteUrl } from '@/navigation/links';
 import { useOnline } from '@/offline/network';
 import { font } from '@/theme/fonts';
-import { type } from '@/theme/type';
+import { HEADING_SCALE, type } from '@/theme/type';
 import { colors } from '@/theme/tokens';
 
 const LOAD_PRODUCT = { action: 'load this product' };
@@ -176,7 +177,7 @@ function ProductDetails({ product }: { product: CatalogProduct }) {
               ) : null}
             </View>
           ) : null}
-          <Text style={[type.hero, styles.name]} accessibilityRole="header">
+          <Text style={[type.hero, styles.name]} accessibilityRole="header" maxFontSizeMultiplier={HEADING_SCALE}>
             {product.name}
           </Text>
           <WishlistButton product={product} />
@@ -197,12 +198,12 @@ function ProductDetails({ product }: { product: CatalogProduct }) {
               openExternal(`${STORE_CONTACT.whatsappUrl}?text=${encodeURIComponent(whatsappMessage(product.name, purchase.summary, purchase.offer?.price))}`)
             }
           />
-          <View style={styles.row}>
+          <ButtonRow>
             <Button
               label="Call to order"
               tone="outline"
               size="lg"
-              style={styles.grow}
+              block
               icon={<PhoneIcon size={20} color={colors.navy} />}
               onPress={() => openExternal(STORE_CONTACT.phoneHref)}
             />
@@ -210,11 +211,11 @@ function ProductDetails({ product }: { product: CatalogProduct }) {
               label="Share"
               tone="outline"
               size="lg"
-              style={styles.grow}
+              block
               icon={<Share2 size={20} color={colors.navy} strokeWidth={1.8} />}
               onPress={() => void share()}
             />
-          </View>
+          </ButtonRow>
         </View>
         {product.description ? (
           <View style={styles.about}>

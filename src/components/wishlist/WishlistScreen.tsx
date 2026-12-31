@@ -24,6 +24,7 @@ import { EmptyState } from '@/components/ui/States';
 import { Pill, type PillTone } from '@/components/ui/Tag';
 import { useOnline } from '@/offline/network';
 import { font } from '@/theme/fonts';
+import { useTextScale } from '@/theme/textScale';
 import { type } from '@/theme/type';
 import { colors } from '@/theme/tokens';
 import {
@@ -53,11 +54,20 @@ function SavedDetails({ product }: { product: CatalogProduct }) {
 
 /** A saved product as it was saved: the shop no longer lists it (`gone`), or its prices couldn't be loaded. */
 function SavedRow({ entry, index, gone, onRemove }: { entry: WishlistEntry; index: number; gone: boolean; onRemove: () => void }) {
+  const { columns, nameLines } = useTextScale();
   return (
     <View style={styles.row} testID={`wishlist-saved-${entry.productId}`}>
-      <ProductImage name={entry.name} image={entry.image} index={index} points={72} iconSize={34} dimmed={gone} style={styles.cover} />
+      <ProductImage
+        name={entry.name}
+        image={entry.image}
+        index={index}
+        points={72}
+        iconSize={34}
+        dimmed={gone}
+        style={[styles.cover, columns === 1 && styles.coverSmall]}
+      />
       <View style={styles.grow}>
-        <Text style={[type.name, gone && styles.soft]} numberOfLines={2}>
+        <Text style={[type.name, gone && styles.soft]} numberOfLines={nameLines}>
           {entry.name}
         </Text>
         {gone ? (
@@ -171,6 +181,7 @@ const styles = StyleSheet.create({
   details: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 6, paddingTop: 4 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, borderRadius: 22, backgroundColor: colors.surface },
   cover: { width: 72, height: 72, borderRadius: 16 },
+  coverSmall: { width: 48, height: 48 },
   grow: { flex: 1, gap: 4 },
   start: { alignSelf: 'flex-start', marginTop: 4 },
   muted: { color: colors.inkMuted },

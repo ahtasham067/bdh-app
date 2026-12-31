@@ -3,9 +3,10 @@
 //   npm run phone                          start everything; the QR code shows in this terminal
 //   npm run phone -- --stop-supabase       also stop the local Supabase at the end (its data stays)
 // BDH_WEBSITE_DIR=<folder> names the website repo (default ../bdh); LAN_IP=192.168.x.y this computer's address.
-// The test stack puts the local database back to its seed data each time it starts (the website's
-// parity:serve does); the real Leopards cities are then loaded again (scripts/phone-cities.mjs), so that
-// Delivery works at checkout. What already runs is reused, and then not stopped at the end.
+// The website's local database stays as it is (parity:serve --keep-data): the settings, products and orders
+// made there are never reset. The real Leopards cities are loaded for the test stack at each start
+// (scripts/phone-cities.mjs), so that Delivery works at checkout. What already runs is reused, and then
+// not stopped at the end.
 // The services' own output goes to logs/ (git-ignored), without the local keys.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -27,6 +28,7 @@ import {
   running,
   scriptCommand,
   signal,
+  stackKeepsData,
   stopAll,
   subnetOf,
   waitFor,
@@ -161,6 +163,11 @@ async function checkBasics() {
       `The website's .env.local does not have the local Supabase address. Set this line in "${path.join(WEBSITE, '.env.local')}": SUPABASE_URL=${SUPABASE_URL}`,
     );
   }
+  if (!stackKeepsData(WEBSITE)) {
+    problems.push(
+      `The website repo is older than this command: its test stack would reset the local database, with everything the admin set there. Update it: git -C "${WEBSITE}" pull`,
+    );
+  }
   if (metroBusy)
     problems.push(
       `Port ${METRO_PORT} is in use, probably by another Metro. Stop it (Ctrl+C in its terminal); to see what it is: ss -ltnp 'sport = :${METRO_PORT}'`,
@@ -209,18 +216,19 @@ async function startStack() {
     say('website', portUsed ? 'the test stack already runs: using it' : 'the test stack is already starting in another terminal: waiting for it');
     await ready('website', 'the test stack', () => healthy(STACK_HEALTH), 10 * 60_000);
   } else {
-    say('website', `building and starting the test stack, with fresh seed data (a few minutes); log: ${shown(logPath('website'))}`);
+    say('website', `building and starting the test stack; the local database stays as it is (a few minutes); log: ${shown(logPath('website'))}`);
     const { command, args } = scriptCommand(WEBSITE, 'parity:serve');
     // On loopback only, whatever the shell says: the forwarder is what the phone reaches.
     const env = { PARITY_NEXT_PORT: String(API_PORT), PARITY_NEXT_HOST: '127.0.0.1' };
-    const service = startService('website', command, args, { cwd: WEBSITE, env });
+    const service = startService('website', command, [...args, '--keep-data'], { cwd: WEBSITE, env });
     await ready('website', 'the test stack', () => healthy(STACK_HEALTH), 15 * 60_000, service);
   }
   say('website', `ready on http://127.0.0.1:${API_PORT}`);
 }
 
 /**
- * The real Leopards cities, which the reset to seed data removes: without them checkout offers Pickup only.
+ * The real Leopards cities for the test stack, which drops its own list when it stops: without them
+ * checkout offers Pickup only. The list the admin saved for the live courier is another one, left alone.
  * Never stops the start: a failure is one line with its fix.
  */
 async function loadCities() {

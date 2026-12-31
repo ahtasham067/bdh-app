@@ -114,6 +114,34 @@ describe('the commands it runs', () => {
   });
 });
 
+describe('the local database of the website', () => {
+  const made: string[] = [];
+  afterEach(() => made.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+  const website = (options?: string) => {
+    const dir = mkdtempSync(join(tmpdir(), 'website-'));
+    made.push(dir);
+    if (options !== undefined) {
+      mkdirSync(join(dir, 'scripts', 'parity', 'lib'), { recursive: true });
+      writeFileSync(join(dir, 'scripts', 'parity', 'lib', 'serve-options.ts'), options);
+    }
+    return dir;
+  };
+
+  test('is kept: the test stack is started with --keep-data, never without', () => {
+    const script = readFileSync(join(ROOT, 'scripts', 'phone.mjs'), 'utf8');
+    expect(script).toContain("startService('website', command, [...args, '--keep-data']");
+    expect(script.split("startService('website'")).toHaveLength(2);
+    expect(script).not.toContain('/reset');
+  });
+
+  test('a website that would reset it is refused', () => {
+    expect(lib.stackKeepsData(website("args.includes('--keep-data')"))).toBe(true);
+    expect(lib.stackKeepsData(website("args.includes('--no-build')"))).toBe(false);
+    expect(lib.stackKeepsData(website())).toBe(false);
+    expect(readFileSync(join(ROOT, 'scripts', 'phone.mjs'), 'utf8')).toContain('if (!stackKeepsData(WEBSITE)) {');
+  });
+});
+
 test.each([
   ['22.18.0', true],
   ['22.17.9', false],

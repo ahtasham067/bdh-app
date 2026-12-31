@@ -91,9 +91,10 @@ Wait for `the app is built` (a few minutes: it builds the website, then the app)
 with the phone's camera. Or open BDH, choose **Enter URL manually** and type the address it prints
 (`http://<LAN IP>:8081`). **Ctrl+C** stops everything it started.
 
-- **It resets the local database.** Starting the test stack puts the website's local Supabase back to its
-  seed data: orders and accounts made there before are gone.
-- **Delivery works at checkout** because each start then loads the real Leopards cities (the read-only
+- **It keeps the website's local database as it is**: the delivery charges, minimum order, days off, hours,
+  products, orders and accounts there stay, start after start. It never touches the live shop. To go back to
+  the seed data yourself, while it runs: `curl -X POST http://127.0.0.1:4012/reset`, then `npm run phone:cities`.
+- **Delivery works at checkout** because each start loads the real Leopards cities (the read-only
   `getAllCities`, with the key in the website's `.env.local`: `LEOPARDS_API_KEY`, `LEOPARDS_API_PASSWORD`,
   `LEOPARDS_ENV`). If that fails, the start goes on and a `[cities]` line says why and how to fix it;
   `npm run phone:cities` then loads them without a restart. The test stack itself never gets the key, so it

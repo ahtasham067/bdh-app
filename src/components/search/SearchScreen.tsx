@@ -9,7 +9,7 @@ import Store from 'lucide-react-native/icons/store';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import type { SuggestionProduct, Suggestions } from '@/api/catalog';
+import { categoryKey, type SuggestionProduct, type Suggestions } from '@/api/catalog';
 import { useBrands, useCategories, useSuggestions } from '@/api/queries';
 import { ScreenHeader } from '@/components/AppHeader';
 import { ArrowRightIcon, ChevronDownIcon } from '@/components/ink/icons';
@@ -215,7 +215,7 @@ export function SearchScreen() {
       <Sheet ref={sheet} title="Search in" testID="search-in-sheet">
         {option('all', 'All products', null)}
         {(categories.data ?? []).length > 0 ? <Text style={[styles.label, styles.sheetLabel]}>Categories</Text> : null}
-        {(categories.data ?? []).map((entry) => option(`c${entry.id}`, entry.name, { kind: 'category', name: entry.name }))}
+        {(categories.data ?? []).map((entry) => option(categoryKey(entry), entry.name, { kind: 'category', name: entry.name }))}
         {(brands.data ?? []).length > 0 ? <Text style={[styles.label, styles.sheetLabel]}>Brands</Text> : null}
         {(brands.data ?? []).map((entry) => option(`b${entry.id}`, entry.name, { kind: 'brand', slug: entry.slug }))}
       </Sheet>

@@ -79,6 +79,25 @@ test('Search in a category: the suggestions and the results keep to it', async (
   expect(router.push).toHaveBeenLastCalledWith('/brands/dollar?search=pen');
 });
 
+// An imported category answers its legacy id, which another category can have too (src/api/catalog.ts).
+test('two categories with the same id: both can be picked, and React logs no error about their keys', async () => {
+  const errors = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  serveApi({
+    '/api/categories': [
+      { id: 5, name: 'Art Supplies' },
+      { id: 5, name: 'Craft Paper' },
+    ],
+    '/api/brands': brands,
+  });
+  await renderWithProviders(<SearchScreen />);
+  expect(await screen.findByRole('radio', { name: 'Art Supplies' })).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('radio', { name: 'Craft Paper' }));
+  expect(screen.getByRole('radio', { name: 'Craft Paper', checked: true })).toBeOnTheScreen();
+  expect(screen.getByRole('radio', { name: 'Art Supplies', checked: false })).toBeOnTheScreen();
+  expect(errors.mock.calls.map(([message, ...values]) => [message, values])).toEqual([]);
+  errors.mockRestore();
+});
+
 test('offline: no suggestions are asked for; the search still opens the saved results', async () => {
   const urls = serveApi({ '/api/products/search': answer, '/api/categories': categories, '/api/brands': brands });
   await act(async () => onlineManager.setOnline(false));

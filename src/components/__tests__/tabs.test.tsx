@@ -72,6 +72,36 @@ test.each([
   expect(screen.getByRole('tab', { name: tab, selected: true })).toBeOnTheScreen();
 });
 
+// `npm run phone` prints every console.error of the app in its terminal: opening the tabs must log none.
+test('opening the five tabs with the shop’s data logs no error', async () => {
+  const errors = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  serveApi({
+    '/api/products': {
+      products: [
+        { id: 3, name: 'Ball Pen (Blue)', slug: 'ball-pen-blue', category: 'Stationery', price: 20, inStock: true },
+        { id: 4, name: 'Gel Pen Set', slug: 'gel-pen-set', category: 'Stationery', price: 150, inStock: false },
+      ],
+      pagination: { currentPage: 1, totalPages: 1 },
+    },
+    // Two categories can share an id (an imported one answers its legacy id).
+    '/api/categories': [
+      { id: 5, name: 'Art Supplies' },
+      { id: 5, name: 'Craft Paper' },
+      { id: 1, name: 'Stationery' },
+    ],
+    '/api/brands': [{ id: 4, name: 'Dollar', slug: 'dollar', productCount: 12, active: true }],
+  });
+  await renderRouter(routes, { initialUrl: '/', wrapper });
+  for (const tab of ['Categories', 'Search', 'Cart', 'Account', 'Home']) {
+    await fireEvent.press(screen.getByRole('tab', { name: tab }));
+    expect(screen.getByRole('tab', { name: tab, selected: true })).toBeOnTheScreen();
+    // The Search tab's list of categories is there once they have loaded.
+    if (tab === 'Search') expect(await screen.findAllByRole('radio')).toHaveLength(5);
+  }
+  expect(errors.mock.calls.map(([message, ...values]) => [message, values])).toEqual([]);
+  errors.mockRestore();
+});
+
 test('offline, every screen shows the banner under its header', async () => {
   await renderRouter(routes, { initialUrl: '/', wrapper });
   expect(screen.queryByText(OFFLINE_MESSAGE)).toBeNull();

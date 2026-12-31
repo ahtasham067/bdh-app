@@ -94,6 +94,15 @@ function scriptCommand(root, name) {
   return { command: path.join(root, 'node_modules', '.bin', program), args };
 }
 
+/**
+ * Whether the website's test stack can start on the local database as it is (`parity:serve --keep-data`,
+ * read in its scripts/parity/lib/serve-options.ts). An older website always resets it to the seed data.
+ */
+function stackKeepsData(website) {
+  const options = path.join(website, 'scripts', 'parity', 'lib', 'serve-options.ts');
+  return existsSync(options) && readFileSync(options, 'utf8').includes("'--keep-data'");
+}
+
 /** A log line without local keys and passwords (`supabase start` prints them). */
 function redact(line) {
   if (/(secret|publishable|anon|service_role|access|jwt)[ _-]*(key|secret)?\b.*[:│|=]/i.test(line)) return '[a local key, not logged]';
@@ -211,6 +220,7 @@ module.exports = {
   scriptCommand,
   signal,
   sleep,
+  stackKeepsData,
   stopAll,
   subnetOf,
   waitFor,

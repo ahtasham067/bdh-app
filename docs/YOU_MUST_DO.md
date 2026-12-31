@@ -131,8 +131,8 @@ Optional: the live end-to-end runs (`npm run e2e:api`, README "Live end-to-end r
   (`eas build --profile development --platform android`, then open its link on the phone), and, if this
   computer's firewall is on, run the `sudo ufw allow …` lines the command prints (ports 8081, 3100 and 4014).
   Then, every time: `npm run phone`, wait for `the app is built`, and scan the QR code with the phone on the
-  same Wi-Fi. Ctrl+C stops everything. Each start puts the website's local database back to its seed data.
-  It then loads the real Leopards cities, so Delivery works at checkout: this needs `LEOPARDS_API_KEY`, `LEOPARDS_API_PASSWORD` and `LEOPARDS_ENV` in the website's `.env.local` (a `[cities]` line says so if it fails).
+  same Wi-Fi. Ctrl+C stops everything. The website's local database, and what the admin set there, stays as it is.
+  Each start loads the real Leopards cities, so Delivery works at checkout: this needs `LEOPARDS_API_KEY`, `LEOPARDS_API_PASSWORD` and `LEOPARDS_ENV` in the website's `.env.local` (a `[cities]` line says so if it fails).
 - The checks in README "Check M2" to "Check M6 on the phone" on your Android phone (over Wi-Fi, no cable) and an iPhone.
 - The Maestro flows in `maestro/`, never run here (no phone or emulator). On an Android 11+ phone over Wi-Fi, in order (README "Maestro flows"):
   1. install Maestro and `adb` on your computer;

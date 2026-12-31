@@ -6,18 +6,22 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { CatalogProduct } from '@/api/catalog';
 import { PhoneIcon, PinIcon, StarIcon, WhatsAppIcon } from '@/components/ink/icons';
 import { ProductCard } from '@/components/product/ProductCard';
+import { HoursRows } from '@/components/shop/HoursRows';
+import { MapsLink } from '@/components/shop/MapsLink';
 import { Button } from '@/components/ui/Button';
+import { ButtonRow } from '@/components/ui/ButtonRow';
 import { SectionHead } from '@/components/ui/SectionHead';
 import { Ring } from '@/components/ui/States';
 import { targetSlop } from '@/components/ui/target';
+import { TextLink } from '@/components/ui/TextLink';
 import { BRAND } from '@/lib/brand';
 import { categoryPath } from '@/lib/categories';
-import { hoursNote, hoursRows, type StoreHours } from '@/lib/store-hours';
+import { hoursNote, type StoreHours } from '@/lib/store-hours';
 import { outletAddress, STORE_CONTACT, STORE_OUTLETS } from '@/lib/store-contact';
 import { HELP_PAGES, openExternal, openSitePage, SITE_PAGES } from '@/navigation/links';
 import { font } from '@/theme/fonts';
 import { type } from '@/theme/type';
-import { colors, shadowCard } from '@/theme/tokens';
+import { colors, radius, shadowCard, space } from '@/theme/tokens';
 
 /** The featured products (components/home/featured-rail.tsx): a sideways row of up to 8 cards. */
 export function FeaturedRail({ products }: { products: CatalogProduct[] }) {
@@ -57,26 +61,16 @@ export function OutletsCard() {
   return (
     <View style={[styles.card, styles.tight]}>
       <Text style={[type.cardTitle, styles.black]}>Our outlets</Text>
-      {STORE_OUTLETS.map((outlet) => (
-        <View key={outlet.name} style={styles.outlet}>
-          <View style={styles.outletName}>
-            <Ring>
-              <PinIcon size={20} />
-            </Ring>
-            <View>
-              <Text style={type.label}>{outlet.name}</Text>
-              <Text style={[type.small, styles.muted]}>{outlet.area}, Sahiwal</Text>
-            </View>
+      {STORE_OUTLETS.map((outlet, index) => (
+        <View key={outlet.name} style={[styles.outlet, index > 0 && styles.divided]}>
+          <Ring>
+            <PinIcon size={20} />
+          </Ring>
+          <View style={styles.grow}>
+            <Text style={type.label}>{outlet.name}</Text>
+            <Text style={[type.small, styles.muted]}>{outlet.area}, Sahiwal</Text>
+            <MapsLink url={outlet.mapsUrl} outlet={outlet.area} />
           </View>
-          <Text
-            style={styles.link}
-            accessibilityRole="link"
-            accessibilityLabel={`Open in Google Maps: ${outlet.area}`}
-            onPress={() => openExternal(outlet.mapsUrl)}
-            suppressHighlighting
-          >
-            Open in Google Maps
-          </Text>
         </View>
       ))}
     </View>
@@ -109,16 +103,14 @@ export function HoursCard({ hours, title = 'Store hours', showNote = false }: { 
   return (
     <View style={[styles.card, styles.butter]}>
       <Text style={[type.cardTitle, styles.black]}>{title}</Text>
-      {hoursRows(hours).map((row) => (
-        <View key={row.label} style={styles.hourRow}>
-          <Text style={[type.body, styles.soft]}>{row.label}</Text>
-          <Text style={[type.label, styles.hourValue]}>{row.value}</Text>
-        </View>
-      ))}
+      <HoursRows hours={hours} dayStyle={[type.body, styles.soft]} timeStyle={type.label} />
       {note ? <Text style={[type.small, styles.muted]}>{note}</Text> : null}
     </View>
   );
 }
+
+/** With a zero-width space before its @: in large text the address breaks there, not in the middle of a word. */
+const EMAIL = STORE_CONTACT.email.replace('@', '\u200B@');
 
 /** "Call, WhatsApp or email"; `buttons={false}` where the screen already has Call and WhatsApp (Contact us). */
 export function CallCard({ buttons = true }: { buttons?: boolean }) {
@@ -126,50 +118,43 @@ export function CallCard({ buttons = true }: { buttons?: boolean }) {
     <View style={styles.card} testID="call-card">
       <Text style={[type.cardTitle, styles.black]}>Call, WhatsApp or email</Text>
       <Text style={[type.body, styles.soft]}>{STORE_CONTACT.phoneDisplay}</Text>
-      <Text style={styles.email} accessibilityRole="link" onPress={() => openExternal(STORE_CONTACT.emailHref)}>
-        {STORE_CONTACT.email}
-      </Text>
+      <TextLink label={EMAIL} accessibilityLabel={STORE_CONTACT.email} onPress={() => openExternal(STORE_CONTACT.emailHref)} />
       {buttons ? (
-        <View style={styles.callButtons}>
-          <Button
-            label="Call"
-            tone="outline"
-            size="sm"
-            style={styles.grow}
-            block
-            onPress={() => openExternal(STORE_CONTACT.phoneHref)}
-            icon={<PhoneIcon size={18} />}
-          />
-          <Button
-            label="Chat on WhatsApp"
-            size="sm"
-            style={styles.grow}
-            block
-            onPress={() => openExternal(STORE_CONTACT.whatsappUrl)}
-            icon={<WhatsAppIcon size={18} />}
-          />
-        </View>
+        <ButtonRow>
+          <Button label="Call" tone="outline" size="sm" block onPress={() => openExternal(STORE_CONTACT.phoneHref)} icon={<PhoneIcon size={18} />} />
+          <Button label="Chat on WhatsApp" size="sm" block onPress={() => openExternal(STORE_CONTACT.whatsappUrl)} icon={<WhatsAppIcon size={18} />} />
+        </ButtonRow>
       ) : null}
     </View>
   );
 }
 
-function FooterLink({ label, onPress, icon }: { label: string; onPress: () => void; icon?: React.ReactNode }) {
+interface FooterLinkProps {
+  label: string;
+  onPress: () => void;
+  icon?: React.ReactNode;
+  accessibilityLabel?: string;
+}
+
+function FooterLink({ label, onPress, icon, accessibilityLabel = label }: FooterLinkProps) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="link" accessibilityLabel={label} style={styles.footerLink} hitSlop={targetSlop(32)}>
+    <Pressable onPress={onPress} accessibilityRole="link" accessibilityLabel={accessibilityLabel} style={styles.footerLink} hitSlop={targetSlop(FOOTER_ROW)}>
       {icon}
       <Text style={styles.footerText}>{label}</Text>
     </Pressable>
   );
 }
 
+/** The website's footer rows on a touch screen (min-h-11). */
+const FOOTER_ROW = 44;
 const FOOTER_BLURB = 'Toys, school, office and art supplies and everyday essentials from your neighbourhood store in Sahiwal. Order online or on WhatsApp.';
 const FOOTER_CHIPS = ['Cash on delivery', 'Home delivery', 'WhatsApp orders'];
 
 /**
  * The website footer (components/ink/footer.tsx), ending the Home scroll (DESIGN_HANDOFF difference 7;
  * design footerBlock()): its blurb and promises, Shop (with up to three live categories), Help, Contact
- * and the outlets' addresses. The website's "built by" credit stays on the website.
+ * and the outlets' addresses. As on the website it is the end of the page, not a card on it: edge to
+ * edge, only its top corners rounded, down to the tab bar. The "built by" credit stays on the website.
  */
 export function HomeFooter({ categories = [] }: { categories?: string[] }) {
   return (
@@ -183,7 +168,7 @@ export function HomeFooter({ categories = [] }: { categories?: string[] }) {
         ))}
       </View>
       <View style={styles.footerCols}>
-        <View style={styles.grow}>
+        <View style={styles.footerCol}>
           <Text style={styles.caps}>Shop</Text>
           <FooterLink label="All products" onPress={() => router.push('/products')} />
           <FooterLink label="All categories" onPress={() => router.push('/categories')} />
@@ -192,7 +177,7 @@ export function HomeFooter({ categories = [] }: { categories?: string[] }) {
             <FooterLink key={name} label={name} onPress={() => router.push(categoryPath(name) as `/categories/${string}`)} />
           ))}
         </View>
-        <View style={styles.grow}>
+        <View style={styles.footerCol}>
           <Text style={styles.caps}>Help</Text>
           {HELP_PAGES.map(({ page, label }) => (
             <FooterLink key={page} label={label} onPress={() => openSitePage(SITE_PAGES[page])} />
@@ -200,7 +185,7 @@ export function HomeFooter({ categories = [] }: { categories?: string[] }) {
           <FooterLink label="Contact" onPress={() => router.push('/contact')} />
         </View>
       </View>
-      <View style={styles.footerGroup}>
+      <View>
         <Text style={styles.caps}>Contact</Text>
         <FooterLink
           label={STORE_CONTACT.phoneDisplay}
@@ -208,30 +193,27 @@ export function HomeFooter({ categories = [] }: { categories?: string[] }) {
           onPress={() => openExternal(STORE_CONTACT.phoneHref)}
         />
         <FooterLink label="Chat on WhatsApp" icon={<WhatsAppIcon size={18} color={colors.onDeep} />} onPress={() => openExternal(STORE_CONTACT.whatsappUrl)} />
-        <FooterLink label={STORE_CONTACT.email} onPress={() => openExternal(STORE_CONTACT.emailHref)} />
+        <FooterLink label={EMAIL} accessibilityLabel={STORE_CONTACT.email} onPress={() => openExternal(STORE_CONTACT.emailHref)} />
         <FooterLink label="Get directions" icon={<PinIcon size={18} color={colors.onDeep} />} onPress={() => openExternal(STORE_CONTACT.directionsUrl)} />
         <FooterLink label="Rate us on Google" icon={<StarIcon size={18} color={colors.onDeep} />} onPress={() => openExternal(STORE_CONTACT.reviewUrl)} />
       </View>
-      <View style={[styles.footerGroup, styles.locations]}>
+      <View style={styles.footerRule} />
+      <View style={styles.locations}>
         <Text style={styles.caps}>Our locations</Text>
         {STORE_OUTLETS.map((outlet) => (
           <View key={outlet.name} style={styles.location}>
+            <PinIcon size={18} color={colors.onDeep} />
             <View style={styles.grow}>
               <Text style={[type.label, styles.onDeep]}>{outlet.area}</Text>
               <Text style={[type.small, styles.onDeepMuted]}>{outletAddress(outlet)}</Text>
+              <MapsLink url={outlet.mapsUrl} outlet={outlet.area} onDeep />
             </View>
-            <Text
-              style={[type.small, styles.onDeep, styles.underline]}
-              accessibilityRole="link"
-              accessibilityLabel={`Open in Google Maps: ${outlet.area}`}
-              onPress={() => openExternal(outlet.mapsUrl)}
-              suppressHighlighting
-            >
-              Open in Google Maps
-            </Text>
           </View>
         ))}
-        <Text style={[type.small, styles.onDeepMuted, styles.country]}>
+      </View>
+      <View style={styles.footerRule} />
+      <View>
+        <Text style={[type.small, styles.onDeepMuted]}>
           © {new Date().getFullYear()} {BRAND.name}
         </Text>
         <Text style={[type.small, styles.onDeepMuted]}>Sahiwal, Pakistan</Text>
@@ -241,7 +223,6 @@ export function HomeFooter({ categories = [] }: { categories?: string[] }) {
 }
 
 const styles = StyleSheet.create({
-  email: { ...font(800), fontSize: 15, color: colors.cobalt, textDecorationLine: 'underline' },
   section: { gap: 10 },
   railScroll: { marginHorizontal: -16 },
   rail: { gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
@@ -254,23 +235,25 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   soft: { color: colors.inkSoft },
   muted: { color: colors.inkMuted },
-  outlet: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    minHeight: 52,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
+  outlet: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingTop: space.md },
+  divided: { borderTopWidth: 1, borderTopColor: colors.line },
+  footer: {
+    gap: space.lg,
+    // Past the page's own side padding, to both edges; at the bottom even when the page is short.
+    marginHorizontal: -space.lg,
+    marginTop: 'auto',
+    paddingHorizontal: space.lg,
+    paddingTop: space.xl + space.md,
+    paddingBottom: space.xl,
+    borderTopLeftRadius: radius.panel,
+    borderTopRightRadius: radius.panel,
+    backgroundColor: colors.blue,
   },
-  outletName: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
-  link: { ...font(800), fontSize: 13, color: colors.cobalt, textDecorationLine: 'underline', paddingVertical: 12 },
-  hourRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
-  hourValue: { textAlign: 'right', maxWidth: 190 },
-  callButtons: { flexDirection: 'row', gap: 10 },
-  footer: { backgroundColor: colors.blue, borderRadius: 28, paddingVertical: 22, paddingHorizontal: 18 },
-  footerCols: { flexDirection: 'row', gap: 28, alignItems: 'flex-start', marginTop: 14 },
-  footerChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  // Side by side while both fit, else one under the other.
+  footerCols: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl, rowGap: space.lg },
+  footerCol: { flexGrow: 1, flexShrink: 1 },
+  footerRule: { height: 1, backgroundColor: colors.onDeepMuted, opacity: 0.2 },
+  footerChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   footerChip: {
     ...font(800),
     fontSize: 13,
@@ -283,14 +266,11 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   bandPhone: { ...font(800), fontSize: 14, textAlign: 'center', color: colors.inkSoft },
-  footerGroup: { marginTop: 14 },
-  locations: { gap: 6 },
+  locations: { gap: space.sm },
   caps: { ...type.caps, color: colors.onDeepMuted, marginBottom: 6 },
-  footerLink: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingVertical: 5 },
-  footerText: { ...type.body, color: colors.onDeep },
-  location: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: 10 },
+  footerLink: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: FOOTER_ROW },
+  footerText: { ...type.body, color: colors.onDeep, flexShrink: 1 },
+  location: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   onDeep: { color: colors.onDeep },
   onDeepMuted: { color: colors.onDeepMuted },
-  underline: { textDecorationLine: 'underline', paddingVertical: 12 },
-  country: { marginTop: 8 },
 });

@@ -21,6 +21,9 @@ import { errorList, serverMessage, userMessage } from '@/api/errors';
 import { queryKeys, useOrdering, useSettings } from '@/api/queries';
 import { loginHref } from '@/auth/redirect';
 import { saveGuestToken } from '@/auth/session';
+import { ButtonRow } from '@/components/ui/ButtonRow';
+import { TextLink } from '@/components/ui/TextLink';
+import { lineStyles } from '@/components/ui/line';
 import { syncPush } from '@/push/register';
 import { markExplainerDue } from '@/push/settings';
 import { useSessionStatus } from '@/auth/useSession';
@@ -395,11 +398,7 @@ export function CheckoutScreen() {
                 {`• ${problem}`}
               </Text>
             ))}
-            {problems.length > 0 ? (
-              <Text style={[styles.noticeText, styles.link]} accessibilityRole="link" onPress={() => router.navigate('/cart')}>
-                Review your cart
-              </Text>
-            ) : null}
+            {problems.length > 0 ? <TextLink label="Review your cart" onPress={() => router.navigate('/cart')} /> : null}
           </Notice>
         ) : null}
         {closed && ordering.data ? (
@@ -504,13 +503,13 @@ export function CheckoutScreen() {
             const price = quoted?.unitPrice ?? Number(line.price ?? 0);
             const pieces = line.purchase === 'pack' && line.packSize ? ` (${line.quantity * Number(line.packSize)} pieces)` : '';
             return (
-              <View key={`${line.product_id ?? line.id}-${index}`} style={styles.line}>
+              <View key={`${line.product_id ?? line.id}-${index}`} style={lineStyles.row}>
                 <ProductImage name={line.name ?? ''} image={line.image} index={index} points={44} iconSize={22} style={styles.thumb} />
-                <View style={styles.grow}>
-                  <Text style={[type.small, styles.lineName]}>{`${lineTitle(line)} × ${line.quantity}${pieces}`}</Text>
+                <View style={lineStyles.words}>
+                  <Text style={[type.small, styles.lineName]}>{`${lineTitle(line)} ×\u00A0${line.quantity}${pieces}`}</Text>
                   {quoted && quoted.problems.length > 0 ? <Text style={styles.lineProblem}>{quoted.problems.join(' ')}</Text> : null}
                 </View>
-                <Text style={type.label}>{formatCurrency(lineTotal(price, line.quantity))}</Text>
+                <Text style={[type.label, lineStyles.end]}>{formatCurrency(lineTotal(price, line.quantity))}</Text>
               </View>
             );
           })}
@@ -545,11 +544,12 @@ export function CheckoutScreen() {
               <WifiOff size={18} color={colors.navy} strokeWidth={2} />
               <Text style={[type.small, styles.bold, styles.grow]}>{OFFLINE_ORDER_MESSAGE}</Text>
             </View>
-            <View style={styles.row}>
+            <ButtonRow>
               <Button
                 label="Try again"
                 tone="navy"
                 size="lg"
+                block
                 icon={<RefreshCw size={18} color={colors.surface} strokeWidth={2} />}
                 onPress={() => {
                   void quoteQuery.refetch();
@@ -557,8 +557,8 @@ export function CheckoutScreen() {
                   void citiesQuery.refetch();
                 }}
               />
-              <Button label="Place order" size="lg" disabled style={styles.grow} testID="place-order" />
-            </View>
+              <Button label="Place order" size="lg" block disabled testID="place-order" />
+            </ButtonRow>
             <Agreement />
           </>
         ) : unconfirmed && attempt ? (
@@ -581,10 +581,10 @@ export function CheckoutScreen() {
                 {`Try again sends your order as it was. It may already have been placed: to change it, call or WhatsApp us on ${STORE_CONTACT.phoneDisplay}.`}
               </Text>
             )}
-            <View style={styles.row}>
-              {customer ? <Button label="My orders" tone="outline" size="lg" style={styles.grow} onPress={() => router.navigate('/orders')} /> : null}
-              <Button label="Try again" size="lg" style={styles.grow} busy={submitting} onPress={() => void send(attempt)} testID="try-again" />
-            </View>
+            <ButtonRow>
+              {customer ? <Button label="My orders" tone="outline" size="lg" block onPress={() => router.navigate('/orders')} /> : null}
+              <Button label="Try again" size="lg" block busy={submitting} onPress={() => void send(attempt)} testID="try-again" />
+            </ButtonRow>
           </>
         ) : update.required ? (
           <>
@@ -598,9 +598,9 @@ export function CheckoutScreen() {
           </>
         ) : (
           <>
-            <View style={styles.totalRow}>
+            <View style={[lineStyles.row, styles.totalRow]}>
               <Text style={[type.small, styles.soft]}>Total</Text>
-              <Text style={type.total}>{quote ? totalText(total, plusDelivery) : '…'}</Text>
+              <Text style={[type.total, lineStyles.end]}>{quote ? totalText(total, plusDelivery) : '…'}</Text>
             </View>
             <Button
               label={submitting ? 'Placing order...' : payingOnline ? 'Place order and pay' : 'Place order'}
@@ -642,7 +642,6 @@ const styles = StyleSheet.create({
   noticeText: { ...font(600), fontSize: 14, lineHeight: 20, color: colors.navy },
   link: { ...font(800), color: colors.cobalt, textDecorationLine: 'underline' },
   problem: { ...font(700), fontSize: 13, lineHeight: 18, color: colors.sale },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   thumb: { width: 44, height: 44, borderRadius: 12 },
   lineName: { ...font(800) },
   grow: { flex: 1 },
@@ -664,5 +663,5 @@ const styles = StyleSheet.create({
   },
   sticky: { gap: 10, paddingHorizontal: 16, paddingTop: 12, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  totalRow: { alignItems: 'baseline' },
 });

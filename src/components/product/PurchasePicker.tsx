@@ -17,7 +17,8 @@ import { formatCurrency } from '@/lib/currency';
 import { lineTotal, sumMoney } from '@/lib/money';
 import { font } from '@/theme/fonts';
 import { type } from '@/theme/type';
-import { colors } from '@/theme/tokens';
+import { useTextScale } from '@/theme/textScale';
+import { colors, space } from '@/theme/tokens';
 
 export const COLOR_DISCLAIMER =
   'Please note: Product colors may vary slightly from the images due to lighting, photography, and screen display conditions. In some cases, a color may also be unavailable and an alternative color may be provided, subject to availability.';
@@ -81,6 +82,7 @@ function Heading({ children, value }: { children: string; value?: string | null 
 
 /** The price, the choices, the stock and what the quantity comes to. */
 export function PickerChoices({ purchase, layout = 'page' }: { purchase: Purchase; layout?: Layout }) {
+  const { columns } = useTextScale();
   const { product, variants, variant, offer, color, quantity, inCart, inCartPieces, canAdd, stock } = purchase;
   const page = layout === 'page';
   const productColors = product.colors ?? [];
@@ -132,7 +134,7 @@ export function PickerChoices({ purchase, layout = 'page' }: { purchase: Purchas
                   : null,
               ].filter((line): line is string => line !== null);
               return (
-                <View key={option.sizeId} style={styles.cell}>
+                <View key={option.sizeId} style={[styles.cell, columns === 1 && styles.wholeRow]}>
                   <OptionCard
                     name={option.sizeName ?? ''}
                     price={shown.price}
@@ -155,7 +157,7 @@ export function PickerChoices({ purchase, layout = 'page' }: { purchase: Purchas
           <Heading>Buy as</Heading>
           <View style={styles.grid} accessibilityLabel="Buy as">
             {offersOf(variant).map((entry) => (
-              <View key={entry.unit} style={styles.cell}>
+              <View key={entry.unit} style={[styles.cell, columns === 1 && styles.wholeRow]}>
                 <OptionCard
                   name={offerName(entry)}
                   code={entry.unit === 'pack' ? `${entry.pieces} pieces` : entry.unit === 'bulk' ? `${entry.minQuantity}+ pieces` : '1 piece'}
@@ -236,6 +238,7 @@ export function PickerChoices({ purchase, layout = 'page' }: { purchase: Purchas
 /** The stepper and Add to cart, with the message about the last press. */
 export function AddRow({ purchase, size = 'xl' }: { purchase: Purchase; size?: 'lg' | 'xl' }) {
   const { variant, offer, quantity, minToAdd, canAdd, message } = purchase;
+  const { scale } = useTextScale();
   return (
     <View style={styles.addBox}>
       {message ? (
@@ -258,7 +261,7 @@ export function AddRow({ purchase, size = 'xl' }: { purchase: Purchase; size?: '
         <Button
           label={purchase.buttonLabel}
           size={size}
-          style={styles.grow}
+          style={[styles.add, { flexBasis: ADD_FRAME + ADD_WORDS * scale }]}
           disabled={!purchase.buttonEnabled}
           onPress={purchase.add}
           icon={purchase.added ? <CheckIcon size={18} color={colors.navy} /> : <CartIcon size={18} color={colors.navy} strokeWidth={2} />}
@@ -268,6 +271,11 @@ export function AddRow({ purchase, size = 'xl' }: { purchase: Purchase; size?: '
     </View>
   );
 }
+
+/** The widest words Add to cart shows ("Choose options"), in dp at the default text size. */
+const ADD_WORDS = 118;
+/** What stands beside them and doesn't grow with the text: the icon, its gap and the padding. */
+const ADD_FRAME = 18 + 10 + 2 * space.lg;
 
 const styles = StyleSheet.create({
   box: {},
@@ -286,6 +294,7 @@ const styles = StyleSheet.create({
   headingValue: { ...font(500), color: colors.inkSoft },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   cell: { width: '48%', flexGrow: 1, maxWidth: '50%' },
+  wholeRow: { width: '100%', maxWidth: '100%' },
   option: {
     gap: 2,
     paddingVertical: 12,
@@ -321,6 +330,9 @@ const styles = StyleSheet.create({
   stockRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, minHeight: 26 },
   link: { ...font(800), color: colors.cobalt, textDecorationLine: 'underline' },
   addBox: { gap: 10 },
-  addRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  grow: { flex: 1 },
+  // Add to cart beside the stepper while the widest of its words fit there on one line, else under it:
+  // by the widest, so that it never moves when they change ("Added to cart"). No flexShrink: the layout
+  // engine takes the only child that grows and shrinks as 0 wide, so it would stay beside it, squeezed.
+  addRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  add: { flexGrow: 1, maxWidth: '100%', paddingHorizontal: space.lg },
 });

@@ -3,6 +3,7 @@
 // Total, "+ delivery" while the shop is to confirm the charge. Every number is the server's.
 import { StyleSheet, Text, View } from 'react-native';
 
+import { lineStyles } from '@/components/ui/line';
 import { formatAdjustment, ROUNDING_LABEL } from '@/lib/bill';
 import { formatCurrency } from '@/lib/currency';
 import { toPaisa } from '@/lib/money';
@@ -32,9 +33,9 @@ export function BillRows({ subtotal, delivery, deliveryNote, roundingAdjustment,
       <Row label="Subtotal" value={formatCurrency(subtotal)} />
       <Row label="Delivery charges" value={delivery} note={deliveryNote} />
       {rounding !== null ? <Row label={ROUNDING_LABEL} value={formatAdjustment(rounding)} /> : null}
-      <View style={[styles.row, styles.totalRow]} accessible accessibilityLabel={`Total, ${totalText(total, plusDelivery)}`}>
+      <View style={[lineStyles.row, styles.row, styles.totalRow]} accessible accessibilityLabel={`Total, ${totalText(total, plusDelivery)}`}>
         <Text style={styles.total}>Total</Text>
-        <Text style={styles.total}>{totalText(total, plusDelivery)}</Text>
+        <Text style={[styles.total, lineStyles.end]}>{totalText(total, plusDelivery)}</Text>
       </View>
     </View>
   );
@@ -42,23 +43,23 @@ export function BillRows({ subtotal, delivery, deliveryNote, roundingAdjustment,
 
 function Row({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <View style={styles.row} accessible accessibilityLabel={`${label}${note ? `, ${note}` : ''}, ${value}`}>
+    <View style={[lineStyles.row, styles.row]} accessible accessibilityLabel={`${label}${note ? `, ${note}` : ''}, ${value}`}>
       <View style={styles.labels}>
         <Text style={styles.label}>{label}</Text>
         {note ? <Text style={styles.note}>{note}</Text> : null}
       </View>
-      <Text style={styles.value}>{value}</Text>
+      <Text style={[styles.value, lineStyles.end]}>{value}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   bill: { gap: 8 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
+  row: { alignItems: 'baseline' },
   labels: { flexShrink: 1 },
   label: { ...font(600), fontSize: 15, lineHeight: 20, color: colors.inkSoft },
   note: { ...font(600), fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  value: { ...font(800), fontSize: 15, lineHeight: 20, color: colors.navy, textAlign: 'right' },
+  value: { ...font(800), fontSize: 15, lineHeight: 20, color: colors.navy },
   totalRow: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10, marginTop: 2 },
   total: { ...font(900), fontSize: 18, lineHeight: 24, color: colors.navy },
 });

@@ -13,11 +13,13 @@ import { lineDetails, lineTitle, type CartLine } from '@/cart/cart';
 import { ProductImage } from '@/components/product/ProductImage';
 import { IconButton } from '@/components/ui/IconButton';
 import { Stepper } from '@/components/ui/Stepper';
+import { lineStyles } from '@/components/ui/line';
 import { unitName } from '@/lib/client/purchase';
 import { formatCurrency } from '@/lib/currency';
 import { lineTotal } from '@/lib/money';
 import { font } from '@/theme/fonts';
 import { colors, shadowCard } from '@/theme/tokens';
+import { useTextScale } from '@/theme/textScale';
 import { type } from '@/theme/type';
 
 /** The fewest units a line may have: the bulk minimum for a bulk line (the server's, else the one saved), else 1. */
@@ -54,6 +56,7 @@ export function CartLineRow({
   onDraft: (text: string) => void;
   onCommit: () => void;
 }) {
+  const { columns } = useTextScale();
   const title = lineTitle(line);
   const details = lineDetails(line);
   const pack = line.purchase === 'pack';
@@ -71,7 +74,14 @@ export function CartLineRow({
   return (
     <View style={[styles.card, problems.length > 0 && styles.attention]} testID={`cart-line-${index}`}>
       <View style={styles.top}>
-        <ProductImage name={line.name ?? title} image={line.image} index={index} points={72} iconSize={34} style={styles.cover} />
+        <ProductImage
+          name={line.name ?? title}
+          image={line.image}
+          index={index}
+          points={72}
+          iconSize={34}
+          style={[styles.cover, columns === 1 && styles.coverSmall]}
+        />
         <View style={styles.grow}>
           {/* The name opens the product's page, as on the website (/products/{product_id}). */}
           <Pressable
@@ -98,7 +108,7 @@ export function CartLineRow({
           <Trash2 size={20} color={colors.sale} strokeWidth={1.8} />
         </IconButton>
       </View>
-      <View style={styles.bottom}>
+      <View style={lineStyles.row}>
         <Stepper
           value={line.quantity}
           min={least}
@@ -109,7 +119,7 @@ export function CartLineRow({
           onChange={onQuantity}
           input={{ label: `Quantity of ${title}`, text: draft ?? String(line.quantity), onChangeText: onDraft, onCommit }}
         />
-        <Text style={type.price} accessibilityLabel={`Line total ${formatCurrency(lineTotal(price, line.quantity))}`}>
+        <Text style={[type.price, lineStyles.end]} accessibilityLabel={`Line total ${formatCurrency(lineTotal(price, line.quantity))}`}>
           {formatCurrency(lineTotal(price, line.quantity))}
         </Text>
       </View>
@@ -133,13 +143,14 @@ const styles = StyleSheet.create({
   attention: { borderColor: colors.tintRoseLine },
   top: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   cover: { width: 72, height: 72, borderRadius: 16 },
+  // On a narrow phone with large text the words need the room.
+  coverSmall: { width: 48, height: 48 },
   grow: { flex: 1, gap: 2 },
   nameLink: { minHeight: 24, minWidth: 48, justifyContent: 'center', alignSelf: 'flex-start' },
   muted: { color: colors.inkMuted },
   soft: { color: colors.inkSoft },
   sale: { ...font(800), color: colors.cobalt },
   strike: { color: colors.inkMuted, textDecorationLine: 'line-through' },
-  bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   problem: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
   problemText: { flex: 1, ...font(700), fontSize: 13, lineHeight: 18, color: colors.sale },
 });

@@ -100,3 +100,23 @@ export function pictures(count: number) {
     isCover: index === 0,
   }));
 }
+
+/** Names that may end in "…" on a card up to 130% text: past two lines, as on the website (line-clamp-2). */
+export const LONG_NAMES = /^Dollar Clipper Fine Liner/;
+
+/** What the longest real content looks like, for the layout tests (src/test/layout.ts). */
+export const LONG = {
+  product: 'Dollar Clipper Fine Liner Ball Point Pens (Blue, Pack of 10)',
+  person: 'Muhammad Abdullah Siddiqui',
+  address: 'House 12-B, Street 4, Block C, Farid Town, near Government Comprehensive High School',
+  city: 'Mandi Bahauddin',
+};
+
+/** The hardest hours an admin can set: a break every day and no two days alike, so each has its own line. */
+export const HARD_HOURS = Array.from({ length: 7 }, (_, day) => ({
+  day,
+  ranges: [
+    { open: '10:30', close: `12:3${day}` },
+    { open: '14:30', close: '22:30' },
+  ],
+}));

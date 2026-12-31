@@ -25,6 +25,8 @@ import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { Ring } from '@/components/ui/States';
 import { Pill } from '@/components/ui/Tag';
+import { lineStyles } from '@/components/ui/line';
+import { TextLink } from '@/components/ui/TextLink';
 import { formatCurrency } from '@/lib/currency';
 import { formatDeliverySlot } from '@/lib/delivery-slots';
 import { NORMAL_DELIVERY_SLOT, PICKUP_SLOT } from '@/lib/delivery-type';
@@ -36,7 +38,8 @@ import { formatOrderDay, formatOrderTime, paymentMethodLabel, paymentPill, statu
 import { requestStart } from '@/payments/start';
 import { font } from '@/theme/fonts';
 import { colors, shadowCard } from '@/theme/tokens';
-import { type } from '@/theme/type';
+import { useTextScale } from '@/theme/textScale';
+import { HEADING_SCALE, type } from '@/theme/type';
 
 export const KEEP_LINK = 'Keep this page’s link to check your order later.';
 /** Said on each copy (src/a11y), and shown under the button. */
@@ -97,19 +100,17 @@ export function ParcelCard({ shipment }: { shipment: Shipment }) {
       {shipment.events.length > 0 ? (
         <View style={styles.events} accessibilityLabel="Parcel tracking">
           {shipment.events.map((event, index) => (
-            <View key={`${event.status}-${index}`} style={styles.event}>
+            <View key={`${event.status}-${index}`} style={lineStyles.row}>
               <View style={[styles.dot, { backgroundColor: index === latest ? colors.navy : colors.inkMuted }]} />
-              <Text style={[type.label, styles.grow]}>{event.status}</Text>
-              {event.at ? <Text style={[type.small, styles.muted]}>{formatOrderTime(event.at)}</Text> : null}
+              <Text style={[type.label, lineStyles.words]}>{event.status}</Text>
+              {event.at ? <Text style={[type.small, styles.muted, lineStyles.end]}>{formatOrderTime(event.at)}</Text> : null}
             </View>
           ))}
         </View>
       ) : shipment.status ? (
         <Text style={type.label}>{shipment.status}</Text>
       ) : null}
-      <Text style={[styles.link, styles.start]} accessibilityRole="link" onPress={() => openTracking(shipment.trackingNumber)} suppressHighlighting>
-        Track your parcel
-      </Text>
+      <TextLink label="Track your parcel" size="md" onPress={() => openTracking(shipment.trackingNumber)} />
     </View>
   );
 }
@@ -130,6 +131,7 @@ export function OrderView({
   hours?: StoreHours | null;
 }) {
   const guest = Boolean(order.guest || guestToken);
+  const { scale } = useTextScale();
   const [copied, setCopied] = useState(false);
   const pending = order.deliveryChargePending === true;
   const pickup = order.deliveryType === 'pickup';
@@ -171,7 +173,7 @@ export function OrderView({
             <CircleCheck size={30} color={colors.tintGreenInk} strokeWidth={2} />
           </Ring>
         )}
-        <Text style={type.hero} accessibilityRole="header">
+        <Text style={type.hero} accessibilityRole="header" maxFontSizeMultiplier={HEADING_SCALE}>
           {heading}
         </Text>
         <Text style={[type.body, styles.soft]}>
@@ -213,13 +215,13 @@ export function OrderView({
           Order items
         </Text>
         {order.items.map((item, index) => (
-          <View key={`${item.id ?? item.name}-${index}`} style={styles.line}>
+          <View key={`${item.id ?? item.name}-${index}`} style={lineStyles.row}>
             <ProductImage name={item.name} image={item.image} index={index} points={44} iconSize={22} style={styles.thumb} />
-            <View style={styles.grow}>
+            <View style={lineStyles.words}>
               <Text style={[type.small, styles.bold]}>{item.name}</Text>
               <Text style={[type.small, styles.muted]}>× {item.quantity}</Text>
             </View>
-            <Text style={type.label}>{item.price != null ? formatCurrency(lineTotal(item.price, item.quantity)) : ''}</Text>
+            <Text style={[type.label, lineStyles.end]}>{item.price != null ? formatCurrency(lineTotal(item.price, item.quantity)) : ''}</Text>
           </View>
         ))}
       </View>
@@ -308,9 +310,9 @@ export function OrderView({
           </Text>
           {nextSteps({ ...order, guest }).map((step, index) => (
             <View key={step} style={styles.step}>
-              <View style={styles.number}>
+              <Ring size={22 * scale} background={colors.butter}>
                 <Text style={styles.numberText}>{index + 1}</Text>
-              </View>
+              </Ring>
               <Text style={[type.body, styles.soft, styles.grow]}>{step}</Text>
             </View>
           ))}
@@ -330,18 +332,14 @@ const styles = StyleSheet.create({
   ink: { ...font(800), color: colors.navy },
   bold: { ...font(800) },
   link: { ...font(800), fontSize: 15, lineHeight: 22, color: colors.cobalt, textDecorationLine: 'underline' },
-  start: { alignSelf: 'flex-start' },
   noticeText: { ...font(600), fontSize: 14, lineHeight: 20, color: colors.navy },
   events: { gap: 8 },
-  event: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   dot: { width: 10, height: 10, borderRadius: 999 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   thumb: { width: 44, height: 44, borderRadius: 12 },
   grow: { flex: 1 },
   labelSm: { ...font(800), fontSize: 13, lineHeight: 18, color: colors.inkMuted },
   gap: { marginTop: 8 },
   buttons: { gap: 10 },
   step: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  number: { width: 22, height: 22, borderRadius: 999, backgroundColor: colors.butter, alignItems: 'center', justifyContent: 'center' },
   numberText: { ...font(900), fontSize: 12, color: colors.navy },
 });

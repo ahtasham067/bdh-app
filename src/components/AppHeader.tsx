@@ -4,7 +4,7 @@
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeartIcon } from '@/components/ink/icons';
@@ -12,7 +12,8 @@ import { LogoLockup } from '@/components/Logo';
 import { IconButton } from '@/components/ui/IconButton';
 import { SearchButton } from '@/components/ui/SearchField';
 import { font } from '@/theme/fonts';
-import { type } from '@/theme/type';
+import { useTextScale } from '@/theme/textScale';
+import { HEADING_SCALE, type } from '@/theme/type';
 import { colors, shadowCard } from '@/theme/tokens';
 
 function HeaderFrame({ children, testID }: { children: ReactNode; testID?: string }) {
@@ -24,14 +25,17 @@ function HeaderFrame({ children, testID }: { children: ReactNode; testID?: strin
   );
 }
 
+export const BADGE_SIZE = 21;
+
 /** The count on a header button or a tab (kit.css .badge-count): butter, navy figures. */
-export function CountBadge({ count, style }: { count: number; style?: object }) {
+export function CountBadge({ count, style, testID }: { count: number; style?: StyleProp<ViewStyle>; testID?: string }) {
   if (count <= 0) return null;
+  const many = count > 99;
   return (
-    <View style={[styles.badge, style]} pointerEvents="none">
+    <View style={[styles.badge, style]} pointerEvents="none" testID={testID}>
       {/* A badge on an icon keeps its size; the tab's label reads the count ("Cart, 2 items"). */}
-      <Text style={styles.badgeText} allowFontScaling={false}>
-        {count > 99 ? '99+' : count}
+      <Text style={[styles.badgeText, many && styles.badgeMany]} allowFontScaling={false}>
+        {many ? '99+' : count}
       </Text>
     </View>
   );
@@ -73,6 +77,7 @@ export interface ScreenHeaderProps {
 
 /** A screen's title (app.js innerHeader): Back when not a tab's root, the title, optional extras. */
 export function ScreenHeader({ title, sub, back = false, onBack, right, below }: ScreenHeaderProps) {
+  const { nameLines } = useTextScale();
   return (
     <HeaderFrame testID="header-title">
       <View style={styles.titleRow}>
@@ -83,7 +88,7 @@ export function ScreenHeader({ title, sub, back = false, onBack, right, below }:
         ) : null}
         <View style={styles.titles}>
           {title ? (
-            <Text style={type.screenTitle} accessibilityRole="header" numberOfLines={2}>
+            <Text style={type.screenTitle} accessibilityRole="header" numberOfLines={nameLines} maxFontSizeMultiplier={HEADING_SCALE}>
               {title}
             </Text>
           ) : null}
@@ -111,8 +116,8 @@ const styles = StyleSheet.create({
   sub: { ...font(700), fontSize: 13, lineHeight: 16, color: colors.onHeaderMuted },
   below: { paddingHorizontal: 16, paddingBottom: 14, gap: 10 },
   badge: {
-    minWidth: 21,
-    height: 21,
+    minWidth: BADGE_SIZE,
+    height: BADGE_SIZE,
     borderRadius: 999,
     backgroundColor: colors.butter,
     alignItems: 'center',
@@ -120,5 +125,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
   },
   badgeText: { ...font(800), fontSize: 12, color: colors.navy },
+  // Three characters in about the room of two.
+  badgeMany: { fontSize: 10 },
   headBadge: { position: 'absolute', top: -4, right: -4 },
 });

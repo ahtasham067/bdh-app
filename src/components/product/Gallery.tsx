@@ -34,6 +34,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { galleryUrls } from '@/lib/product-images';
 import { connectionIsExpensive } from '@/offline/network';
 import { font } from '@/theme/fonts';
+import { useTextScale } from '@/theme/textScale';
 import { alpha, colors } from '@/theme/tokens';
 
 interface GalleryProps {
@@ -202,6 +203,7 @@ function LargeView({
   onFailed: (url: string) => void;
   onIndex: (index: number | null) => void;
 }) {
+  const { nameLines } = useTextScale();
   const insets = useSafeAreaInsets();
   const count = urls.length;
   // Its counter is said on iOS as Previous, Next or a swipe changes it; Android has its live region.
@@ -215,7 +217,7 @@ function LargeView({
       <GestureHandlerRootView style={[styles.overlay, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
         <View style={styles.dialog} testID="gallery-large">
           <View style={styles.titleRow}>
-            <Text style={styles.title} accessibilityRole="header" numberOfLines={2}>
+            <Text style={styles.title} accessibilityRole="header" numberOfLines={nameLines}>
               {title}
             </Text>
             <IconButton label="Close" onPress={() => onIndex(null)} background="transparent">

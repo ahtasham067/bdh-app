@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { Notice, noticeText } from '@/components/ui/Notice';
 import { Sheet, type SheetHandle } from '@/components/ui/Sheet';
 import { choiceLabel, type ProductJson } from '@/lib/client/purchase';
+import { useTextScale } from '@/theme/textScale';
 import { type } from '@/theme/type';
 import { colors } from '@/theme/tokens';
 
@@ -48,13 +49,14 @@ function OptionsContent({ request, onAdded }: { request: OptionsRequest; onAdded
     gcTime: 60 * 1000,
     retry: false,
   });
+  const { nameLines } = useTextScale();
   const loaded: CatalogProduct | null = fresh.data ?? (listedComplete ? product : null);
   return (
     <View style={styles.content}>
       <View style={styles.head}>
         <ProductImage name={product.name} category={product.category} image={product.image} index={index} points={64} iconSize={34} style={styles.cover} />
         <View style={styles.grow}>
-          <Text style={type.name} numberOfLines={2}>
+          <Text style={type.name} numberOfLines={nameLines}>
             {product.name}
           </Text>
           <Text style={type.price}>{priceLabel(loaded ?? product)}</Text>

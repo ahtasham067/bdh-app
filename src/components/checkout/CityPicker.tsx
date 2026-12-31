@@ -12,7 +12,7 @@ import { SearchIcon } from '@/components/ink/icons';
 import { Sheet, type SheetHandle } from '@/components/ui/Sheet';
 import { targetSlop } from '@/components/ui/target';
 import { font } from '@/theme/fonts';
-import { colors } from '@/theme/tokens';
+import { colors, space } from '@/theme/tokens';
 import { type } from '@/theme/type';
 
 export const NO_CITY_FOUND = 'No city found. Choose the nearest city.';
@@ -65,9 +65,7 @@ export function CityPicker({
         style={[styles.input, Boolean(error) && styles.wrong]}
         testID="city-picker"
       >
-        <Text style={[styles.value, !value && styles.placeholder]} numberOfLines={1}>
-          {value || 'Choose your city'}
-        </Text>
+        <Text style={[styles.value, !value && styles.placeholder]}>{value || 'Choose your city'}</Text>
         <ChevronDown size={18} color={colors.navy} strokeWidth={2} />
       </Pressable>
       {error ? (
@@ -127,7 +125,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   wrong: { borderColor: colors.sale },
-  value: { flex: 1, ...font(500), fontSize: 16, color: colors.navy },
+  value: { flex: 1, paddingVertical: space.sm, ...font(500), fontSize: 16, color: colors.navy },
   placeholder: { color: colors.inkMuted },
   error: { ...font(700), fontSize: 13, lineHeight: 18, color: colors.sale },
   hint: { color: colors.inkMuted },

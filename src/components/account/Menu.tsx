@@ -9,6 +9,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CountBadge } from '@/components/AppHeader';
 import { Ring } from '@/components/ui/States';
 import { font } from '@/theme/fonts';
+import { useTextScale } from '@/theme/textScale';
 import { colors } from '@/theme/tokens';
 
 export type MenuRight = 'chevron' | 'external' | 'none' | number;
@@ -27,6 +28,7 @@ export function MenuRow({
   testID?: string;
 }) {
   const outside = right === 'external';
+  const { columns } = useTextScale();
   return (
     <Pressable
       onPress={onPress}
@@ -36,7 +38,8 @@ export function MenuRow({
       testID={testID}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <Ring>{icon}</Ring>
+      {/* In large text on a narrow phone the drawing gives its room to the words. */}
+      {columns === 1 ? null : <Ring>{icon}</Ring>}
       <Text style={styles.label}>{label}</Text>
       <View style={styles.right}>
         {right === 'chevron' ? <ChevronRight size={20} color={colors.inkMuted} strokeWidth={2} /> : null}

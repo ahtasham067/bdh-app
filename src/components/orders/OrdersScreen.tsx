@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState, LoadError, OfflineNothing, SavedBadge } from '@/components/ui/States';
 import { Pill } from '@/components/ui/Tag';
+import { lineStyles } from '@/components/ui/line';
 import { formatCurrency } from '@/lib/currency';
 import { useOnline } from '@/offline/network';
 import { usePullToRefresh } from '@/offline/pullToRefresh';
@@ -44,7 +45,7 @@ export function OrderCard({ order }: { order: OrderDetails }) {
   const payment = paymentPill(order.paymentStatus);
   return (
     <View style={styles.card} testID={`order-${order.id}`}>
-      <View style={styles.between}>
+      <View style={lineStyles.row}>
         <Text style={styles.title} accessibilityRole="header">
           Order #{order.id}
         </Text>
@@ -64,7 +65,7 @@ export function OrderCard({ order }: { order: OrderDetails }) {
           </Text>
         </Text>
       ) : null}
-      <View style={styles.between}>
+      <View style={lineStyles.row}>
         <Text style={type.price} accessibilityLabel={`Total, ${formatCurrency(order.total ?? order.subtotal)}`}>
           {formatCurrency(order.total ?? order.subtotal)}
         </Text>
@@ -179,9 +180,8 @@ const styles = StyleSheet.create({
   list: { padding: 16, paddingTop: 12, paddingBottom: 32, gap: 12 },
   card: { gap: 8, padding: 16, borderRadius: 24, backgroundColor: colors.surface, ...shadowCard },
   skeleton: { gap: 12 },
-  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6, flexShrink: 1 },
-  title: { ...type.cardTitle, ...font(900), flexShrink: 0 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, flexShrink: 1 },
+  title: { ...type.cardTitle, ...font(900) },
   muted: { color: colors.inkMuted },
   soft: { color: colors.inkSoft },
   link: { ...font(800), color: colors.cobalt, textDecorationLine: 'underline' },

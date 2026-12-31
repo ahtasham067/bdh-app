@@ -14,14 +14,17 @@ import { sizedPicture } from '@/components/product/pictureSize';
 import { Screen } from '@/components/Screen';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { MIN_TARGET } from '@/components/ui/target';
-import { LoadError, OfflineNothing } from '@/components/ui/States';
+import { LoadError, OfflineNothing, Ring } from '@/components/ui/States';
 import { BRAND } from '@/lib/brand';
 import { brandPath, type BrandSummary } from '@/lib/brands';
 import { useOnline } from '@/offline/network';
 import { font } from '@/theme/fonts';
+import { useTextScale } from '@/theme/textScale';
 import { type } from '@/theme/type';
 import { colors } from '@/theme/tokens';
 
+/** A brand's logo, or its first letter in a circle. */
+const MARK = 56;
 const INITIAL_FILLS = [colors.lilacSoft, colors.mintSoft, colors.pinkSoft];
 
 /** "1 product", "12 products" (components/ink/brand-mark.tsx). */
@@ -30,6 +33,7 @@ export function productCountLabel(count: number): string {
 }
 
 function BrandTile({ brand, index }: { brand: BrandSummary; index: number }) {
+  const { scale } = useTextScale();
   return (
     <Pressable
       onPress={() => router.push(brandPath(brand.slug) as `/brands/${string}`)}
@@ -42,13 +46,11 @@ function BrandTile({ brand, index }: { brand: BrandSummary; index: number }) {
           <Image source={{ uri: sizedPicture(brand.image, 52, 'logo') }} style={styles.logo} contentFit="contain" accessible={false} />
         </View>
       ) : (
-        <View style={[styles.mark, { backgroundColor: INITIAL_FILLS[index % INITIAL_FILLS.length] }]}>
+        <Ring size={Math.max(MARK, 32 * scale)} background={INITIAL_FILLS[index % INITIAL_FILLS.length]}>
           <Text style={styles.initial}>{Array.from(brand.name.trim())[0]?.toLocaleUpperCase() ?? '?'}</Text>
-        </View>
+        </Ring>
       )}
-      <Text style={[type.name, styles.center]} numberOfLines={2}>
-        {brand.name}
-      </Text>
+      <Text style={[type.name, styles.center]}>{brand.name}</Text>
       <Text style={[type.small, styles.muted]}>{productCountLabel(brand.productCount)}</Text>
     </Pressable>
   );
@@ -58,6 +60,7 @@ export default function BrandsScreen() {
   const online = useOnline();
   const brands = useBrands();
   const listed = (brands.data ?? []).filter((brand) => brand.active !== false);
+  const { columns } = useTextScale();
   const byKey = new Map(listed.map((brand) => [brand.id, brand]));
   return (
     <Screen
@@ -92,7 +95,7 @@ export default function BrandsScreen() {
             renderItems={(items) => (
               <View style={styles.grid}>
                 {items.map((item, index) => (
-                  <View key={item.key} style={styles.cell}>
+                  <View key={item.key} style={[styles.cell, columns === 1 && styles.wholeRow]}>
                     <BrandTile brand={byKey.get(item.key as number)!} index={index} />
                   </View>
                 ))}
@@ -110,9 +113,10 @@ const styles = StyleSheet.create({
   soft: { color: colors.inkSoft },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   cell: { width: '48.5%', flexGrow: 1, maxWidth: '50%' },
+  wholeRow: { width: '100%', maxWidth: '100%' },
   tile: { alignItems: 'center', gap: 8, minHeight: MIN_TARGET, backgroundColor: colors.surface, borderRadius: 22, padding: 14 },
   pressed: { backgroundColor: colors.skySoft },
-  mark: { width: 56, height: 56, borderRadius: 999, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  mark: { width: MARK, height: MARK, borderRadius: 999, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   logoMark: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   logo: { width: 52, height: 52 },
   initial: { ...font(900), fontSize: 22, color: colors.navy },

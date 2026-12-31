@@ -10,8 +10,9 @@ import { ScreenHeader } from '@/components/AppHeader';
 import { Screen } from '@/components/Screen';
 import { IconButton } from '@/components/ui/IconButton';
 import { TextField, type TextFieldProps, type TextFieldRef } from '@/components/ui/TextField';
+import { TextLink } from '@/components/ui/TextLink';
 import { font } from '@/theme/fonts';
-import { colors, shadowCard } from '@/theme/tokens';
+import { colors, shadowCard, space } from '@/theme/tokens';
 import { type } from '@/theme/type';
 
 /** A form screen inside the Account tab: Back, the title, then the card. */
@@ -52,9 +53,9 @@ export const PasswordField = forwardRef<TextFieldRef, Omit<TextFieldProps, 'secu
 /** An underlined link on its own line, centred ("Forgot password?", "Back to log in"). */
 export function FormLink({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Text style={[styles.link, styles.center]} accessibilityRole="link" onPress={onPress} suppressHighlighting>
-      {label}
-    </Text>
+    <View style={styles.formLink}>
+      <TextLink label={label} size="md" onPress={onPress} />
+    </View>
   );
 }
 
@@ -75,5 +76,7 @@ const styles = StyleSheet.create({
   card: { gap: 16, padding: 16, borderRadius: 24, backgroundColor: colors.surface, ...shadowCard },
   soft: { color: colors.inkSoft },
   center: { textAlign: 'center', alignSelf: 'center' },
+  // Its 44 dp reach into the gaps around it, so that the words sit where a line of text would.
+  formLink: { alignSelf: 'center', marginVertical: -space.sm },
   link: { ...font(800), fontSize: 15, lineHeight: 22, color: colors.cobalt, textDecorationLine: 'underline' },
 });

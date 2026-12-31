@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { EmptyState } from '@/components/ui/States';
 import { quantitySpoken } from '@/components/ui/Stepper';
+import { lineStyles } from '@/components/ui/line';
 import { unitName } from '@/lib/client/purchase';
 import { formatCurrency } from '@/lib/currency';
 import { NORMAL_DELIVERY_NOTE, PICKUP_OUTLET } from '@/lib/delivery-type';
@@ -291,9 +292,9 @@ export function CartScreen() {
             {attention}
           </Text>
         ) : (
-          <View style={styles.totalRow}>
+          <View style={[lineStyles.row, styles.totalRow]}>
             <Text style={[type.small, styles.soft]}>Total</Text>
-            <Text style={type.total}>{totalText(total, plusDelivery)}</Text>
+            <Text style={[type.total, lineStyles.end]}>{totalText(total, plusDelivery)}</Text>
           </View>
         )}
         <Button
@@ -347,7 +348,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.line,
   },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  totalRow: { alignItems: 'baseline' },
   offline: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   attention: { ...font(700), fontSize: 13, lineHeight: 18, color: colors.sale },
 });

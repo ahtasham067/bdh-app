@@ -5,6 +5,8 @@
 // is added until the choice is made. Several colors show as swatches to pick from: once one is
 // picked, a product whose only choice is its color goes straight into the cart in it.
 import { router } from 'expo-router';
+import Minus from 'lucide-react-native/icons/minus';
+import Plus from 'lucide-react-native/icons/plus';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -37,6 +39,7 @@ import {
   variantsOf,
 } from '@/lib/client/purchase';
 import { font } from '@/theme/fonts';
+import { useTextScale } from '@/theme/textScale';
 import { type } from '@/theme/type';
 import { alpha, colors, shadowCard } from '@/theme/tokens';
 
@@ -89,6 +92,7 @@ export function ProductCard({ product, index = 0, layout = 'grid', details, seco
   const [justAdded, setJustAdded] = useState(false);
   const cart = useCardCart(product, picked);
   const { onSale, percentOff } = cardPrice(product);
+  const { scale, nameLines } = useTextScale();
 
   useEffect(() => {
     if (!justAdded) return;
@@ -136,11 +140,11 @@ export function ProductCard({ product, index = 0, layout = 'grid', details, seco
     cart.item && cart.offer && cart.lineUnits > 0 ? (
       <View style={styles.inCart}>
         <IconButton label={`One less ${name}`} background="transparent" onPress={removeOne}>
-          <Text style={styles.stepSign}>−</Text>
+          <Minus size={18} color={colors.navy} strokeWidth={2} />
         </IconButton>
         <Text style={styles.inCartLabel}>{countLabel}</Text>
         <IconButton label={`One more ${name}`} background="transparent" onPress={addOne}>
-          <Text style={styles.stepSign}>+</Text>
+          <Plus size={18} color={colors.navy} strokeWidth={2} />
         </IconButton>
       </View>
     ) : (
@@ -182,7 +186,7 @@ export function ProductCard({ product, index = 0, layout = 'grid', details, seco
 
   // "PENS · DOLLAR": the brand is a link inside the line (an inline link takes the line's height).
   const meta = (
-    <Text style={layout === 'list' ? styles.metaList : type.caps} numberOfLines={1}>
+    <Text style={layout === 'list' ? styles.metaList : type.caps} numberOfLines={nameLines && 1}>
       {category || 'General'}
       {brand ? (
         <>
@@ -203,9 +207,11 @@ export function ProductCard({ product, index = 0, layout = 'grid', details, seco
   ) : null;
 
   if (layout === 'list') {
+    // In large text the words take the card's whole width, under the picture.
+    const stacked = nameLines === undefined;
     return (
-      <View style={[styles.row, style]} testID={`product-row-${id}`}>
-        <View>
+      <View style={[styles.row, stacked && styles.rowStacked, style]} testID={`product-row-${id}`}>
+        <View style={stacked && styles.rowPicture}>
           <Pressable onPress={open} accessibilityRole="link" accessibilityLabel={name} style={styles.wellLink}>
             <ProductImage
               name={name}
@@ -218,7 +224,7 @@ export function ProductCard({ product, index = 0, layout = 'grid', details, seco
               priority={index < 4}
               testID={`card-image-${id}`}
             >
-              {onSale ? <Tag label={`-${percentOff}%`} style={styles.rowDisc} /> : null}
+              {onSale ? <Tag label={`-${percentOff}%`} style={[styles.rowDisc, stacked && styles.rowDiscLow]} /> : null}
               {cart.soldOut ? <SoldOutVeil /> : null}
             </ProductImage>
           </Pressable>
@@ -228,7 +234,7 @@ export function ProductCard({ product, index = 0, layout = 'grid', details, seco
           {meta}
           {showInCartTag ? <Tag label={`${cart.inCartUnits} in cart`} tone="navy" /> : null}
           <Pressable onPress={open} accessibilityRole="link" hitSlop={targetSlop(NAME_LINE)} style={styles.rowName}>
-            <Text style={type.name} numberOfLines={2}>
+            <Text style={type.name} numberOfLines={nameLines}>
               {name}
             </Text>
           </Pressable>
@@ -244,7 +250,15 @@ export function ProductCard({ product, index = 0, layout = 'grid', details, seco
   }
 
   return (
-    <View style={[styles.card, { backgroundColor: FILLS[index % FILLS.length] }, layout === 'rail' && styles.rail, style]} testID={`product-card-${id}`}>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: FILLS[index % FILLS.length] },
+        layout === 'rail' && [styles.rail, { width: RAIL_WIDTH * Math.min(scale, 1.5) }],
+        style,
+      ]}
+      testID={`product-card-${id}`}
+    >
       <Pressable onPress={open} accessibilityRole="link" accessibilityLabel={name} style={styles.wellBox}>
         <ProductImage
           name={name}
@@ -266,7 +280,7 @@ export function ProductCard({ product, index = 0, layout = 'grid', details, seco
       <View style={styles.body}>
         {meta}
         <Pressable onPress={open} accessibilityRole="link" hitSlop={targetSlop(CARD_NAME)} style={styles.name}>
-          <Text style={type.name} numberOfLines={2}>
+          <Text style={type.name} numberOfLines={nameLines}>
             {name}
           </Text>
         </Pressable>
@@ -292,11 +306,13 @@ function SoldOutVeil() {
 }
 
 const CARD_NAME = 40;
+/** A card in a row that scrolls sideways; wider in large text, still with the next one in view. */
+const RAIL_WIDTH = 160;
 const NAME_LINE = type.name.lineHeight ?? 20;
 
 const styles = StyleSheet.create({
   card: { flex: 1, borderRadius: 22, overflow: 'hidden', ...shadowCard },
-  rail: { width: 160, flex: 0 },
+  rail: { flex: 0 },
   wellBox: { marginTop: 8, marginHorizontal: 8, minHeight: MIN_TARGET, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.surface },
   wellLink: { minHeight: MIN_TARGET },
   well: { aspectRatio: 5 / 4, width: '100%' },
@@ -332,13 +348,16 @@ const styles = StyleSheet.create({
     borderColor: colors.navy,
     backgroundColor: colors.surface,
   },
-  stepSign: { ...font(800), fontSize: 20, color: colors.navy },
-  inCartLabel: { ...font(800), fontSize: 13, color: colors.navy },
+  inCartLabel: { ...font(800), fontSize: 13, color: colors.navy, flexShrink: 1, textAlign: 'center' },
   alert: { ...font(700), fontSize: 13, lineHeight: 18, color: colors.sale },
   row: { flexDirection: 'row', gap: 12, backgroundColor: colors.surface, borderRadius: 22, padding: 12, ...shadowCard },
   rowWell: { width: 96, height: 96, borderRadius: 16 },
   rowDisc: { position: 'absolute', top: 6, left: 6 },
+  // In large text it is as wide as the picture: under the heart, not behind it.
+  rowDiscLow: { top: undefined, bottom: 6 },
   rowHeart: { position: 'absolute', top: -6, right: -6 },
+  rowStacked: { flexDirection: 'column' },
+  rowPicture: { alignSelf: 'flex-start' },
   rowBody: { flex: 1, gap: 4 },
   rowAction: { alignSelf: 'flex-start', marginTop: 2 },
 });

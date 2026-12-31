@@ -23,3 +23,10 @@ export const type = {
   priceLarge: { ...base, ...font(900), fontSize: 32, lineHeight: 36 },
   total: { ...base, ...font(900), fontSize: 22, lineHeight: 28 },
 } satisfies Record<string, TextStyle>;
+
+/**
+ * The most a screen's title and its hero heading grow (`maxFontSizeMultiplier`): at 180% their longest
+ * words ("Notifications", "completed") still fit a 320 dp phone, where a word cut in two reads worse than
+ * a slightly smaller one. They are then still larger than any other text.
+ */
+export const HEADING_SCALE = 1.8;

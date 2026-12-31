@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import { CloseIcon } from '@/components/ink/icons';
 import { targetSlop } from '@/components/ui/target';
 import { font } from '@/theme/fonts';
-import { colors } from '@/theme/tokens';
+import { colors, radius, space } from '@/theme/tokens';
 
 export interface ChipProps {
   label: string;
@@ -45,9 +45,7 @@ export function Chip({ label, onPress, selected = false, count, variant = 'plain
       ]}
     >
       {leading}
-      <Text style={[styles.label, variant === 'brand' && styles.brandLabel, variant === 'more' && styles.moreLabel, on && styles.onLabel]} numberOfLines={1}>
-        {label}
-      </Text>
+      <Text style={[styles.label, variant === 'brand' && styles.brandLabel, variant === 'more' && styles.moreLabel, on && styles.onLabel]}>{label}</Text>
       {count !== undefined && <Text style={[styles.count, on && styles.onLabel]}>{count}</Text>}
     </Pressable>
   );
@@ -63,8 +61,8 @@ export function ActiveFilterChip({ name, value, onRemove }: { name: string; valu
       hitSlop={targetSlop(CHIP_HEIGHT)}
       style={({ pressed }) => [styles.chip, styles.on, styles.active, pressed && styles.activePressed]}
     >
-      <Text style={styles.activeKey}>{name}:</Text>
-      <Text style={styles.activeValue} numberOfLines={1}>
+      <Text style={styles.activeValue}>
+        <Text style={styles.activeKey}>{name}: </Text>
         {value}
       </Text>
       <CloseIcon size={18} color={colors.surface} strokeWidth={2} />
@@ -90,8 +88,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     minHeight: CHIP_HEIGHT,
+    // A name wider than the screen (large text) takes a second line inside the chip.
+    maxWidth: '100%',
     paddingHorizontal: 16,
-    borderRadius: 999,
+    paddingVertical: space.sm,
+    borderRadius: radius.card,
     backgroundColor: colors.surface,
     borderWidth: 1.5,
     borderColor: colors.inkMuted,
@@ -101,7 +102,7 @@ const styles = StyleSheet.create({
   withLogo: { paddingLeft: 8 },
   on: { backgroundColor: colors.navy, borderColor: colors.navy },
   pressed: { backgroundColor: colors.skySoft },
-  label: { ...font(700), fontSize: 14, color: colors.inkSoft },
+  label: { ...font(700), fontSize: 14, color: colors.inkSoft, flexShrink: 1 },
   brandLabel: { ...font(800), color: colors.navy },
   moreLabel: { ...font(900), color: colors.cobalt },
   onLabel: { color: colors.surface },
